@@ -2,11 +2,13 @@
 
 ## اختيار مزود الإعلانات
 
-- مزود الإنتاج الافتراضي هو Yandex Mobile Ads المباشر عبر الحزمة الرسمية yandex_mobileads، وليس محوّلات AdMob اليدوية.
-- تم تنفيذ تحميل وعرض Banner وInterstitial وRewarded باستخدام واجهات SDK الفعلية.
+- مسار الإنتاج الموحد هو Yandex Mobile Ads عبر الحزمة الرسمية yandex_mobileads.
+- نسخة Android بنكهة yandex تضيف الاعتماد الرسمي الموحد Yandex Mediation 8.7.0.0، بما فيه محوّلات الشبكات المدعومة ومنها Google AdMob.
+- تُرسل اللعبة طلبات الإعلانات عبر مواضع Yandex؛ وتختار Yandex Mediation مصدر الطلب (Yandex أو AdMob أو شبكة أخرى مفعّلة) وفق إعدادات لوحة Yandex.
+- تم تنفيذ تحميل وعرض Banner وInterstitial وRewarded باستخدام واجهات Yandex SDK الفعلية.
 - لا تُمنح مكافأة اللعبة إلا بعد callback onRewarded من Yandex.
 - يعاد تحميل الإعلانات بعد الإغلاق، مع إعادة محاولة متباعدة عند فشل التحميل.
-- يبقى AdMob متاحاً كخيار مستقل عبر --dart-define=AD_PROVIDER=admob.
+- بقاء Google Mobile Ads Flutter plugin يحافظ على UMP وواجهة خيارات الخصوصية، بينما لا تُستخدم وحدات AdMob المباشرة كبديل عن مواضع Yandex في مسار yandex الموحّد.
 - معرف تطبيق Yandex: 20277709.
 - Banner: R-M-20277709-2.
 - Interstitial: R-M-20277709-3.
@@ -29,8 +31,7 @@ flutter test
 flutter analyze
 flutter build apk --release --flavor yandex
 
-لبناء نسخة AdMob بدلاً من Yandex:
-`flutter build apk --release --flavor admob --dart-define=AD_PROVIDER=admob`
+ملاحظة: لا حاجة إلى بناء APK منفصل لـ AdMob. نسخة yandex الواحدة تتضمن محوّلات Yandex Mediation، ومنها Google AdMob. يجب تفعيل Google AdMob adapter وإضافة حساب/تطبيق AdMob ومصادر الطلب المناسبة من لوحة Yandex Mediation؛ وجود المحوّل داخل APK وحده لا يفعّل الشبكة تلقائياً.
 
 لبناء نسخة بلا إعلانات:
 `flutter build apk --release --flavor noads --dart-define=AD_PROVIDER=none`
@@ -73,3 +74,12 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 - تبقى مكافأة الفيديو في رصيد coins، وهو الرصيد الذي يستخدمه المتجر؛ لا تُضاف إلى نقاط Score.
 
 هذه تعديلات مصدر محفوظة في main، وليست إثباتاً على نجاح البناء أو التشغيل. لا يُعلن الجاهزية الإنتاجية قبل بناء APK محلياً واختبار فتح التطبيق واللعب والمتجر وظهور إعلانات Yandex وإكمال الإعلان المكافئ على جهاز فعلي، مع مراجعة سجل SDK.
+
+
+## مسار الوساطة الموحد — 8 ديسمبر 2026
+
+- Android يضيف مستودع Yandex Maven الرسمي.
+- Android app يضم `com.yandex.android:mobileads-mediation:8.7.0.0` في جميع الـ flavors، ويشمل ذلك إصدار yandex المستخدم للإنتاج.
+- معرّف Google AdMob للتطبيق موجود مسبقاً في AndroidManifest عبر `@string/google_app_id`.
+- إعداد شبكة AdMob ومصادر الطلب يتم في لوحة Yandex Mediation؛ لا تُستعمل وحدات AdMob المباشرة كبديل عن مواضع Yandex في هذا المسار.
+- ما زال يلزم سحب التحديث وتشغيل `flutter pub get` ثم اختبارات وبناء APK محلياً؛ لم يُنفذ بناء Android أو اختبار جهاز من GitHub.
