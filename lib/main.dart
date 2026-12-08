@@ -801,6 +801,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   DateTime? _shakeEndTime;
 
   AudioPlayer? backgroundMusic;
+  AudioPlayer? _soundEffectsPlayer;
+  Future<void>? _soundEffectsInitialization;
+  static const int _maxSnakeLength = 300;
+  static const int _maxFoodCount = 30;
   bool _musicInitializationAttempted = false;
   bool _musicPlaybackStarted = false;
   bool _musicCompleted = false;
@@ -1061,25 +1065,23 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   Future<void> _playSound(String asset) async {
-    AudioPlayer? player;
     try {
-      if (!GameSettings.soundEnabled) return;
-      player = AudioPlayer();
-      final completion = player.onPlayerComplete.first;
-      await player.play(AssetSource(asset)).timeout(const Duration(seconds: 5));
-      await completion.timeout(const Duration(seconds: 15));
-    } catch (error, stackTrace) {
-      debugPrint(
-        'Sound effect initialization failed ($asset): $error\n$stackTrace',
+      if (!GameSettings.soundEnabled || !mounted) return;
+      // Reuse one low-latency player instead of allocating and disposing a
+      // native AudioPlayer for every food, collision, and level-up effect.
+      final player = _soundEffectsPlayer ??= AudioPlayer();
+      _soundEffectsInitialization ??= () async {
+        await player.setPlayerMode(PlayerMode.lowLatency);
+        await player.setReleaseMode(ReleaseMode.stop);
+      }();
+      await _soundEffectsInitialization;
+      if (!mounted || !GameSettings.soundEnabled) return;
+      await player.play(AssetSource(asset)).timeout(
+        const Duration(seconds: 5),
       );
-    } finally {
-      try {
-        await player?.dispose();
-      } catch (disposeError, disposeStackTrace) {
-        debugPrint(
-          'Sound effect cleanup failed: $disposeError\n$disposeStackTrace',
-        );
-      }
+    } catch (error, stackTrace) {
+      _soundEffectsInitialization = null;
+      debugPrint('Sound effect playback failed ($asset): $error\\n$stackTrace');
     }
   }
 
@@ -1337,7 +1339,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final int newLevel = (GameSettings.totalPoints ~/ 100) + 1;
     if (newLevel > GameSettings.level) {
       GameSettings.level = newLevel;
-      foods.addAll(List.generate(2, (_) => _randomFood()));
+      final availableFoodSlots = math.max(0, _maxFoodCount - foods.length);
+      final foodToAdd = math.min(2, availableFoodSlots);
+      if (foodToAdd > 0) {
+        foods.addAll(List.generate(foodToAdd, (_) => _randomFood()));
+      }
 
       if (GameSettings.soundEnabled) {
         unawaited(_playSound('audio/eat.mp3'));
@@ -1475,7 +1481,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           }
         }
 
-        if (!ate && snake.body.length > 3) {
+        // Keep snake growth bounded. Without a cap, every food permanently
+        // retains another Offset and makes collision checks and painting more
+        // expensive for the lifetime of a long session.
+        if ((!ate || snake.body.length > _maxSnakeLength) &&
+            snake.body.length > 3) {
           snake.body.removeAt(0);
         }
 
@@ -1600,6 +1610,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final growAmount = math.min(8, loser.body.length ~/ 2);
     for (int i = 0; i < growAmount; i++) {
       winner.body.insert(0, winner.body.first);
+    }
+    while (winner.body.length > _maxSnakeLength) {
+      winner.body.removeAt(0);
     }
 
     if (winner.isPlayer) {
@@ -1903,6 +1916,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _musicRetryTimer?.cancel();
     final player = backgroundMusic;
     if (player != null) unawaited(_disposeBackgroundMusic(player));
+    final soundEffectsPlayer = _soundEffectsPlayer;
+    _soundEffectsPlayer = null;
+    if (soundEffectsPlayer != null) unawaited(soundEffectsPlayer.dispose());
     gameTimer?.cancel();
     _movementTicker?.dispose();
     _invincibilityTimer?.cancel();
