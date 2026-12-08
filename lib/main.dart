@@ -173,8 +173,8 @@ class _SplashScreenState extends State<SplashScreen>
           Image.asset(
             GameAssets.loading,
             fit: BoxFit.cover,
-            cacheWidth: 1024,
-            cacheHeight: 1024,
+            cacheWidth: 768,
+            cacheHeight: 768,
             errorBuilder: (context, error, stackTrace) {
               debugPrint('Loading image failed: $error');
               return const ColoredBox(color: Color(0xFF004D40));
