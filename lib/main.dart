@@ -1700,7 +1700,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                               if (!mounted) return;
                               setState(() {
                                 _rewardRequestInProgress = false;
-                                if (rewarded) GameSettings.totalPoints += 100;
+                                if (rewarded) GameSettings.addCoins(100);
                               });
                               if (dialogContext.mounted) {
                                 setDialogState(() {});
