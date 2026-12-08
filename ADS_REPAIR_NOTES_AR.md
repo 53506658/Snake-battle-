@@ -9,9 +9,10 @@
 - يبقى AdMob متاحاً كخيار مستقل عبر `--dart-define=AD_PROVIDER=admob`.
 - معرف تطبيق Yandex المؤكد: `20277709`.
 - App Open المؤكد: `R-M-20277709-5`.
-- Rewarded المؤكد من لوحة المستخدم: `R-M-20277709-7`.
+- Rewarded المؤكد من لوحة المستخدم: `R-M-20277709-4`.
 - Feed المؤكد: `R-M-20277709-6` (غير موضوع حالياً داخل اللعبة).
-- Banner `R-M-20277709-2` وInterstitial `R-M-20277709-3` موجودان في المصدر لكن لم تتوفر بعد لقطة/قائمة لوحة تحكم تؤكد هذين المعرّفين؛ لا تعتبرهما متحققين قبل المطابقة مع Yandex.
+- Banner المؤكد: `R-M-20277709-2`.
+- Interstitial المؤكد: `R-M-20277709-3`.
 - Banner is positioned at the top of the gameplay screen.
 - Google UMP gates AdMob builds only. Direct Yandex requests are not blocked by Google's UMP state; configure Yandex privacy/data policies separately according to Yandex requirements.
 - AdMob App Open is implemented with foreground handling and a four-hour cache limit.
@@ -75,6 +76,6 @@ flutter build apk --release --flavor yandex
 - تم تصحيح ملف خلفية City إلى `assets/background/3.jpg`.
 - أُضيف حفظ واستعادة العملات والنتيجة القياسية والإعدادات والعناصر المفتوحة في المتجر باستخدام SharedPreferences، مع اختبارات استعادة البيانات وحفظها.
 - تبقى مكافأة الفيديو في رصيد `coins`، وهو الرصيد الذي يستخدمه المتجر؛ لا تُضاف إلى نقاط Score.
-- صُحح Rewarded إلى المعرّف المؤكد `R-M-20277709-7` في إعدادات Dart وموارد Android واختبار الإعدادات.
+- تم تثبيت معرّفات Yandex الخمسة كما أرسلها المستخدم من لوحة التحكم: Banner `R-M-20277709-2`، Interstitial `R-M-20277709-3`، Rewarded `R-M-20277709-4`، App Open `R-M-20277709-5`، Feed `R-M-20277709-6`؛ كما تم تحديث اختبار الإعدادات ليتحقق من جميعها.
 
 هذه تعديلات مصدر محفوظة، وليست إثباتاً على نجاح البناء أو التشغيل. لا يُعلن الجاهزية الإنتاجية قبل بناء APK محلياً واختبار فتح التطبيق واللعب والمتجر وظهور إعلانات Yandex وإكمال الإعلان المكافئ على جهاز فعلي، مع مراجعة سجل SDK.
