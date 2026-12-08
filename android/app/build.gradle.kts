@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("kotlin-android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -16,7 +15,6 @@ val signingProperties = Properties().apply {
 
 android {
     namespace = "com.karim971210.snake_battle"
-    // Use a minimum compileSdk of 36 to satisfy plugin AAR metadata requirements
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -52,8 +50,8 @@ android {
         }
         create("yandex") {
             dimension = "version"
-            applicationIdSuffix = ".yandex"
-            versionNameSuffix = "-yandex"
+            // Preserve the published applicationId for an in-place update.
+            applicationId = "com.karim971210.snake_battle.admob"
             buildConfigField("String", "AD_TYPE", "\"YANDEX\"")
             buildConfigField("boolean", "ENABLE_ADMOB", "false")
             buildConfigField("boolean", "ENABLE_YANDEX", "true")
@@ -110,9 +108,6 @@ flutter {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
-    // Keep Yandex's legacy GMA adapter isolated to the AdMob mediation flavor.
-    add("admobImplementation", "com.yandex.ads.adapter:admob-mobileads:7.18.7.0")
-    add("admobImplementation", "com.yandex.android:mobileads:7.18.7")
     implementation("com.google.firebase:firebase-analytics:21.2.2")
     implementation("com.google.firebase:firebase-core:21.1.1")
     implementation("androidx.multidex:multidex:2.0.1")
