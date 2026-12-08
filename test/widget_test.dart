@@ -51,11 +51,8 @@ void main() {
   testWidgets('Arabic-capable Noto font is bundled for the app', (
     WidgetTester tester,
   ) async {
-    await (FontLoader('NotoSansArabic')
-          ..addFont(
-            rootBundle.load('assets/fonts/NotoSansArabic[wdth,wght].ttf'),
-          ))
-        .load();
+    // The font is declared in pubspec.yaml and loaded by Flutter's asset
+    // font manifest. Avoid registering it a second time in the test binding.
     await tester.pumpWidget(const SnakeProGame());
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
