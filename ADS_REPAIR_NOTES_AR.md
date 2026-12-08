@@ -45,6 +45,8 @@ flutter build apk --release --flavor yandex
 - App Open: ca-app-pub-1727125738804934/8884599206
 - Native Advanced: ca-app-pub-1727125738804934/1549481772 (registered in AdMob; no native placement is currently rendered in the game).
 
+هذه معرّفات وحدات AdMob المباشرة للـ flavor المستقل فقط؛ مسار Yandex Mediation لا يرسل طلبات إلى هذه الوحدات، بل يستخدم مواضع Yandex وتُضبط شبكة Google من لوحة الوساطة.
+
 ملف APK المتوقع:
 build/app/outputs/flutter-apk/app-yandex-release.apk
 
