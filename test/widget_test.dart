@@ -131,7 +131,7 @@ void main() {
     expect(rightJoystick.right, closeTo(844 - 25, 0.1));
     expect(leftJoystick.bottom, closeTo(size.height - 30, 0.1));
     expect(dangerBanner.bottom, lessThan(statsPanel.top));
-    expect(find.text('Advertisement'), findsOneWidget);
+    expect(find.text('Advertisement'), findsNothing);
     final bannerRect =
         tester.getRect(find.byKey(const ValueKey('game-ad-banner-slot')));
     expect(bannerRect.height, 50);
