@@ -116,11 +116,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _loadAssets() async {
-    final assets = <String>{
-      GameAssets.loading,
-      ...GameAssets.snakeSprites,
-      ...GameSettings.backgrounds.map((background) => background.asset),
-    }.toList(growable: false);
+    // Preload only the small player sprites. Background packs are loaded
+    // on demand when a game starts, avoiding a large startup memory spike.
+    final assets = GameAssets.snakeSprites;
     setState(() {
       _loadingProgress = 0;
       _assetsLoaded = false;
@@ -985,9 +983,18 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   Future<ui.Image> _loadAssetImage(String path) async {
     final data = await rootBundle.load(path);
-    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(),
+      targetWidth: 1024,
+      targetHeight: 1024,
+      allowUpscaling: false,
+    );
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
   }
 
   Future<void> _loadSnakeImages() async {
