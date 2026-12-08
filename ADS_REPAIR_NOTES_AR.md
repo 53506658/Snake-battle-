@@ -12,7 +12,11 @@
 - Interstitial: R-M-20277709-3.
 - Rewarded: R-M-20277709-4.
 - App Open: R-M-20277709-5.
-- Feed: R-M-20277709-6 (not a native ad unit).
+- Feed: R-M-20277709-6 (not a native ad unit; registered but not currently placed in the game).
+- Banner is positioned at the top of the gameplay screen.
+- UMP consent is refreshed at each mobile app launch; both Yandex and AdMob requests wait for `canRequestAds()`.
+- A Privacy options entry point is shown in Settings when UMP requires it.
+- AdMob App Open is implemented with foreground handling and a four-hour cache limit.
 
 ## بناء نسخة Yandex مع الحفاظ على معرّف التطبيق المنشور
 
