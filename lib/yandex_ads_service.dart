@@ -36,6 +36,8 @@ class YandexAdService extends BaseAdService {
   bool _loadingBanner = false;
   bool _loadingInterstitial = false;
   bool _loadingRewarded = false;
+  Future<void>? _interstitialLoadFuture;
+  Future<void>? _rewardedLoadFuture;
   bool _showingRewarded = false;
 
   @override
@@ -127,8 +129,15 @@ class YandexAdService extends BaseAdService {
     );
   }
 
-  Future<void> _loadInterstitial() async {
-    if (kIsWeb || _loadingInterstitial || _interstitial != null) return;
+  Future<void> _loadInterstitial() {
+    if (kIsWeb || _interstitial != null) return Future<void>.value();
+    return _interstitialLoadFuture ??= _performInterstitialLoad().whenComplete(() {
+      _interstitialLoadFuture = null;
+    });
+  }
+
+  Future<void> _performInterstitialLoad() async {
+    if (_loadingInterstitial || _interstitial != null) return;
     _loadingInterstitial = true;
     try {
       _interstitial = await _interstitialLoader.loadAd(
@@ -205,8 +214,15 @@ class YandexAdService extends BaseAdService {
     }
   }
 
-  Future<void> _loadRewarded() async {
-    if (kIsWeb || _loadingRewarded || _rewarded != null) return;
+  Future<void> _loadRewarded() {
+    if (kIsWeb || _rewarded != null) return Future<void>.value();
+    return _rewardedLoadFuture ??= _performRewardedLoad().whenComplete(() {
+      _rewardedLoadFuture = null;
+    });
+  }
+
+  Future<void> _performRewardedLoad() async {
+    if (_loadingRewarded || _rewarded != null) return;
     _loadingRewarded = true;
     try {
       _rewarded = await _rewardedLoader.loadAd(
