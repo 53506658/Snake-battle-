@@ -59,6 +59,14 @@ class AdService {
   AdService._internal();
   static AdService get instance => _instance;
 
+  /// The selected provider is Yandex by default for the Russia release.
+  /// Google UMP is required only when the build selects AdMob.
+  static const String configuredProvider = String.fromEnvironment(
+    'AD_PROVIDER',
+    defaultValue: 'yandex',
+  );
+  static bool get requiresGoogleConsent => configuredProvider == 'admob';
+
   Future<void> initialize() async {
     final existing = _initialization;
     if (existing != null) return existing;
@@ -76,13 +84,9 @@ class AdService {
   Future<void> _initializeSelectedProvider() async {
     // Yandex is the default production provider for the Russia release.
     // AdMob remains available with --dart-define=AD_PROVIDER=admob.
-    const provider = String.fromEnvironment(
-      'AD_PROVIDER',
-      defaultValue: 'yandex',
-    );
-    if (provider == 'yandex') {
+    if (configuredProvider == 'yandex') {
       _adService = YandexAdService();
-    } else if (provider == 'admob') {
+    } else if (configuredProvider == 'admob') {
       _adService = AdMobAdService();
     } else {
       _adService = NoAdService();
@@ -130,10 +134,12 @@ class AdService {
   }
 
   Future<bool> _ensureProviderReady() async {
-    // A screen can request an ad before the startup consent flow finishes.
-    // Reuse UMP's in-flight result, then initialize the selected provider once.
-    if (!await AdConsentManager.requestConsent()) {
-      debugPrint('[Ads] Provider startup skipped: consent does not allow ads.');
+    // UMP is Google's consent framework. Do not let a Google consent-update
+    // failure suppress direct Yandex requests in the Yandex production build.
+    // AdMob requests remain strictly gated by the current UMP decision.
+    if (requiresGoogleConsent &&
+        !await AdConsentManager.requestConsent()) {
+      debugPrint('[Ads] AdMob request skipped: consent does not allow ads.');
       return false;
     }
     try {
