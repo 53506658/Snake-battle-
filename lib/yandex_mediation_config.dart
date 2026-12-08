@@ -1,4 +1,5 @@
-/// Registered Yandex placement IDs for Snake Battle.
+/// Yandex placement IDs for Snake Battle.
+/// Banner and interstitial IDs still require confirmation against the live dashboard.
 class YandexMediationConfig {
   YandexMediationConfig._();
 
@@ -6,6 +7,6 @@ class YandexMediationConfig {
   static const appOpenAdUnitId = 'R-M-20277709-5';
   static const bannerAdUnitId = 'R-M-20277709-2';
   static const interstitialAdUnitId = 'R-M-20277709-3';
-  static const rewardedAdUnitId = 'R-M-20277709-4';
+  static const rewardedAdUnitId = 'R-M-20277709-7';
   static const feedAdUnitId = 'R-M-20277709-6';
 }
