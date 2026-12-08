@@ -2,32 +2,31 @@
 
 ## اختيار مزود الإعلانات
 
-- مزود الإنتاج الافتراضي هو Yandex Mobile Ads المباشر عبر الحزمة الرسمية yandex_mobileads، وليس محوّلات AdMob اليدوية.
+- مزود الإنتاج الافتراضي هو Yandex Mobile Ads المباشر عبر الحزمة الرسمية `yandex_mobileads`.
 - تم تنفيذ تحميل وعرض Banner وInterstitial وRewarded باستخدام واجهات SDK الفعلية.
-- لا تُمنح مكافأة اللعبة إلا بعد callback onRewarded من Yandex.
+- لا تُمنح مكافأة اللعبة إلا بعد callback `onRewarded` من Yandex.
 - يعاد تحميل الإعلانات بعد الإغلاق، مع إعادة محاولة متباعدة عند فشل التحميل.
-- يبقى AdMob متاحاً كخيار مستقل عبر --dart-define=AD_PROVIDER=admob.
-- معرف تطبيق Yandex: 20277709.
-- Banner: R-M-20277709-2.
-- Interstitial: R-M-20277709-3.
-- Rewarded: R-M-20277709-4.
-- App Open: R-M-20277709-5.
-- Feed: R-M-20277709-6 (not a native ad unit; registered but not currently placed in the game).
+- يبقى AdMob متاحاً كخيار مستقل عبر `--dart-define=AD_PROVIDER=admob`.
+- معرف تطبيق Yandex المؤكد: `20277709`.
+- App Open المؤكد: `R-M-20277709-5`.
+- Rewarded المؤكد من لوحة المستخدم: `R-M-20277709-7`.
+- Feed المؤكد: `R-M-20277709-6` (غير موضوع حالياً داخل اللعبة).
+- Banner `R-M-20277709-2` وInterstitial `R-M-20277709-3` موجودان في المصدر لكن لم تتوفر بعد لقطة/قائمة لوحة تحكم تؤكد هذين المعرّفين؛ لا تعتبرهما متحققين قبل المطابقة مع Yandex.
 - Banner is positioned at the top of the gameplay screen.
-- UMP consent is refreshed at each mobile app launch for AdMob builds. Direct Yandex requests are not blocked by Google's UMP state; configure Yandex privacy/data policies separately according to Yandex requirements.
-- A Privacy options entry point is shown in Settings when UMP requires it.
+- Google UMP gates AdMob builds only. Direct Yandex requests are not blocked by Google's UMP state; configure Yandex privacy/data policies separately according to Yandex requirements.
 - AdMob App Open is implemented with foreground handling and a four-hour cache limit.
 
 ## بناء نسخة Yandex مع الحفاظ على معرّف التطبيق المنشور
 
-يستخدم flavor المسمى yandex معرّف التطبيق الحالي نفسه:
-com.karim971210.snake_battle.admob.
+يستخدم flavor المسمى `yandex` معرّف التطبيق الحالي نفسه:
+`com.karim971210.snake_battle.admob`.
 
-الأوامر:
+```bash
 flutter pub get
 flutter test
 flutter analyze
 flutter build apk --release --flavor yandex
+```
 
 لبناء نسخة AdMob بدلاً من Yandex:
 `flutter build apk --release --flavor admob --dart-define=AD_PROVIDER=admob`
@@ -35,42 +34,40 @@ flutter build apk --release --flavor yandex
 لبناء نسخة بلا إعلانات:
 `flutter build apk --release --flavor noads --dart-define=AD_PROVIDER=none`
 
-معرّفات AdMob:
-- App ID: ca-app-pub-1727125738804934~8565035006
-- Banner: ca-app-pub-1727125738804934/1437801137
-- Interstitial: ca-app-pub-1727125738804934/9863086065
-- Rewarded: ca-app-pub-1727125738804934/7232606183
-- App Open: ca-app-pub-1727125738804934/8884599206
-- Native Advanced: ca-app-pub-1727125738804934/1549481772 (registered in AdMob; no native placement is currently rendered in the game).
+## معرّفات AdMob
 
-ملف APK المتوقع:
-build/app/outputs/flutter-apk/app-yandex-release.apk
+- App ID: `ca-app-pub-1727125738804934~8565035006`
+- Banner: `ca-app-pub-1727125738804934/1437801137`
+- Interstitial: `ca-app-pub-1727125738804934/9863086065`
+- Rewarded: `ca-app-pub-1727125738804934/7232606183`
+- App Open: `ca-app-pub-1727125738804934/8884599206`
+- Native Advanced: `ca-app-pub-1727125738804934/1549481772` (registered in AdMob; no native placement is currently rendered in the game).
 
-لا تشغّل GitHub Actions قبل إكمال الفحص المحلي والتحقق على الجهاز. يجب أن يكون ملف التوقيع الأصلي نفسه موجوداً في android/key.properties وملف keystore الأصلي.
+لا تشغّل GitHub Actions قبل إكمال الفحص المحلي والتحقق على الجهاز. يجب أن يكون ملف التوقيع الأصلي نفسه موجوداً في `android/key.properties` وملف keystore الأصلي.
 
 ## الصوت
 
-يبدأ تشغيل assets/audio/music.mp3 عند تهيئة شاشة اللعب إذا كان الصوت مفعلاً، بدلاً من انتظار أول تغيير لاتجاه الثعبان. تبقى مؤثرات الأكل والموت منفصلة.
+يبدأ تشغيل `assets/audio/music.mp3` عند تهيئة شاشة اللعب إذا كان الصوت مفعلاً. تبقى مؤثرات الأكل والموت منفصلة.
 
 ## الموافقة والخصوصية
 
-- يطلب التطبيق تحديث حالة UMP عند كل تشغيل قبل تهيئة Yandex أو AdMob.
-- لا يبدأ أي طلب إعلان إلا عندما تسمح `canRequestAds()`.
-- يظهر خيار Privacy options داخل Settings عندما تكون حالة UMP هي `required`.
+- يطلب التطبيق تحديث حالة UMP عند تشغيل نسخة AdMob قبل تهيئة Google Mobile Ads.
+- لا يبدأ طلب AdMob إلا عندما تسمح حالة الموافقة.
+- لا يُحجب Yandex المباشر بسبب تعذر تحديث موافقة Google UMP.
 - يجب إنشاء رسائل الخصوصية المناسبة في AdMob > Privacy & messaging؛ وجود الكود وحده لا ينشئ الرسائل في لوحة التحكم.
 
 ## حدود التحقق
 
-تعديلات المصدر لا تعني أن APK قد بُني أو اختُبر. يجب تشغيل أوامر Flutter أعلاه على جهاز البناء، ثم اختبار ظهور Yandex فعلياً ومراجعة Logcat بحثاً عن YandexAds ورسائل تحميل Banner وInterstitial وRewarded. لا يمكن تأكيد تعبئة الإعلانات أو توفر حملة في حساب Yandex بمجرد نجاح تهيئة SDK.
-
+تعديلات المصدر لا تعني أن APK قد بُني أو اختُبر. يجب تشغيل أوامر Flutter أعلاه على جهاز البناء، ثم اختبار ظهور Yandex فعلياً ومراجعة Logcat بحثاً عن `Yandex Ads` ورسائل تحميل Banner وInterstitial وRewarded. لا يمكن تأكيد تعبئة الإعلانات أو توفر حملة في حساب Yandex بمجرد نجاح تهيئة SDK.
 
 ## مراجعة المصدر الإضافية — 8 ديسمبر 2026
 
-- أصبحت طلبات AdMob تنتظر اكتمال UMP والسماح بطلب الإعلانات قبل تهيئة Google Mobile Ads. أما Yandex المباشر فلا يُحجب بسبب تعذر تحديث موافقة Google UMP، حتى لا تتوقف إعلانات Yandex في إصدار روسيا.
-- تم خفض فك ترميز صور الخلفيات المصغرة في المتجر إلى 512×256 بدلاً من فك الصور الأصلية متعددة الميغابايت، لتقليل ضغط الذاكرة.
-- تم تخزين ColorFilter الخاصة بألوان الثعابين وإزالة قوائم نقاط وسيطة كبيرة تُنشأ في كل إطار من رسم اللعبة والخريطة المصغرة.
-- تم تصحيح ملف خلفية City إلى assets/background/3.jpg.
-- أُضيف حفظ واستعادة العملات والنتيجة القياسية والإعدادات والعناصر المفتوحة في المتجر باستخدام SharedPreferences، مع اختبار استعادة البيانات وحفظها.
-- تبقى مكافأة الفيديو في رصيد coins، وهو الرصيد الذي يستخدمه المتجر؛ لا تُضاف إلى نقاط Score.
+- أصبحت طلبات AdMob تنتظر اكتمال UMP والسماح بطلب الإعلانات قبل تهيئة Google Mobile Ads. أما Yandex المباشر فلا يُحجب بسبب تعذر تحديث موافقة Google UMP.
+- تم خفض فك ترميز صور الخلفيات المصغرة في المتجر إلى `512×256`، وتقليل فك ترميز الصور المتزامن، لتخفيف ضغط الذاكرة.
+- تم تخزين ColorFilter وإزالة قوائم نقاط وسيطة كبيرة تُنشأ في كل إطار من رسم اللعبة والخريطة المصغرة.
+- تم تصحيح ملف خلفية City إلى `assets/background/3.jpg`.
+- أُضيف حفظ واستعادة العملات والنتيجة القياسية والإعدادات والعناصر المفتوحة في المتجر باستخدام SharedPreferences، مع اختبارات استعادة البيانات وحفظها.
+- تبقى مكافأة الفيديو في رصيد `coins`، وهو الرصيد الذي يستخدمه المتجر؛ لا تُضاف إلى نقاط Score.
+- صُحح Rewarded إلى المعرّف المؤكد `R-M-20277709-7` في إعدادات Dart وموارد Android واختبار الإعدادات.
 
-هذه تعديلات مصدر محفوظة في main، وليست إثباتاً على نجاح البناء أو التشغيل. لا يُعلن الجاهزية الإنتاجية قبل بناء APK محلياً واختبار فتح التطبيق واللعب والمتجر وظهور إعلانات Yandex وإكمال الإعلان المكافئ على جهاز فعلي، مع مراجعة سجل SDK.
+هذه تعديلات مصدر محفوظة، وليست إثباتاً على نجاح البناء أو التشغيل. لا يُعلن الجاهزية الإنتاجية قبل بناء APK محلياً واختبار فتح التطبيق واللعب والمتجر وظهور إعلانات Yandex وإكمال الإعلان المكافئ على جهاز فعلي، مع مراجعة سجل SDK.
