@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -524,9 +522,6 @@ class _GamePlayScreenState extends State<GamePlayScreen> with TickerProviderStat
         head.dy + direction.dy * speed,
       );
       
-      // No wrap around - unlimited area
-      final playAreaWidth = double.infinity;
-      final playAreaHeight = double.infinity;
       Offset wrappedDestination = destination;
 
       int segmentsAdded = 0;
