@@ -173,8 +173,8 @@ class _SplashScreenState extends State<SplashScreen>
           Image.asset(
             GameAssets.loading,
             fit: BoxFit.cover,
-            cacheWidth: 768,
-            cacheHeight: 768,
+            cacheWidth: 512,
+            cacheHeight: 512,
             errorBuilder: (context, error, stackTrace) {
               debugPrint('Loading image failed: $error');
               return const ColoredBox(color: Color(0xFF004D40));
@@ -1050,7 +1050,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   Future<void> _loadBackgroundImage(String asset) async {
     try {
-      final image = await _loadAssetImage(asset, targetSize: 768);
+      final image = await _loadAssetImage(asset, targetSize: 512);
       if (!mounted) {
         image.dispose();
         return;
