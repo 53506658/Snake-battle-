@@ -50,12 +50,27 @@ class AdService {
   AdAudioCallback? _onAdOpened;
   AdAudioCallback? _onAdClosed;
   bool _isAdOpen = false;
+  Future<void>? _initialization;
 
   factory AdService() => _instance;
   AdService._internal();
   static AdService get instance => _instance;
 
   Future<void> initialize() async {
+    final existing = _initialization;
+    if (existing != null) return existing;
+
+    final initialization = _initializeSelectedProvider();
+    _initialization = initialization;
+    try {
+      await initialization;
+    } catch (_) {
+      _initialization = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _initializeSelectedProvider() async {
     // Yandex is the default production provider for the Russia release.
     // AdMob remains available with --dart-define=AD_PROVIDER=admob.
     const provider = String.fromEnvironment(
@@ -72,8 +87,17 @@ class AdService {
     await _adService.initialize();
   }
 
+  void disableAds() {
+    _adService.dispose();
+    _adService = NoAdService();
+    _initialization = null;
+    notifyAdClosed();
+  }
+
   void setAdService(BaseAdService service) {
+    _adService.dispose();
     _adService = service;
+    _initialization = null;
   }
 
   void setAdAudioCallbacks({
