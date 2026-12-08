@@ -8,6 +8,6 @@ void main() {
     expect(YandexMediationConfig.bannerAdUnitId, 'R-M-20277709-2');
     expect(YandexMediationConfig.interstitialAdUnitId, 'R-M-20277709-3');
     expect(YandexMediationConfig.rewardedAdUnitId, 'R-M-20277709-4');
-    expect(YandexMediationConfig.nativeAdUnitId, 'R-M-20277709-6');
+    expect(YandexMediationConfig.feedAdUnitId, 'R-M-20277709-6');
   });
 }
