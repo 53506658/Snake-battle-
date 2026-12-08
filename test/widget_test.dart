@@ -10,9 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snake_battle/main.dart';
 
 void main() {
-  testWidgets('bundled game images decode and audio files are present', (
-    WidgetTester tester,
-  ) async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('bundled game images decode and audio files are present', () async {
     final imageAssets = <String>{
       GameAssets.loading,
       ...GameAssets.snakeSprites,
@@ -24,8 +24,8 @@ void main() {
       final data = await rootBundle.load(asset);
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(),
-        targetWidth: 512,
-        targetHeight: 512,
+        targetWidth: 256,
+        targetHeight: 256,
         allowUpscaling: false,
       );
       try {
