@@ -47,10 +47,17 @@ Future<void> _initializeGameDistributionAds() async {
 
 Future<void> _initializeAdService() async {
   try {
-    final canRequestAds = await AdConsentManager.requestConsent();
-    if (!canRequestAds) {
-      debugPrint('[AdsConsent] Ad requests are disabled until consent allows them.');
-      return;
+    // Google UMP governs Google Mobile Ads requests. The Russia production
+    // build uses Yandex directly, so a failed/unavailable Google consent
+    // update must not disable Yandex inventory.
+    if (AdService.requiresGoogleConsent) {
+      final canRequestAds = await AdConsentManager.requestConsent();
+      if (!canRequestAds) {
+        debugPrint(
+          '[AdsConsent] AdMob startup skipped: consent does not allow ads.',
+        );
+        return;
+      }
     }
     await AdService.instance.initialize();
   } catch (error, stackTrace) {
@@ -3006,6 +3013,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _refreshPrivacyOptionsRequirement() async {
+    // Privacy options in this screen are the Google UMP controls and only
+    // apply to builds that actually request ads through AdMob.
+    if (!AdService.requiresGoogleConsent) {
+      if (mounted) setState(() => _privacyOptionsRequired = false);
+      return;
+    }
     await AdConsentManager.requestConsent();
     final required =
         await AdConsentManager.refreshPrivacyOptionsRequirement();
