@@ -11,7 +11,6 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 
 import 'ad_service.dart';
-import 'ad_consent_manager.dart';
 import 'gamedistribution_ads.dart' as game_distribution_ads;
 
 Future<void> _gameDistributionAdsInitialization = Future<void>.value();
@@ -47,16 +46,13 @@ Future<void> _initializeGameDistributionAds() async {
 
 Future<void> _initializeAdService() async {
   try {
-    final canRequestAds = await AdConsentManager.requestConsent();
-    if (!canRequestAds) {
-      debugPrint('[AdsConsent] Ad requests are disabled until consent allows them.');
-      return;
-    }
+    // The selected provider owns its privacy gate: Google UMP applies to
+    // AdMob only. Direct Yandex requests remain independent of Google UMP.
     await AdService.instance.initialize();
   } catch (error, stackTrace) {
     debugPrint(
       'Ad service initialization failed; continuing without ads: '
-      '$error\n$stackTrace',
+      '$error\\n$stackTrace',
     );
   }
 }
