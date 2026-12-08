@@ -28,9 +28,12 @@ void main() {
     expect(GameSettings.currentSkinId, 'ocean');
     expect(GameSettings.currentBackground, 'desert');
     expect(GameSettings.unlockedSkins.keys, containsAll(['default', 'ocean']));
-    expect(GameSettings.unlockedSkins, isNot(contains('unknown-skin')));
     expect(
-      GameSettings.unlockedBackgrounds,
+      GameSettings.unlockedSkins.keys,
+      isNot(contains('unknown-skin')),
+    );
+    expect(
+      GameSettings.unlockedBackgrounds.keys,
       isNot(contains('unknown-background')),
     );
   });
