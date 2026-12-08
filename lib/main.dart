@@ -2533,6 +2533,9 @@ class GamePainter extends CustomPainter {
       ...snakes.where((snake) => !snake.isPlayer),
       ...snakes.where((snake) => snake.isPlayer),
     ];
+    final spritePaint = Paint()
+      ..isAntiAlias = true
+      ..filterQuality = FilterQuality.medium;
     for (final snake in renderOrder) {
       if (!snake.alive) continue;
 
@@ -2597,7 +2600,7 @@ class GamePainter extends CustomPainter {
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
-        _drawSegment(canvas, snake, i, false, cellSize, toCanvas);
+        _drawSegment(canvas, snake, i, false, cellSize, toCanvas, spritePaint);
       }
       if (snake.body.isNotEmpty) {
         _drawSegment(
@@ -2607,6 +2610,7 @@ class GamePainter extends CustomPainter {
           true,
           cellSize,
           toCanvas,
+          spritePaint,
         );
       }
       canvas.restore();
@@ -2690,6 +2694,7 @@ class GamePainter extends CustomPainter {
     bool isHead,
     double cellSize,
     Offset Function(Offset) toCanvas,
+    Paint spritePaint,
   ) {
     final isTail = !isHead && index == 0;
     final worldPos = isHead
@@ -2762,9 +2767,7 @@ class GamePainter extends CustomPainter {
         image,
         sourceRect,
         destinationRect,
-        Paint()
-          ..isAntiAlias = true
-          ..filterQuality = FilterQuality.medium
+        spritePaint
           ..colorFilter = snake.isPlayer && snake.skinId == 'default'
               ? null
               : _skinColorFilter(snake.color),
@@ -2917,9 +2920,11 @@ class MinimapPainter extends CustomPainter {
 
     final dotRadius = size.shortestSide * 0.018;
     final lineWidth = size.shortestSide * 0.026;
+    final dotPaint = Paint();
     for (final snake in snakes) {
       if (!snake.alive) continue;
       final snakeColor = snake.isPlayer ? Colors.green : Colors.red;
+      dotPaint.color = snakeColor;
       final snakePaint = Paint()
         ..color = snakeColor
         ..strokeWidth = lineWidth
@@ -2946,7 +2951,7 @@ class MinimapPainter extends CustomPainter {
         canvas.drawCircle(
           toMinimap(segment),
           dotRadius,
-          Paint()..color = snakeColor,
+          dotPaint,
         );
       }
     }
