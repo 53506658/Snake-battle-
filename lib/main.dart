@@ -11,6 +11,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 
 import 'ad_service.dart';
+import 'ad_consent_manager.dart';
 import 'gamedistribution_ads.dart' as game_distribution_ads;
 
 Future<void> _gameDistributionAdsInitialization = Future<void>.value();
@@ -46,6 +47,11 @@ Future<void> _initializeGameDistributionAds() async {
 
 Future<void> _initializeAdService() async {
   try {
+    final canRequestAds = await AdConsentManager.requestConsent();
+    if (!canRequestAds) {
+      debugPrint('[AdsConsent] Ad requests are disabled until consent allows them.');
+      return;
+    }
     await AdService.instance.initialize();
   } catch (error, stackTrace) {
     debugPrint(
@@ -2957,6 +2963,31 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  bool _privacyOptionsRequired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPrivacyOptionsRequirement();
+  }
+
+  Future<void> _refreshPrivacyOptionsRequirement() async {
+    final required =
+        await AdConsentManager.refreshPrivacyOptionsRequirement();
+    if (mounted) setState(() => _privacyOptionsRequired = required);
+  }
+
+  Future<void> _openPrivacyOptions() async {
+    final canRequestAds = await AdConsentManager.showPrivacyOptionsForm();
+    if (!mounted) return;
+    if (canRequestAds) {
+      await AdService.instance.initialize();
+    } else {
+      AdService.instance.disableAds();
+    }
+    await _refreshPrivacyOptionsRequirement();
+  }
+
   void _resetProgress() {
     setState(() {
       GameSettings.highScore = 0;
@@ -3053,6 +3084,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onChanged: (v) =>
                   setState(() => GameSettings.vibrationEnabled = v),
             ),
+            if (_privacyOptionsRequired)
+              ListTile(
+                leading: const Icon(Icons.privacy_tip, color: Colors.white),
+                title: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Privacy options',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                onTap: _openPrivacyOptions,
+              ),
             const Divider(color: Colors.white24),
             ListTile(
               leading: const Icon(Icons.monetization_on, color: Colors.white),
