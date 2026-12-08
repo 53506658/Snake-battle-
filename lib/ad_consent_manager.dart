@@ -33,15 +33,23 @@ class AdConsentManager {
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
         () {
-          ConsentForm.loadAndShowConsentFormIfRequired((formError) {
-            if (formError != null) {
-              debugPrint(
-                '[AdsConsent] Consent form failed: ${formError.errorCode} '
-                '${formError.message}',
-              );
-            }
+          try {
+            ConsentForm.loadAndShowConsentFormIfRequired((formError) {
+              if (formError != null) {
+                debugPrint(
+                  '[AdsConsent] Consent form failed: ${formError.errorCode} '
+                  '${formError.message}',
+                );
+              }
+              finishAfterRefresh();
+            });
+          } catch (error, stackTrace) {
+            debugPrint(
+              '[AdsConsent] Consent form could not be presented: '
+              '$error\\n$stackTrace',
+            );
             finishAfterRefresh();
-          });
+          }
         },
         (error) {
           debugPrint(
@@ -73,6 +81,7 @@ class AdConsentManager {
               PrivacyOptionsRequirementStatus.required;
     } catch (error, stackTrace) {
       _canRequestAds = false;
+      _privacyOptionsRequired = false;
       debugPrint('[AdsConsent] Consent status check failed: $error\n$stackTrace');
     }
   }
