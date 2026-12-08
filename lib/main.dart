@@ -2397,6 +2397,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     );
   }
 
+  double _wrapCoordinate(double coordinate, double extent) =>
+      (coordinate % extent + extent) % extent;
+
   Color _getBackgroundColor() {
     switch (GameSettings.currentBackground) {
       case 'forest':
@@ -2636,8 +2639,6 @@ class GamePainter extends CustomPainter {
       ((delta + extent / 2) % extent + extent) % extent - extent / 2;
 
 
-  double _wrapCoordinate(double coordinate, double extent) =>
-      (coordinate % extent + extent) % extent;
 
   Offset _wrapPosition(Offset position) => Offset(
         (position.dx % worldSize.width + worldSize.width) % worldSize.width,
