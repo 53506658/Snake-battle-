@@ -2983,6 +2983,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _refreshPrivacyOptionsRequirement() async {
+    await AdConsentManager.requestConsent();
     final required =
         await AdConsentManager.refreshPrivacyOptionsRequirement();
     if (mounted) setState(() => _privacyOptionsRequired = required);
