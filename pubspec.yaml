@@ -11,24 +11,20 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  
-  # Audio and Vibration
+
+  # Audio and vibration
   audioplayers: ^6.0.0
   vibration: ^3.1.8
-  
-  # Google Mobile Ads is native-only; web keeps the in-app fallback slot.
+
+  # Independent AdMob and Yandex SDKs, selected at build time.
   google_mobile_ads: ^6.0.0
-  
-  # Ads - Yandex (removed temporarily to allow debug build)
   yandex_mobileads: ^8.6.0
-  
-  # Other dependencies
+
   shared_preferences: ^2.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-
   flutter_launcher_icons: ^0.14.1
 
 flutter:
@@ -47,7 +43,6 @@ flutter:
           weight: 400
           style: normal
 
-# Configuration for flutter_launcher_icons
 flutter_icons:
   android: true
   ios: false
