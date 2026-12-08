@@ -10,16 +10,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snake_battle/main.dart';
 
 void main() {
-  testWidgets('all selectable background packs have bundled image assets', (
+  testWidgets('bundled game images decode and audio files are present', (
     WidgetTester tester,
   ) async {
-    for (final background in GameSettings.backgrounds) {
-      final imageData = await rootBundle.load(background.asset);
-      expect(
-        imageData.lengthInBytes,
-        greaterThan(0),
-        reason: 'Missing background asset for ${background.id}',
+    final imageAssets = <String>{
+      GameAssets.loading,
+      ...GameAssets.snakeSprites,
+      ...GameSettings.backgrounds.map((background) => background.asset),
+      'assets/icon.png',
+    };
+
+    for (final asset in imageAssets) {
+      final data = await rootBundle.load(asset);
+      final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(),
+        targetWidth: 512,
+        targetHeight: 512,
+        allowUpscaling: false,
       );
+      try {
+        final frame = await codec.getNextFrame();
+        expect(frame.image.width, greaterThan(0), reason: asset);
+        expect(frame.image.height, greaterThan(0), reason: asset);
+        frame.image.dispose();
+      } finally {
+        codec.dispose();
+      }
+    }
+
+    for (final asset in [
+      'assets/audio/music.mp3',
+      'assets/audio/eat.mp3',
+      'assets/audio/die.mp3',
+    ]) {
+      final data = await rootBundle.load(asset);
+      expect(data.lengthInBytes, greaterThan(0), reason: asset);
     }
   });
 
