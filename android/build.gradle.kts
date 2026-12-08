@@ -4,6 +4,14 @@ allprojects {
         mavenCentral()
         // Yandex Mobile Ads and Yandex Mediation adapters.
         maven { url = uri("https://ads.maven.yandex.net/") }
+        // Yandex mediation network repositories (official Yandex integration guide).
+        maven { url = uri("https://android-sdk.is.com/") }
+        maven { url = uri("https://artifact.bytedance.com/repository/pangle") }
+        maven { url = uri("https://sdk.tapjoy.com/") }
+        maven { url = uri("https://artifactory.bidmachine.io/bidmachine") }
+        maven { url = uri("https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea") }
+        maven { url = uri("https://cboost.jfrog.io/artifactory/chartboost-ads/") }
+        maven { url = uri("https://dl.appnext.com/") }
     }
 }
 
