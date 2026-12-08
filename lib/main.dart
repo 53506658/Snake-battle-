@@ -1797,9 +1797,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           return Stack(
             fit: StackFit.expand,
             children: [
-              Column(
-                children: [
-                  Expanded(
+              Positioned(
+                top: adHeight,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Column(
+                  children: [
+                    Expanded(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         return Column(
@@ -2171,12 +2176,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                       },
                     ),
                   ),
-                ],
+                  ],
+                ),
               ),
               Positioned(
+                top: 0,
                 left: 0,
                 right: 0,
-                bottom: 0,
                 height: adHeight,
                 child: Stack(
                   key: const ValueKey('game-ad-banner-slot'),
@@ -2189,12 +2195,12 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 ),
               ),
               Positioned(
-                bottom: adHeight + 30,
+                bottom: 30,
                 left: 25,
                 child: _joystickPad(1, turbo: true),
               ),
               Positioned(
-                bottom: adHeight + 30,
+                bottom: 30,
                 right: 25 + rightSafeInset,
                 child: _joystickPad(1, turbo: false),
               ),
