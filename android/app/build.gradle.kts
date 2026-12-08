@@ -55,7 +55,6 @@ android {
             buildConfigField("String", "AD_TYPE", "\"YANDEX\"")
             buildConfigField("boolean", "ENABLE_ADMOB", "false")
             buildConfigField("boolean", "ENABLE_YANDEX", "true")
-            resValue("string", "yandex_app_id", "20277709")
         }
         create("admob") {
             dimension = "version"
