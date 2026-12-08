@@ -11,6 +11,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
 
 import 'ad_service.dart';
+import 'ad_consent_manager.dart';
 import 'gamedistribution_ads.dart' as game_distribution_ads;
 
 Future<void> _gameDistributionAdsInitialization = Future<void>.value();
