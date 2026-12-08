@@ -108,7 +108,5 @@ flutter {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
-    implementation("com.google.firebase:firebase-analytics:21.2.2")
-    implementation("com.google.firebase:firebase-core:21.1.1")
     implementation("androidx.multidex:multidex:2.0.1")
 }
