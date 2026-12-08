@@ -8,12 +8,13 @@ import 'ad_service.dart';
 import 'yandex_mediation_config.dart';
 
 /// Direct Yandex Mobile Ads implementation using the official Flutter SDK.
-class YandexAdService extends BaseAdService {
+class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static final YandexAdService _instance = YandexAdService._internal();
   factory YandexAdService() => _instance;
   YandexAdService._internal();
 
   static const String yandexAppId = '20277709';
+  static const String appOpenAdUnitId = YandexMediationConfig.appOpenAdUnitId;
   static const String bannerAdUnitId = YandexMediationConfig.bannerAdUnitId;
   static const String interstitialAdUnitId = YandexMediationConfig.interstitialAdUnitId;
   static const String rewardedAdUnitId = YandexMediationConfig.rewardedAdUnitId;
@@ -25,20 +26,27 @@ class YandexAdService extends BaseAdService {
   final ValueNotifier<BannerAd?> _visibleBanner = ValueNotifier(null);
   final InterstitialAdLoader _interstitialLoader = InterstitialAdLoader();
   final RewardedAdLoader _rewardedLoader = RewardedAdLoader();
+  final AppOpenAdLoader _appOpenLoader = AppOpenAdLoader();
 
   BannerAd? _banner;
   StreamSubscription<BannerAdLoadState>? _bannerStateSubscription;
   Timer? _bannerRetryTimer;
   Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
+  Timer? _appOpenRetryTimer;
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
+  AppOpenAd? _appOpenAd;
   bool _loadingBanner = false;
   bool _loadingInterstitial = false;
   bool _loadingRewarded = false;
   Future<void>? _interstitialLoadFuture;
   Future<void>? _rewardedLoadFuture;
+  Future<void>? _appOpenLoadFuture;
   bool _showingRewarded = false;
+  bool _showingFullscreenAd = false;
+  bool _showingAppOpen = false;
+  bool _appIsForeground = false;
 
   @override
   Future<void> initialize() {
@@ -49,13 +57,108 @@ class YandexAdService extends BaseAdService {
   Future<void> _initialize() async {
     try {
       await YandexAds.initialize();
+      WidgetsBinding.instance.addObserver(this);
+      _appIsForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
       debugPrint('[YandexAds] SDK initialized; app=$yandexAppId');
+      unawaited(_loadAppOpen());
       unawaited(_loadInterstitial());
       unawaited(_loadRewarded());
     } catch (error, stackTrace) {
       _initialization = null;
       debugPrint('[YandexAds] SDK initialization failed: $error\n$stackTrace');
       rethrow;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appIsForeground = true;
+      if (_appOpenAd != null) {
+        unawaited(_showAppOpen());
+      } else {
+        unawaited(_loadAppOpen());
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+    }
+  }
+
+  Future<void> _loadAppOpen() {
+    if (kIsWeb || _appOpenAd != null) return Future<void>.value();
+    return _appOpenLoadFuture ??= _performAppOpenLoad().whenComplete(() {
+      _appOpenLoadFuture = null;
+    });
+  }
+
+  Future<void> _performAppOpenLoad() async {
+    if (_appOpenAd != null) return;
+    try {
+      _appOpenAd = await _appOpenLoader.loadAd(
+        adRequest: AdRequest(adUnitId: appOpenAdUnitId),
+      );
+      _appOpenRetryTimer?.cancel();
+      debugPrint('[YandexAds] App-open loaded');
+      if (_appIsForeground) unawaited(_showAppOpen());
+    } on AdRequestError catch (error) {
+      debugPrint('[YandexAds] App-open load failed: ${error.code} ${error.description}');
+      _scheduleAppOpenRetry();
+    } catch (error, stackTrace) {
+      debugPrint('[YandexAds] App-open error: $error\n$stackTrace');
+      _scheduleAppOpenRetry();
+    }
+  }
+
+  void _scheduleAppOpenRetry() {
+    if (_appOpenRetryTimer?.isActive == true) return;
+    _appOpenRetryTimer = Timer(_retryDelay, () => unawaited(_loadAppOpen()));
+  }
+
+  Future<void> _showAppOpen() async {
+    final ad = _appOpenAd;
+    if (ad == null || _showingAppOpen || _showingFullscreenAd) return;
+    _appOpenAd = null;
+    _showingAppOpen = true;
+    _showingFullscreenAd = true;
+    final dismissed = Completer<void>();
+    var opened = false;
+    void finish() {
+      if (opened) {
+        opened = false;
+        AdService.instance.notifyAdClosed();
+      }
+      if (!dismissed.isCompleted) dismissed.complete();
+    }
+
+    ad.setAdEventListener(
+      eventListener: AppOpenAdEventListener(
+        onAdShown: () {
+          opened = true;
+          AdService.instance.notifyAdOpened();
+        },
+        onAdFailedToShow: (error) {
+          debugPrint('[YandexAds] App-open show failed: ${error.description}');
+          finish();
+        },
+        onAdDismissed: finish,
+        onAdClicked: () => debugPrint('[YandexAds] App-open clicked'),
+        onAdImpression: (_) => debugPrint('[YandexAds] App-open impression'),
+      ),
+    );
+
+    try {
+      await ad.show();
+      await dismissed.future.timeout(_showTimeout);
+    } catch (error, stackTrace) {
+      debugPrint('[YandexAds] App-open flow failed: $error\n$stackTrace');
+    } finally {
+      finish();
+      _showingAppOpen = false;
+      _showingFullscreenAd = false;
+      ad.destroy();
+      unawaited(_loadAppOpen());
     }
   }
 
@@ -176,6 +279,7 @@ class YandexAdService extends BaseAdService {
         return;
       }
       _interstitial = null;
+      _showingFullscreenAd = true;
       final dismissed = Completer<void>();
       var opened = false;
       void finish() {
@@ -206,6 +310,7 @@ class YandexAdService extends BaseAdService {
       } finally {
         finish();
         ad.destroy();
+        _showingFullscreenAd = false;
         unawaited(_loadInterstitial());
       }
     } catch (error, stackTrace) {
@@ -259,6 +364,7 @@ class YandexAdService extends BaseAdService {
         return false;
       }
       _rewarded = null;
+      _showingFullscreenAd = true;
       final dismissed = Completer<void>();
       var opened = false;
       var rewardEarned = false;
@@ -295,6 +401,7 @@ class YandexAdService extends BaseAdService {
       } finally {
         finish();
         ad.destroy();
+        _showingFullscreenAd = false;
         unawaited(_loadRewarded());
       }
     } catch (error, stackTrace) {
@@ -311,6 +418,8 @@ class YandexAdService extends BaseAdService {
     _bannerRetryTimer?.cancel();
     _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
+    _appOpenRetryTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _bannerStateSubscription?.cancel();
     _banner?.destroy();
     _banner = null;
@@ -320,5 +429,7 @@ class YandexAdService extends BaseAdService {
     _interstitial = null;
     _rewarded?.destroy();
     _rewarded = null;
+    _appOpenAd?.destroy();
+    _appOpenAd = null;
   }
 }
