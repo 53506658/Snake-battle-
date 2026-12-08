@@ -81,8 +81,15 @@ class AdService {
       defaultValue: 'yandex',
     );
     if (provider == 'yandex') {
+      // Direct Yandex Mobile Ads is not gated by Google's UMP flow.
       _adService = YandexAdService();
     } else if (provider == 'admob') {
+      // Google UMP consent is required only for Google Mobile Ads requests.
+      if (!await AdConsentManager.requestConsent()) {
+        debugPrint('[Ads] AdMob startup skipped: UMP does not allow ad requests.');
+        _adService = NoAdService();
+        return;
+      }
       _adService = AdMobAdService();
     } else {
       _adService = NoAdService();
@@ -130,12 +137,7 @@ class AdService {
   }
 
   Future<bool> _ensureProviderReady() async {
-    // A screen can request an ad before the startup consent flow finishes.
-    // Reuse UMP's in-flight result, then initialize the selected provider once.
-    if (!await AdConsentManager.requestConsent()) {
-      debugPrint('[Ads] Provider startup skipped: consent does not allow ads.');
-      return false;
-    }
+    // AdMob is gated by Google UMP; direct Yandex is deliberately independent.
     try {
       await initialize();
       return _adService is! NoAdService;
