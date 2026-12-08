@@ -13,7 +13,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   factory YandexAdService() => _instance;
   YandexAdService._internal();
 
-  static const String yandexAppId = '20277709';
+  static const String yandexAppId = YandexMediationConfig.appId;
   static const String appOpenAdUnitId = YandexMediationConfig.appOpenAdUnitId;
   static const String bannerAdUnitId = YandexMediationConfig.bannerAdUnitId;
   static const String interstitialAdUnitId = YandexMediationConfig.interstitialAdUnitId;
