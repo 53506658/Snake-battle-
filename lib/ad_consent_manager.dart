@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Coordinates Google UMP consent before any mobile ad provider is started.
+/// Coordinates Google UMP consent before Google Mobile Ads requests are started.
 class AdConsentManager {
   AdConsentManager._();
 
