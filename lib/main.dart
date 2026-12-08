@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_service.dart';
 import 'ad_consent_manager.dart';
@@ -26,8 +27,9 @@ class GameAssets {
   static const snakeSprites = [snakeHead, snakeBody1, snakeBody2, snakeTail];
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await GameSettings.loadProgress();
   unawaited(_initializeAdService());
   if (kIsWeb) {
     _gameDistributionAdsInitialization = _initializeGameDistributionAds();
@@ -338,12 +340,114 @@ class GameSettings {
   static final Map<String, bool> unlockedSkins = {'default': true};
   static final Map<String, bool> unlockedBackgrounds = {'forest': true};
 
+  static const String _coinsKey = 'snake_battle.coins';
+  static const String _highScoreKey = 'snake_battle.high_score';
+  static const String _soundKey = 'snake_battle.sound_enabled';
+  static const String _vibrationKey = 'snake_battle.vibration_enabled';
+  static const String _backgroundKey = 'snake_battle.current_background';
+  static const String _skinKey = 'snake_battle.current_skin';
+  static const String _unlockedSkinsKey = 'snake_battle.unlocked_skins';
+  static const String _unlockedBackgroundsKey =
+      'snake_battle.unlocked_backgrounds';
+
+  static SharedPreferences? _preferences;
+  static Timer? _saveTimer;
+
+  /// Restore player progress before the first screen is shown.
+  static Future<void> loadProgress() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      _preferences = preferences;
+
+      coins = math.max(0, preferences.getInt(_coinsKey) ?? 0);
+      highScore = math.max(0, preferences.getInt(_highScoreKey) ?? 0);
+      soundEnabled = preferences.getBool(_soundKey) ?? true;
+      vibrationEnabled = preferences.getBool(_vibrationKey) ?? true;
+
+      final savedSkinIds =
+          preferences.getStringList(_unlockedSkinsKey) ?? const ['default'];
+      unlockedSkins
+        ..clear()
+        ..addEntries(
+          savedSkinIds
+              .where((id) => skins.any((skin) => skin.id == id))
+              .map((id) => MapEntry(id, true)),
+        );
+      unlockedSkins['default'] = true;
+
+      final savedBackgroundIds =
+          preferences.getStringList(_unlockedBackgroundsKey) ??
+              const ['forest'];
+      unlockedBackgrounds
+        ..clear()
+        ..addEntries(
+          savedBackgroundIds
+              .where((id) => backgrounds.any((item) => item.id == id))
+              .map((id) => MapEntry(id, true)),
+        );
+      unlockedBackgrounds['forest'] = true;
+
+      final savedSkin = preferences.getString(_skinKey) ?? 'default';
+      currentSkinId =
+          unlockedSkins.containsKey(savedSkin) ? savedSkin : 'default';
+
+      final savedBackground =
+          preferences.getString(_backgroundKey) ?? 'forest';
+      currentBackground = unlockedBackgrounds.containsKey(savedBackground)
+          ? savedBackground
+          : 'forest';
+    } catch (error, stackTrace) {
+      debugPrint('Player progress could not be restored: $error\n$stackTrace');
+    }
+  }
+
+  /// Persist coins, high score, settings, and unlocked store items.
+  static Future<void> saveProgress() async {
+    try {
+      final preferences =
+          _preferences ??= await SharedPreferences.getInstance();
+      await preferences.setInt(_coinsKey, coins);
+      await preferences.setInt(_highScoreKey, highScore);
+      await preferences.setBool(_soundKey, soundEnabled);
+      await preferences.setBool(_vibrationKey, vibrationEnabled);
+      await preferences.setString(_backgroundKey, currentBackground);
+      await preferences.setString(_skinKey, currentSkinId);
+      await preferences.setStringList(
+        _unlockedSkinsKey,
+        unlockedSkins.entries
+            .where((entry) => entry.value)
+            .map((entry) => entry.key)
+            .toList(),
+      );
+      await preferences.setStringList(
+        _unlockedBackgroundsKey,
+        unlockedBackgrounds.entries
+            .where((entry) => entry.value)
+            .map((entry) => entry.key)
+            .toList(),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Player progress could not be saved: $error\n$stackTrace');
+    }
+  }
+
+  /// Coalesce rapid score/store changes into one small preferences write.
+  static void scheduleSave() {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(
+      const Duration(milliseconds: 500),
+      () => unawaited(saveProgress()),
+    );
+  }
+
   static void spendCoins(int amount) {
     coins = math.max(0, coins - amount);
+    scheduleSave();
   }
 
   static void addCoins(int amount) {
     coins += amount;
+    scheduleSave();
   }
 
   static final List<SnakeSkin> skins = [
@@ -3048,6 +3152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       GameSettings.unlockedBackgrounds
         ..clear()
         ..addAll({'forest': true});
+      GameSettings.scheduleSave();
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -3120,7 +3225,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text('Sound'),
               ),
               value: GameSettings.soundEnabled,
-              onChanged: (v) => setState(() => GameSettings.soundEnabled = v),
+              onChanged: (v) => setState(() {
+                GameSettings.soundEnabled = v;
+                GameSettings.scheduleSave();
+              }),
             ),
             SwitchListTile(
               secondary: const Icon(Icons.vibration),
@@ -3129,8 +3237,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text('Vibration'),
               ),
               value: GameSettings.vibrationEnabled,
-              onChanged: (v) =>
-                  setState(() => GameSettings.vibrationEnabled = v),
+              onChanged: (v) => setState(() {
+                GameSettings.vibrationEnabled = v;
+                GameSettings.scheduleSave();
+              }),
             ),
             if (_privacyOptionsRequired)
               ListTile(
@@ -3201,7 +3311,10 @@ class _StoreScreenState extends State<StoreScreen> {
   void _buySkin(SnakeSkin skin) {
     final unlocked = GameSettings.unlockedSkins[skin.id] ?? false;
     if (unlocked) {
-      setState(() => GameSettings.currentSkinId = skin.id);
+      setState(() {
+        GameSettings.currentSkinId = skin.id;
+        GameSettings.scheduleSave();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
@@ -3242,7 +3355,10 @@ class _StoreScreenState extends State<StoreScreen> {
   void _buyBackground(BackgroundPack pack) {
     final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
     if (unlocked) {
-      setState(() => GameSettings.currentBackground = pack.id);
+      setState(() {
+        GameSettings.currentBackground = pack.id;
+        GameSettings.scheduleSave();
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
