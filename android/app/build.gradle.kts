@@ -108,4 +108,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
+
+    // One Yandex request path with Google AdMob and other supported adapters.
+    implementation("com.yandex.android:mobileads-mediation:8.7.0.0")
 }
