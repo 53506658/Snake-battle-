@@ -2537,16 +2537,8 @@ class GamePainter extends CustomPainter {
       if (!snake.alive) continue;
 
       canvas.save();
-      final segmentCenters = List<Offset>.generate(
-        snake.body.length,
-        (index) => toCanvas(_renderedSegmentPosition(snake, index)),
-      );
-      if (segmentCenters.length > 1) {
-        final bodyPath = Path()
-          ..moveTo(
-            segmentCenters.first.dx.roundToDouble(),
-            segmentCenters.first.dy.roundToDouble(),
-          );
+      if (snake.body.length > 1) {
+        final bodyPath = Path();
         final bodyPaint = Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
@@ -2572,10 +2564,11 @@ class GamePainter extends CustomPainter {
           ..strokeWidth = cellSize * 0.78
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round;
+        var previous = toCanvas(_renderedSegmentPosition(snake, 0));
+        bodyPath.moveTo(previous.dx.roundToDouble(), previous.dy.roundToDouble());
         var hasConnectedSegment = false;
-        for (var i = 1; i < segmentCenters.length; i++) {
-          final previous = segmentCenters[i - 1];
-          final center = segmentCenters[i];
+        for (var i = 1; i < snake.body.length; i++) {
+          final center = toCanvas(_renderedSegmentPosition(snake, i));
           if ((center - previous).distance > cellSize * 1.5) {
             if (hasConnectedSegment) {
               canvas.save();
@@ -2588,10 +2581,11 @@ class GamePainter extends CustomPainter {
               ..reset()
               ..moveTo(center.dx.roundToDouble(), center.dy.roundToDouble());
             hasConnectedSegment = false;
-            continue;
+          } else {
+            bodyPath.lineTo(center.dx.roundToDouble(), center.dy.roundToDouble());
+            hasConnectedSegment = true;
           }
-          bodyPath.lineTo(center.dx.roundToDouble(), center.dy.roundToDouble());
-          hasConnectedSegment = true;
+          previous = center;
         }
         if (hasConnectedSegment) {
           canvas.save();
@@ -2600,7 +2594,6 @@ class GamePainter extends CustomPainter {
           canvas.restore();
           canvas.drawPath(bodyPath, bodyPaint);
         }
-        bodyPath.reset();
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
@@ -2657,33 +2650,37 @@ class GamePainter extends CustomPainter {
     );
   }
 
-  ColorFilter _skinColorFilter(Color color) {
-    final red = color.r;
-    final green = color.g;
-    final blue = color.b;
+  static final Map<int, ColorFilter> _skinColorFilters = {};
 
-    return ColorFilter.matrix([
-      0.2126 * red,
-      0.7152 * red,
-      0.0722 * red,
-      0,
-      0,
-      0.2126 * green,
-      0.7152 * green,
-      0.0722 * green,
-      0,
-      0,
-      0.2126 * blue,
-      0.7152 * blue,
-      0.0722 * blue,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-    ]);
+  ColorFilter _skinColorFilter(Color color) {
+    return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
+      final red = color.r;
+      final green = color.g;
+      final blue = color.b;
+
+      return ColorFilter.matrix([
+        0.2126 * red,
+        0.7152 * red,
+        0.0722 * red,
+        0,
+        0,
+        0.2126 * green,
+        0.7152 * green,
+        0.0722 * green,
+        0,
+        0,
+        0.2126 * blue,
+        0.7152 * blue,
+        0.0722 * blue,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]);
+    });
   }
 
   void _drawSegment(
@@ -2928,9 +2925,8 @@ class MinimapPainter extends CustomPainter {
         ..strokeWidth = lineWidth
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
-      final points = snake.body.map(toMinimap).toList(growable: false);
       for (var index = 0; index + 1 < snake.body.length; index++) {
-        final start = points[index];
+        final start = toMinimap(snake.body[index]);
         final end = start +
             wrappedMinimapDelta(
               snake.body[index],
@@ -2946,9 +2942,12 @@ class MinimapPainter extends CustomPainter {
           }
         }
       }
-      for (var index = 0; index < snake.body.length; index++) {
-        final point = points[index];
-        canvas.drawCircle(point, dotRadius, Paint()..color = snakeColor);
+      for (final segment in snake.body) {
+        canvas.drawCircle(
+          toMinimap(segment),
+          dotRadius,
+          Paint()..color = snakeColor,
+        );
       }
     }
 
