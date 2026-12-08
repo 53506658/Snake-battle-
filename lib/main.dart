@@ -1384,8 +1384,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     setState(() {});
   }
 
-  double _wrapCoordinate(double coordinate, double extent) =>
-      (coordinate % extent + extent) % extent;
 
   double _wrappedDistance(Offset first, Offset second) {
     final dx = _wrappedDelta(first.dx - second.dx, _worldSize.width);
