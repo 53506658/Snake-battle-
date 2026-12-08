@@ -14,7 +14,7 @@
 - App Open: R-M-20277709-5.
 - Feed: R-M-20277709-6 (not a native ad unit; registered but not currently placed in the game).
 - Banner is positioned at the top of the gameplay screen.
-- UMP consent is refreshed at each mobile app launch; both Yandex and AdMob requests wait for `canRequestAds()`.
+- UMP consent is refreshed at each mobile app launch for AdMob builds. Direct Yandex requests are not blocked by Google's UMP state; configure Yandex privacy/data policies separately according to Yandex requirements.
 - A Privacy options entry point is shown in Settings when UMP requires it.
 - AdMob App Open is implemented with foreground handling and a four-hour cache limit.
 
@@ -66,10 +66,11 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 
 ## مراجعة المصدر الإضافية — 8 ديسمبر 2026
 
-- أصبحت طلبات Banner وInterstitial وRewarded تنتظر اكتمال UMP والسماح بطلب الإعلانات وتهيئة المزود المختار؛ هذا يمنع ضياع طلب اللافتة إذا فُتحت شاشة اللعب قبل انتهاء تهيئة الإعلانات.
+- أصبحت طلبات AdMob تنتظر اكتمال UMP والسماح بطلب الإعلانات قبل تهيئة Google Mobile Ads. أما Yandex المباشر فلا يُحجب بسبب تعذر تحديث موافقة Google UMP، حتى لا تتوقف إعلانات Yandex في إصدار روسيا.
 - تم خفض فك ترميز صور الخلفيات المصغرة في المتجر إلى 512×256 بدلاً من فك الصور الأصلية متعددة الميغابايت، لتقليل ضغط الذاكرة.
 - تم تخزين ColorFilter الخاصة بألوان الثعابين وإزالة قوائم نقاط وسيطة كبيرة تُنشأ في كل إطار من رسم اللعبة والخريطة المصغرة.
 - تم تصحيح ملف خلفية City إلى assets/background/3.jpg.
+- أُضيف حفظ واستعادة العملات والنتيجة القياسية والإعدادات والعناصر المفتوحة في المتجر باستخدام SharedPreferences، مع اختبار استعادة البيانات وحفظها.
 - تبقى مكافأة الفيديو في رصيد coins، وهو الرصيد الذي يستخدمه المتجر؛ لا تُضاف إلى نقاط Score.
 
 هذه تعديلات مصدر محفوظة في main، وليست إثباتاً على نجاح البناء أو التشغيل. لا يُعلن الجاهزية الإنتاجية قبل بناء APK محلياً واختبار فتح التطبيق واللعب والمتجر وظهور إعلانات Yandex وإكمال الإعلان المكافئ على جهاز فعلي، مع مراجعة سجل SDK.
