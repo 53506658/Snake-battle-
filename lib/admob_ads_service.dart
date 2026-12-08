@@ -135,7 +135,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         ),
       ).catchError((Object error, StackTrace stackTrace) {
         _isLoadingAppOpen = false;
-        debugPrint('AdMob app-open request failed: $error\\n$stackTrace');
+        debugPrint('AdMob app-open request failed: $error\n$stackTrace');
         _scheduleAppOpenRetry();
       }),
     );
@@ -194,7 +194,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
     unawaited(
       ad.show().catchError((Object error, StackTrace stackTrace) {
-        debugPrint('AdMob app-open show failed: $error\\n$stackTrace');
+        debugPrint('AdMob app-open show failed: $error\n$stackTrace');
         finish();
       }),
     );
