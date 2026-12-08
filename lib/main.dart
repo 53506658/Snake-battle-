@@ -3328,6 +3328,10 @@ class _StoreScreenState extends State<StoreScreen> {
                     Image.asset(
                       pack.asset,
                       fit: BoxFit.cover,
+                      // Store cards are small previews; never decode multi-megapixel
+                      // backgrounds at their original resolution.
+                      cacheWidth: 512,
+                      cacheHeight: 256,
                       errorBuilder: (context, error, stackTrace) {
                         debugPrint('Store background image failed: $error');
                         return const ColoredBox(color: Colors.blueGrey);
