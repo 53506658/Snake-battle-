@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Yandex Mobile Ads and Yandex Mediation adapters.
+        maven { url = uri("https://ads.maven.yandex.net/") }
     }
 }
 
