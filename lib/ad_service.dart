@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ad_consent_manager.dart';
 import 'admob_ads_service.dart';
 import 'yandex_ads_service.dart';
 
@@ -126,10 +127,41 @@ class AdService {
     _onAdClosed?.call();
   }
 
-  void showBannerAd(BuildContext context) => _adService.showBannerAd(context);
+  Future<bool> _ensureProviderReady() async {
+    // A screen can request an ad before the startup consent flow finishes.
+    // Reuse UMP's in-flight result, then initialize the selected provider once.
+    if (!await AdConsentManager.requestConsent()) {
+      debugPrint('[Ads] Provider startup skipped: consent does not allow ads.');
+      return false;
+    }
+    try {
+      await initialize();
+      return _adService is! NoAdService;
+    } catch (error, stackTrace) {
+      debugPrint('[Ads] Provider startup failed: $error\\n$stackTrace');
+      return false;
+    }
+  }
+
+  void showBannerAd(BuildContext context) {
+    unawaited(() async {
+      if (!context.mounted || !await _ensureProviderReady()) return;
+      if (context.mounted) _adService.showBannerAd(context);
+    }());
+  }
+
   Widget buildBannerAd(BuildContext context) => _adService.buildBannerAd(context);
-  void showInterstitialAd() => _adService.showInterstitialAd();
-  Future<bool> showRewardedAd() => _adService.showRewardedAd();
+
+  void showInterstitialAd() {
+    unawaited(() async {
+      if (await _ensureProviderReady()) _adService.showInterstitialAd();
+    }());
+  }
+
+  Future<bool> showRewardedAd() async {
+    if (!await _ensureProviderReady()) return false;
+    return _adService.showRewardedAd();
+  }
 
   void dispose() => _adService.dispose();
 }
