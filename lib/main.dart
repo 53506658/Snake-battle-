@@ -1081,7 +1081,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       );
     } catch (error, stackTrace) {
       _soundEffectsInitialization = null;
-      debugPrint('Sound effect playback failed ($asset): $error\\n$stackTrace');
+      debugPrint('Sound effect playback failed ($asset): $error\n$stackTrace');
     }
   }
 
@@ -1339,8 +1339,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final int newLevel = (GameSettings.totalPoints ~/ 100) + 1;
     if (newLevel > GameSettings.level) {
       GameSettings.level = newLevel;
-      final availableFoodSlots = math.max(0, _maxFoodCount - foods.length);
-      final foodToAdd = math.min(2, availableFoodSlots);
+      final availableFoodSlots = math.max(0, _maxFoodCount - foods.length).toInt();
+      final foodToAdd = math.min(2, availableFoodSlots).toInt();
       if (foodToAdd > 0) {
         foods.addAll(List.generate(foodToAdd, (_) => _randomFood()));
       }
