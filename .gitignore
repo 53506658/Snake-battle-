@@ -1,0 +1,11 @@
+/keystore.jks
+/upload-keystore-final.jks
+/upload-keystore-publish.password
+/android/key.properties
+/android/local.properties
+/.dart_tool/
+/.flutter-plugins
+/.flutter-plugins-dependencies
+/build/
+/android/.gradle/
+/android/app/build/

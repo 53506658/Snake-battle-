@@ -1,0 +1,3428 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:vibration/vibration.dart';
+
+import 'ad_service.dart';
+import 'gamedistribution_ads.dart' as game_distribution_ads;
+
+Future<void> _gameDistributionAdsInitialization = Future<void>.value();
+
+class GameAssets {
+  static const loading = 'assets/images/loading.png';
+  static const snakeHead = 'assets/images/head.png';
+  static const snakeBody1 = 'assets/images/body1.png';
+  static const snakeBody2 = 'assets/images/body2.png';
+  static const snakeTail = 'assets/images/tail.png';
+
+  static const snakeSprites = [snakeHead, snakeBody1, snakeBody2, snakeTail];
+}
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  unawaited(_initializeAdService());
+  if (kIsWeb) {
+    _gameDistributionAdsInitialization = _initializeGameDistributionAds();
+  }
+  runApp(const SnakeProGame());
+}
+
+Future<void> _initializeGameDistributionAds() async {
+  try {
+    await game_distribution_ads.initialize();
+  } catch (error, stackTrace) {
+    debugPrint(
+      'GameDistribution SDK initialization failed: $error\n$stackTrace',
+    );
+  }
+}
+
+Future<void> _initializeAdService() async {
+  try {
+    await AdService.instance.initialize();
+  } catch (error, stackTrace) {
+    debugPrint(
+      'Ad service initialization failed; continuing without ads: '
+      '$error\n$stackTrace',
+    );
+  }
+}
+
+class SnakeProGame extends StatelessWidget {
+  const SnakeProGame({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final darkTheme = ThemeData.dark();
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Snake Battle',
+      theme: darkTheme.copyWith(
+        textTheme: darkTheme.textTheme.apply(fontFamily: 'NotoSansArabic'),
+        primaryTextTheme: darkTheme.primaryTextTheme.apply(
+          fontFamily: 'NotoSansArabic',
+        ),
+      ),
+      home: const SplashScreen(),
+    );
+  }
+}
+
+// شاشة البداية مع تحميل الأصول
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _scaleAnimation;
+  double _loadingProgress = 0.0;
+  bool _assetsLoaded = false;
+  String? _assetLoadError;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      duration: const Duration(seconds: 2),
+      vsync: this,
+    );
+
+    _fadeAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
+
+    _scaleAnimation = Tween<double>(
+      begin: 0.5,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+
+    _controller.forward();
+    _loadAssets();
+  }
+
+  Future<void> _loadAssets() async {
+    final assets = <String>{
+      GameAssets.loading,
+      ...GameAssets.snakeSprites,
+      ...GameSettings.backgrounds.map((background) => background.asset),
+    }.toList(growable: false);
+    setState(() {
+      _loadingProgress = 0;
+      _assetsLoaded = false;
+      _assetLoadError = null;
+    });
+
+    try {
+      for (var index = 0; index < assets.length; index++) {
+        await rootBundle.load(assets[index]);
+        if (mounted) {
+          setState(() => _loadingProgress = (index + 1) / assets.length);
+        }
+      }
+    } catch (error) {
+      debugPrint('Asset initialization failed: $error');
+      if (mounted) {
+        setState(() => _assetLoadError = error.toString());
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _assetsLoaded = true);
+      await Future.delayed(const Duration(seconds: 1));
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const StartScreen()),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            GameAssets.loading,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              debugPrint('Loading image failed: $error');
+              return const ColoredBox(color: Color(0xFF004D40));
+            },
+          ),
+          const ColoredBox(color: Color(0x99000000)),
+          Center(
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(30),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withAlpha(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.green.shade400,
+                            blurRadius: 50,
+                            spreadRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.catching_pokemon,
+                        size: 100,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'SNAKE BATTLE',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Loading... ${(_loadingProgress * 100).toInt()}%',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      width: 200,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                      child: FractionallySizedBox(
+                        widthFactor: _loadingProgress,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    if (_assetsLoaded)
+                      const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Assets loaded!',
+                          style: TextStyle(color: Colors.green, fontSize: 14),
+                        ),
+                      ),
+                    if (_assetLoadError != null) ...[
+                      const SizedBox(height: 16),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Could not load game assets: $_assetLoadError',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.redAccent),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: _loadAssets,
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Retry'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SnakeSkin {
+  final String id;
+  final String name;
+  final Color color;
+  final int price;
+  final int bodyStyle;
+
+  const SnakeSkin({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.price,
+    required this.bodyStyle,
+  });
+}
+
+class BackgroundPack {
+  final String id;
+  final String asset;
+  final String name;
+  final int price;
+
+  const BackgroundPack({
+    required this.id,
+    required this.asset,
+    required this.name,
+    required this.price,
+  });
+}
+
+class GameSettings {
+  static int totalPoints = 0;
+  static int coins = 0;
+  static int highScore = 0;
+  static int level = 1;
+  static bool soundEnabled = true;
+  static bool vibrationEnabled = true;
+  static String currentBackground = 'forest';
+  static String currentSkinId = 'default';
+  static final Map<String, bool> unlockedSkins = {'default': true};
+  static final Map<String, bool> unlockedBackgrounds = {'forest': true};
+
+  static void spendCoins(int amount) {
+    coins = math.max(0, coins - amount);
+  }
+
+  static void addCoins(int amount) {
+    coins += amount;
+  }
+
+  static final List<SnakeSkin> skins = [
+    const SnakeSkin(
+      id: 'default',
+      name: 'Emerald',
+      color: Color(0xFF4CAF50),
+      price: 0,
+      bodyStyle: 1,
+    ),
+    const SnakeSkin(
+      id: 'ocean',
+      name: 'Ocean',
+      color: Color(0xFF2196F3),
+      price: 100,
+      bodyStyle: 1,
+    ),
+    const SnakeSkin(
+      id: 'sunset',
+      name: 'Sunset',
+      color: Color(0xFFFF5722),
+      price: 200,
+      bodyStyle: 2,
+    ),
+    const SnakeSkin(
+      id: 'neon',
+      name: 'Neon',
+      color: Color(0xFF9C27B0),
+      price: 300,
+      bodyStyle: 2,
+    ),
+    const SnakeSkin(
+      id: 'gold',
+      name: 'Gold',
+      color: Color(0xFFFFC107),
+      price: 500,
+      bodyStyle: 1,
+    ),
+    const SnakeSkin(
+      id: 'ice',
+      name: 'Ice',
+      color: Color(0xFF00BCD4),
+      price: 400,
+      bodyStyle: 2,
+    ),
+  ];
+
+  static final List<BackgroundPack> backgrounds = [
+    const BackgroundPack(
+      id: 'forest',
+      asset: 'assets/background/1.jpg',
+      name: 'Forest',
+      price: 0,
+    ),
+    const BackgroundPack(
+      id: 'desert',
+      asset: 'assets/background/2.jpg',
+      name: 'Desert',
+      price: 50,
+    ),
+    const BackgroundPack(
+      id: 'city',
+      asset: 'assets/background/1.jpg',
+      name: 'City',
+      price: 100,
+    ),
+    const BackgroundPack(
+      id: 'night',
+      asset: 'assets/background/4.jpg',
+      name: 'Night City',
+      price: 150,
+    ),
+    const BackgroundPack(
+      id: 'space',
+      asset: 'assets/background/5.jpg',
+      name: 'Space',
+      price: 200,
+    ),
+    const BackgroundPack(
+      id: 'ocean',
+      asset: 'assets/background/6.jpg',
+      name: 'Deep Ocean',
+      price: 250,
+    ),
+    const BackgroundPack(
+      id: 'volcano',
+      asset: 'assets/background/6.jpg',
+      name: 'Volcano',
+      price: 300,
+    ),
+    const BackgroundPack(
+      id: 'iceworld',
+      asset: 'assets/background/5.jpg',
+      name: 'Ice World',
+      price: 350,
+    ),
+  ];
+
+  static SnakeSkin get currentSkin => skins.firstWhere(
+        (skin) => skin.id == currentSkinId,
+        orElse: () => skins.first,
+      );
+}
+
+class StartScreen extends StatelessWidget {
+  const StartScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.green.shade900, Colors.teal.shade900],
+          ),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withAlpha(50),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 20,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.catching_pokemon,
+                    size: 80,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'SNAKE BATTLE',
+                    style: TextStyle(
+                      fontSize: 42,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Classic Snake Game with Modern Twist',
+                    style: TextStyle(color: Colors.white70, fontSize: 16),
+                  ),
+                ),
+                const SizedBox(height: 40),
+                _btn(
+                  context,
+                  'START GAME',
+                  Colors.green,
+                  Icons.play_arrow,
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (c) => const GamePlayScreen()),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                _btn(
+                  context,
+                  'SHOP',
+                  Colors.orange,
+                  Icons.store,
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (c) => const StoreScreen()),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                _btn(
+                  context,
+                  'SETTINGS',
+                  Colors.blue,
+                  Icons.settings,
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (c) => const SettingsScreen()),
+                  ),
+                ),
+                const SizedBox(height: 30),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'High Score: ${GameSettings.highScore}',
+                          style: const TextStyle(
+                            color: Colors.yellow,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Coins: ${GameSettings.coins}',
+                          style: const TextStyle(
+                            color: Colors.lightGreenAccent,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _btn(
+    BuildContext context,
+    String text,
+    Color color,
+    IconData icon,
+    VoidCallback onPressed,
+  ) =>
+      ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          minimumSize: const Size(250, 55),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          elevation: 5,
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, color: Colors.white),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+}
+
+class SnakeEntity {
+  final List<Offset> body;
+  final Color color;
+  final String skinId;
+  final int bodyStyle;
+  double angle;
+  double movementProgress = 0;
+  bool isPlayer;
+  bool alive;
+
+  SnakeEntity({
+    required this.body,
+    required this.color,
+    required this.skinId,
+    this.bodyStyle = 1,
+    this.angle = 0,
+    this.isPlayer = false,
+    this.alive = true,
+  });
+
+  Offset get head => body.last;
+  int get length => body.length;
+}
+
+class FoodItem {
+  Offset pos;
+  final Color color;
+
+  FoodItem({required this.pos, required this.color});
+}
+
+const List<Color> _fruitColors = [
+  Colors.red,
+  Colors.orange,
+  Colors.purple,
+  Colors.green,
+  Colors.yellow,
+  Colors.pink,
+  Colors.blue,
+];
+
+class GamePlayScreen extends StatefulWidget {
+  const GamePlayScreen({super.key});
+
+  @override
+  State<GamePlayScreen> createState() => _GamePlayScreenState();
+}
+
+class _GamePlayScreenState extends State<GamePlayScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  final math.Random _rnd = math.Random();
+  late List<SnakeEntity> snakes;
+  late List<FoodItem> foods;
+  bool _gameInitialized = false;
+  bool _rewardRequestInProgress = false;
+  double angle = 0;
+  bool isTurbo = false;
+  Offset _movementJoystickOffset = Offset.zero;
+  Offset _turboJoystickOffset = Offset.zero;
+  bool isDanger = false;
+  DateTime? gameStartTime;
+  Timer? gameTimer;
+  Ticker? _movementTicker;
+  Timer? _invincibilityTimer;
+  Duration _lastMovementElapsed = Duration.zero;
+
+  static const Size _worldSize = Size(3000, 3000);
+  static const double _worldCellSize = 20;
+  int _playerHealth = 3;
+  bool _isInvincible = true;
+  DateTime? _lastDamageTime;
+
+  double _baseSpeed = 3.5;
+  double _currentSpeed = 3.5;
+
+  double _shakeOffset = 0;
+  DateTime? _shakeEndTime;
+
+  AudioPlayer? backgroundMusic;
+  bool _musicInitializationAttempted = false;
+  bool _musicPlaybackStarted = false;
+  bool _musicCompleted = false;
+  bool _musicRestartPending = false;
+  bool? _lastSoundEnabled;
+  StreamSubscription<void>? _backgroundMusicCompletion;
+  StreamSubscription<PlayerState>? _backgroundMusicState;
+  Timer? _musicRetryTimer;
+  final Set<String> _audioPauseReasons = <String>{};
+  ui.Image? backgroundImage;
+  ui.Image? snakeHeadImage;
+  ui.Image? snakeBody1Image;
+  ui.Image? snakeBody2Image;
+  ui.Image? snakeTailImage;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lastSoundEnabled = GameSettings.soundEnabled;
+    AdService.instance.setAdAudioCallbacks(
+      onAdOpened: _onGameApiPause,
+      onAdClosed: _onGameApiResume,
+    );
+
+    _resetGame();
+    _startGameLoop();
+    _loadBackgroundImage(_currentBackgroundAsset);
+    _loadSnakeImages();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AdService.instance.showBannerAd(context);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _resumeBackgroundMusic('lifecycle');
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _pauseBackgroundMusic('lifecycle');
+    }
+  }
+
+  void _onGameApiPause() => _pauseBackgroundMusic('ad');
+
+  void _onGameApiResume() => _resumeBackgroundMusic('ad');
+
+  void _pauseBackgroundMusic(String reason) {
+    if (!_audioPauseReasons.add(reason)) return;
+    final player = backgroundMusic;
+    if (player != null) unawaited(_pauseMusic(player));
+  }
+
+  Future<void> _pauseMusic(AudioPlayer player) async {
+    try {
+      await player.pause();
+    } catch (error, stackTrace) {
+      debugPrint('Background music pause failed: $error\n$stackTrace');
+    }
+  }
+
+  void _resumeBackgroundMusic(String reason) {
+    _audioPauseReasons.remove(reason);
+    if (_audioPauseReasons.isNotEmpty || !GameSettings.soundEnabled) return;
+    final player = backgroundMusic;
+    if (player == null) {
+      _startMusic();
+    } else if (_musicCompleted) {
+      _scheduleMusicRestart(player);
+    } else {
+      unawaited(_resumeMusic(player));
+    }
+  }
+
+  void _syncMusicPreference() {
+    final soundEnabled = GameSettings.soundEnabled;
+    if (_lastSoundEnabled == soundEnabled) return;
+    _lastSoundEnabled = soundEnabled;
+    if (soundEnabled) {
+      _resumeBackgroundMusic('settings');
+    } else {
+      _pauseBackgroundMusic('settings');
+    }
+  }
+
+  Future<void> _resumeMusic(AudioPlayer player) async {
+    try {
+      await player.resume();
+    } catch (error, stackTrace) {
+      debugPrint('Background music resume failed: $error\n$stackTrace');
+      _scheduleMusicRestart(player);
+    }
+  }
+
+  AudioContext get _backgroundMusicAudioContext => AudioContext(
+        android: const AudioContextAndroid(
+          contentType: AndroidContentType.music,
+          usageType: AndroidUsageType.media,
+          // Ad SDK callbacks own pause/resume; do not retain focus while paused.
+          audioFocus: AndroidAudioFocus.none,
+        ),
+      );
+
+  void _startMusic() {
+    if (!GameSettings.soundEnabled ||
+        _audioPauseReasons.isNotEmpty ||
+        _musicInitializationAttempted) {
+      return;
+    }
+    _musicInitializationAttempted = true;
+    _musicRetryTimer?.cancel();
+
+    try {
+      final player = AudioPlayer();
+      backgroundMusic = player;
+      unawaited(_initializeBackgroundMusic(player));
+    } catch (error, stackTrace) {
+      _musicInitializationAttempted = false;
+      debugPrint('Background music initialization failed: $error\n$stackTrace');
+      _scheduleMusicInitializationRetry();
+    }
+  }
+
+  Future<void> _initializeBackgroundMusic(AudioPlayer player) async {
+    var operation = 'configuring loop mode';
+    try {
+      await player
+          .setPlayerMode(PlayerMode.mediaPlayer)
+          .timeout(const Duration(seconds: 5));
+      operation = 'configuring the music audio session';
+      await player
+          .setAudioContext(_backgroundMusicAudioContext)
+          .timeout(const Duration(seconds: 5));
+      _listenForMusicCompletion(player);
+      await player
+          .setReleaseMode(ReleaseMode.loop)
+          .timeout(const Duration(seconds: 5));
+      operation = 'loading assets/audio/music.mp3';
+      await player
+          .play(AssetSource('audio/music.mp3'))
+          .timeout(const Duration(seconds: 5));
+      if (!mounted || !identical(backgroundMusic, player)) return;
+      _musicPlaybackStarted = true;
+      if (_audioPauseReasons.isNotEmpty) await player.pause();
+    } on TimeoutException catch (error) {
+      debugPrint(
+        'Background music $operation timed out; gameplay will continue '
+        'without music. Verify the bundled asset path and audio platform '
+        'plugin: $error',
+      );
+      await _disposeBackgroundMusic(player);
+      _scheduleMusicInitializationRetry();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Background music $operation failed; gameplay will continue without '
+        'music. Verify the bundled asset path and audio platform plugin: '
+        '$error\n$stackTrace',
+      );
+      await _disposeBackgroundMusic(player);
+      _scheduleMusicInitializationRetry();
+    }
+  }
+
+  void _listenForMusicCompletion(AudioPlayer player) {
+    _backgroundMusicCompletion?.cancel();
+    _backgroundMusicState?.cancel();
+    _backgroundMusicCompletion = player.onPlayerComplete.listen(
+      (_) {
+        _musicCompleted = true;
+        _scheduleMusicRestart(player);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Background music completion listener failed: $error');
+        _scheduleMusicRestart(player);
+      },
+    );
+    _backgroundMusicState = player.onPlayerStateChanged.listen(
+      (state) {
+        if (state == PlayerState.completed ||
+            (state == PlayerState.stopped && _musicPlaybackStarted)) {
+          _musicCompleted = true;
+          _scheduleMusicRestart(player);
+        } else if (state == PlayerState.paused &&
+            _musicPlaybackStarted &&
+            _audioPauseReasons.isEmpty &&
+            GameSettings.soundEnabled) {
+          unawaited(_resumeMusic(player));
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Background music state listener failed: $error');
+        _scheduleMusicRestart(player);
+      },
+    );
+  }
+
+  void _scheduleMusicRestart(AudioPlayer player) {
+    if (_musicRestartPending ||
+        !mounted ||
+        !identical(backgroundMusic, player) ||
+        !GameSettings.soundEnabled ||
+        _audioPauseReasons.isNotEmpty) {
+      return;
+    }
+    _musicRestartPending = true;
+    unawaited(_restartBackgroundMusic(player));
+  }
+
+  Future<void> _restartBackgroundMusic(AudioPlayer player) async {
+    _musicPlaybackStarted = false;
+    try {
+      await player.setAudioContext(_backgroundMusicAudioContext);
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.play(AssetSource('audio/music.mp3'));
+      _musicCompleted = false;
+      _musicPlaybackStarted = true;
+      if (_audioPauseReasons.isNotEmpty || !GameSettings.soundEnabled) {
+        await player.pause();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Background music restart failed: $error\n$stackTrace');
+      _musicRetryTimer?.cancel();
+      _musicRetryTimer = Timer(const Duration(seconds: 2), () {
+        _musicRestartPending = false;
+        _scheduleMusicRestart(player);
+      });
+    } finally {
+      if (_musicRetryTimer?.isActive != true) _musicRestartPending = false;
+    }
+  }
+
+  void _scheduleMusicInitializationRetry() {
+    if (!mounted || !GameSettings.soundEnabled) return;
+    _musicRetryTimer?.cancel();
+    _musicRetryTimer = Timer(const Duration(seconds: 2), _startMusic);
+  }
+
+  Future<void> _disposeBackgroundMusic(AudioPlayer player) async {
+    if (identical(backgroundMusic, player)) {
+      backgroundMusic = null;
+      _musicInitializationAttempted = false;
+      _musicPlaybackStarted = false;
+      _musicCompleted = false;
+    }
+    await _backgroundMusicCompletion?.cancel();
+    _backgroundMusicCompletion = null;
+    await _backgroundMusicState?.cancel();
+    _backgroundMusicState = null;
+    try {
+      await player.dispose();
+    } catch (error, stackTrace) {
+      debugPrint('Background music cleanup failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _playSound(String asset) async {
+    AudioPlayer? player;
+    try {
+      if (!GameSettings.soundEnabled) return;
+      player = AudioPlayer();
+      final completion = player.onPlayerComplete.first;
+      await player.play(AssetSource(asset)).timeout(const Duration(seconds: 5));
+      await completion.timeout(const Duration(seconds: 15));
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Sound effect initialization failed ($asset): $error\n$stackTrace',
+      );
+    } finally {
+      try {
+        await player?.dispose();
+      } catch (disposeError, disposeStackTrace) {
+        debugPrint(
+          'Sound effect cleanup failed: $disposeError\n$disposeStackTrace',
+        );
+      }
+    }
+  }
+
+  Future<void> _safeVibrate(int duration) async {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
+
+    try {
+      if (!await Vibration.hasVibrator()) return;
+      await Vibration.vibrate(duration: duration);
+    } on MissingPluginException {
+      debugPrint('Vibration is unavailable on this platform; skipping.');
+    } catch (error, stackTrace) {
+      debugPrint('Vibration failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<ui.Image> _loadAssetImage(String path) async {
+    final data = await rootBundle.load(path);
+    final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    return frame.image;
+  }
+
+  Future<void> _loadSnakeImages() async {
+    try {
+      final images = await Future.wait([
+        _loadAssetImage(GameAssets.snakeHead),
+        _loadAssetImage(GameAssets.snakeBody1),
+        _loadAssetImage(GameAssets.snakeBody2),
+        _loadAssetImage(GameAssets.snakeTail),
+      ]);
+      if (!mounted) {
+        for (final image in images) {
+          image.dispose();
+        }
+        return;
+      }
+      snakeHeadImage = images[0];
+      snakeBody1Image = images[1];
+      snakeBody2Image = images[2];
+      snakeTailImage = images[3];
+      setState(() {});
+    } catch (error) {
+      debugPrint('Snake sprite initialization failed: $error');
+    }
+  }
+
+  Future<void> _loadBackgroundImage(String asset) async {
+    try {
+      final image = await _loadAssetImage(asset);
+      if (!mounted) {
+        image.dispose();
+        return;
+      }
+      backgroundImage?.dispose();
+      backgroundImage = image;
+      setState(() {});
+    } catch (error) {
+      debugPrint('Background image initialization failed: $error');
+    }
+  }
+
+  String get _currentBackgroundAsset => GameSettings.backgrounds
+      .firstWhere(
+        (background) => background.id == GameSettings.currentBackground,
+        orElse: () => GameSettings.backgrounds.first,
+      )
+      .asset;
+
+  void _startGameLoop() {
+    gameTimer?.cancel();
+    _movementTicker?.stop();
+
+    if (!mounted || !_gameInitialized) return;
+
+    for (final snake in snakes) {
+      snake.movementProgress = 0;
+    }
+    _lastMovementElapsed = Duration.zero;
+    _updateGame();
+
+    gameTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (mounted && _gameInitialized) _updateGame();
+    });
+
+    _movementTicker ??= createTicker((elapsed) {
+      if (!mounted || !_gameInitialized) return;
+
+      final frameDuration = elapsed - _lastMovementElapsed;
+      _lastMovementElapsed = elapsed;
+      final elapsedFrames = (frameDuration.inMicroseconds /
+              const Duration(milliseconds: 16).inMicroseconds)
+          .clamp(0.0, 8.0)
+          .toDouble();
+      if (elapsedFrames > 0) _updateMovement(elapsedFrames);
+    });
+    _movementTicker!.start();
+  }
+
+  void _resetGame() {
+    _invincibilityTimer?.cancel();
+    gameStartTime = DateTime.now();
+    GameSettings.totalPoints = 0;
+    GameSettings.level = 1;
+    _playerHealth = 3;
+    _currentSpeed = _baseSpeed;
+    _shakeOffset = 0;
+    _isInvincible = true; // ✅ Set invincibility flag when resetting
+    angle = 0;
+
+    final center = Offset(_worldSize.width / 2, _worldSize.height / 2);
+
+    final playerBody = <Offset>[
+      Offset(center.dx - _worldCellSize * 4, center.dy),
+      Offset(center.dx - _worldCellSize * 3, center.dy),
+      Offset(center.dx - _worldCellSize * 2, center.dy),
+      Offset(center.dx - _worldCellSize, center.dy),
+      Offset(center.dx, center.dy),
+    ];
+
+    final List<Offset> enemyPositions = [
+      center + const Offset(-240, -240),
+      center + const Offset(240, -240),
+      center + const Offset(-240, 240),
+      center + const Offset(240, 240),
+      center + const Offset(0, -300),
+      center + const Offset(0, 300),
+    ];
+
+    final List<Color> enemyColors = [
+      Colors.blueAccent,
+      Colors.pinkAccent,
+      Colors.orangeAccent,
+      Colors.purpleAccent,
+      Colors.redAccent,
+      Colors.tealAccent,
+    ];
+
+    final List<String> enemySkins = [
+      'ocean',
+      'sunset',
+      'gold',
+      'neon',
+      'ice',
+      'ocean',
+    ];
+    final List<double> enemyAngles = [
+      math.pi / 2,
+      -math.pi / 2,
+      math.pi,
+      0,
+      math.pi / 3,
+      -math.pi / 3,
+    ];
+
+    snakes = [
+      SnakeEntity(
+        body: playerBody,
+        color: GameSettings.currentSkin.color,
+        skinId: GameSettings.currentSkin.id,
+        bodyStyle: GameSettings.currentSkin.bodyStyle,
+        angle: 0,
+        isPlayer: true,
+        alive: true,
+      ),
+    ];
+
+    for (int i = 0; i < 6; i++) {
+      final startPos = enemyPositions[i % enemyPositions.length];
+      final body = <Offset>[];
+      for (int j = 0; j < 5; j++) {
+        body.add(
+          Offset(
+            startPos.dx + (j * _worldCellSize) * math.cos(enemyAngles[i]),
+            startPos.dy + (j * _worldCellSize) * math.sin(enemyAngles[i]),
+          ),
+        );
+      }
+      snakes.add(
+        SnakeEntity(
+          body: body,
+          color: enemyColors[i % enemyColors.length],
+          skinId: enemySkins[i % enemySkins.length],
+          bodyStyle: GameSettings.skins
+              .firstWhere(
+                (skin) => skin.id == enemySkins[i % enemySkins.length],
+                orElse: () => GameSettings.skins.first,
+              )
+              .bodyStyle,
+          angle: enemyAngles[i],
+          isPlayer: false,
+          alive: true,
+        ),
+      );
+    }
+
+    foods = List.generate(15, (_) => _randomFood());
+    isDanger = false;
+    _gameInitialized = true;
+
+    // ✅ Extend invincibility period to 3 seconds
+    _invincibilityTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _isInvincible = false);
+    });
+  }
+
+  FoodItem _randomFood() {
+    return FoodItem(
+      pos: Offset(
+        _rnd.nextDouble() * (_worldSize.width - 80) + 40,
+        _rnd.nextDouble() * (_worldSize.height - 80) + 40,
+      ),
+      color: _fruitColors[_rnd.nextInt(_fruitColors.length)],
+    );
+  }
+
+  void _updateGame() {
+    if (!mounted) return;
+
+    _currentSpeed = _baseSpeed + (GameSettings.totalPoints / 150) * 0.4;
+    if (_currentSpeed > 8.5) _currentSpeed = 8.5;
+
+    final int newLevel = (GameSettings.totalPoints ~/ 100) + 1;
+    if (newLevel > GameSettings.level) {
+      GameSettings.level = newLevel;
+      foods.addAll(List.generate(2, (_) => _randomFood()));
+
+      if (GameSettings.soundEnabled) {
+        unawaited(_playSound('audio/eat.mp3'));
+      }
+      if (kIsWeb) {
+        unawaited(_showGameDistributionLevelBreak());
+      }
+    }
+
+    final playerSnake = snakes.firstWhere((s) => s.isPlayer);
+
+    isDanger = snakes.where((s) => !s.isPlayer && s.alive).any(
+          (enemy) =>
+              _wrappedDistance(
+                _currentHeadPosition(playerSnake),
+                _currentHeadPosition(enemy),
+              ) <
+              150,
+        );
+
+    if (_shakeEndTime != null && DateTime.now().isAfter(_shakeEndTime!)) {
+      _shakeOffset = 0;
+      _shakeEndTime = null;
+    } else if (_shakeEndTime != null) {
+      _shakeOffset = (_rnd.nextDouble() - 0.5) * 4;
+    }
+
+    setState(() {});
+  }
+
+  Future<void> _showGameDistributionLevelBreak() async {
+    gameTimer?.cancel();
+    _movementTicker?.stop();
+
+    AdService.instance.notifyAdOpened();
+    try {
+      await _gameDistributionAdsInitialization;
+      await game_distribution_ads.showInterstitialAd();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'GameDistribution level interstitial failed: $error\n$stackTrace',
+      );
+    } finally {
+      AdService.instance.notifyAdClosed();
+      if (mounted && _gameInitialized) _startGameLoop();
+    }
+  }
+
+  Future<void> _showGameDistributionGameOverAd() async {
+    AdService.instance.notifyAdOpened();
+    try {
+      await _gameDistributionAdsInitialization;
+      await game_distribution_ads.showInterstitialAd();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'GameDistribution game-over interstitial failed: $error\n$stackTrace',
+      );
+    } finally {
+      AdService.instance.notifyAdClosed();
+    }
+  }
+
+  void _setDirection(double requestedAngle) {
+    _syncMusicPreference();
+    _startMusic();
+    final currentDirection = snakes.firstWhere((snake) => snake.isPlayer).angle;
+    if (math.cos(requestedAngle - currentDirection) < -1e-6) return;
+    if (requestedAngle == angle) return;
+    setState(() => angle = requestedAngle);
+  }
+
+  void _updateMovement(double elapsedFrames) {
+    if (!mounted || !_gameInitialized) return;
+    _syncMusicPreference();
+
+    if (snakes.isEmpty) return;
+
+    final playerSnake = snakes.firstWhere(
+      (s) => s.isPlayer,
+      orElse: () => snakes.first,
+    );
+
+    var moved = false;
+    for (final snake in snakes) {
+      if (!snake.alive) continue;
+
+      final double speedMultiplier = snake.isPlayer ? 1.0 : 0.55;
+      final double turboMultiplier = (isTurbo && snake.isPlayer) ? 1.9 : 1.0;
+      final double speed = _currentSpeed * speedMultiplier * turboMultiplier;
+      snake.movementProgress += speed * elapsedFrames;
+
+      while (snake.movementProgress >= _worldCellSize) {
+        snake.movementProgress -= _worldCellSize;
+        final head = snake.head;
+        final nextHead = Offset(
+          _wrapCoordinate(
+            head.dx + math.cos(snake.angle) * _worldCellSize,
+            _worldSize.width,
+          ),
+          _wrapCoordinate(
+            head.dy + math.sin(snake.angle) * _worldCellSize,
+            _worldSize.height,
+          ),
+        );
+        snake.body.add(nextHead);
+        moved = true;
+
+        var ate = false;
+        for (int i = 0; i < foods.length; i++) {
+          if (_wrappedDistance(nextHead, foods[i].pos) < _worldCellSize * 1.4) {
+            foods.removeAt(i);
+            foods.add(_randomFood());
+
+            if (snake.isPlayer) {
+              GameSettings.totalPoints += 10;
+              GameSettings.addCoins(5);
+              if (GameSettings.totalPoints > GameSettings.highScore) {
+                GameSettings.highScore = GameSettings.totalPoints;
+              }
+
+              if (GameSettings.soundEnabled) {
+                unawaited(_playSound('audio/eat.mp3'));
+              }
+              if (GameSettings.vibrationEnabled) {
+                unawaited(_safeVibrate(50));
+              }
+
+              _shakeEndTime = DateTime.now().add(
+                const Duration(milliseconds: 100),
+              );
+            }
+
+            ate = true;
+            break;
+          }
+        }
+
+        if (!ate && snake.body.length > 3) {
+          snake.body.removeAt(0);
+        }
+
+        if (snake.isPlayer) {
+          snake.angle = angle;
+        } else {
+          _updateEnemyAngle(snake);
+        }
+      }
+    }
+
+    if (moved) {
+      _checkCollisionsByLength();
+
+      if (_playerLost(playerSnake)) {
+        _gameOver();
+      }
+    }
+
+    setState(() {});
+  }
+
+  double _wrapCoordinate(double coordinate, double extent) =>
+      (coordinate % extent + extent) % extent;
+
+  double _wrappedDistance(Offset first, Offset second) {
+    final dx = _wrappedDelta(first.dx - second.dx, _worldSize.width);
+    final dy = _wrappedDelta(first.dy - second.dy, _worldSize.height);
+    return Offset(dx, dy).distance;
+  }
+
+  Offset _currentHeadPosition(SnakeEntity snake) => Offset(
+        _wrapCoordinate(
+          snake.head.dx + math.cos(snake.angle) * snake.movementProgress,
+          _worldSize.width,
+        ),
+        _wrapCoordinate(
+          snake.head.dy + math.sin(snake.angle) * snake.movementProgress,
+          _worldSize.height,
+        ),
+      );
+
+  Offset _wrappedDirection(Offset from, Offset to) => Offset(
+        _wrappedDelta(to.dx - from.dx, _worldSize.width),
+        _wrappedDelta(to.dy - from.dy, _worldSize.height),
+      );
+
+  double _wrappedDelta(double delta, double extent) =>
+      ((delta + extent / 2) % extent + extent) % extent - extent / 2;
+
+  void _checkCollisionsByLength() {
+    if (_isInvincible) return;
+
+    final activeSnakes = snakes.where((s) => s.alive).toList();
+
+    for (int i = 0; i < activeSnakes.length; i++) {
+      for (int j = i + 1; j < activeSnakes.length; j++) {
+        final snakeA = activeSnakes[i];
+        final snakeB = activeSnakes[j];
+        final headA = _currentHeadPosition(snakeA);
+        final headB = _currentHeadPosition(snakeB);
+
+        if (_wrappedDistance(headA, headB) < 25) {
+          if (snakeA.length > snakeB.length + 2) {
+            _eatSnake(snakeA, snakeB);
+          } else if (snakeB.length > snakeA.length + 2) {
+            _eatSnake(snakeB, snakeA);
+          } else {
+            if (snakeA.isPlayer) _applyDamage();
+            if (snakeB.isPlayer) _applyDamage();
+
+            final pushBack = _wrappedDirection(headB, headA) * 0.3;
+            if (snakeA.body.length > 2) {
+              final newHeadA = Offset(
+                _wrapCoordinate(headA.dx + pushBack.dx, _worldSize.width),
+                _wrapCoordinate(headA.dy + pushBack.dy, _worldSize.height),
+              );
+              snakeA.body.add(newHeadA);
+              snakeA.body.removeAt(0);
+            }
+            if (snakeB.body.length > 2) {
+              final newHeadB = Offset(
+                _wrapCoordinate(headB.dx - pushBack.dx, _worldSize.width),
+                _wrapCoordinate(headB.dy - pushBack.dy, _worldSize.height),
+              );
+              snakeB.body.add(newHeadB);
+              snakeB.body.removeAt(0);
+            }
+          }
+        }
+
+        if (_wrappedDistance(snakeA.head, snakeB.body.first) < 25) {
+          if (snakeA.length > snakeB.length + 1) {
+            _eatSnake(snakeA, snakeB);
+          } else {
+            if (snakeA.isPlayer) _applyDamage();
+            if (snakeB.isPlayer) _applyDamage();
+          }
+        }
+
+        if (_wrappedDistance(snakeB.head, snakeA.body.first) < 25) {
+          if (snakeB.length > snakeA.length + 1) {
+            _eatSnake(snakeB, snakeA);
+          } else {
+            if (snakeA.isPlayer) _applyDamage();
+            if (snakeB.isPlayer) _applyDamage();
+          }
+        }
+      }
+    }
+  }
+
+  void _eatSnake(SnakeEntity winner, SnakeEntity loser) {
+    if (!loser.alive) return;
+
+    if (loser.isPlayer) {
+      _applyDamage();
+      return;
+    }
+
+    loser.alive = false;
+    final growAmount = math.min(8, loser.body.length ~/ 2);
+    for (int i = 0; i < growAmount; i++) {
+      winner.body.insert(0, winner.body.first);
+    }
+
+    if (winner.isPlayer) {
+      GameSettings.totalPoints += loser.body.length * 10;
+      GameSettings.addCoins(loser.body.length * 3);
+
+      if (GameSettings.soundEnabled) {
+        unawaited(_playSound('audio/eat.mp3'));
+      }
+
+      _shakeEndTime = DateTime.now().add(const Duration(milliseconds: 150));
+    }
+  }
+
+  bool _playerLost(SnakeEntity player) {
+    if (!player.alive) return true;
+
+    // ✅ Don't check collision if invincible
+    if (_isInvincible) return false;
+
+    final head = _currentHeadPosition(player);
+
+    // ✅ Only check self-collision for segments far from head (at least 5 segments back)
+    for (int i = 0; i < player.body.length - 5; i++) {
+      if (_wrappedDistance(head, player.body[i]) < 15) {
+        _applyDamage();
+        return false;
+      }
+    }
+
+    // ✅ Less strict collision with enemies (distance 25 instead of 22)
+    for (final enemy in snakes.where((s) => !s.isPlayer && s.alive)) {
+      if (_wrappedDistance(head, _currentHeadPosition(enemy)) < 25) {
+        _applyDamage();
+        return false;
+      }
+      for (final segment in enemy.body) {
+        if (_wrappedDistance(head, segment) < 25) {
+          _applyDamage();
+          return false;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  void _applyDamage() {
+    if (_lastDamageTime != null &&
+        DateTime.now().difference(_lastDamageTime!).inMilliseconds < 800) {
+      return;
+    }
+
+    _lastDamageTime = DateTime.now();
+    _playerHealth--;
+
+    if (GameSettings.vibrationEnabled) {
+      unawaited(_safeVibrate(200));
+    }
+
+    if (GameSettings.soundEnabled) {
+      unawaited(_playSound('audio/die.mp3'));
+    }
+
+    _shakeEndTime = DateTime.now().add(const Duration(milliseconds: 200));
+
+    if (_playerHealth <= 0) {
+      final playerSnake = snakes.firstWhere((s) => s.isPlayer);
+      playerSnake.alive = false;
+      _gameOver();
+    } else {
+      final playerSnake = snakes.firstWhere((s) => s.isPlayer);
+      final knockbackDirection = Offset(
+        -math.cos(playerSnake.angle) * 35,
+        -math.sin(playerSnake.angle) * 35,
+      );
+
+      for (var index = 0; index < playerSnake.body.length; index++) {
+        final point = playerSnake.body[index] + knockbackDirection;
+        playerSnake.body[index] = Offset(
+          _wrapCoordinate(point.dx, _worldSize.width),
+          _wrapCoordinate(point.dy, _worldSize.height),
+        );
+      }
+      playerSnake.movementProgress = 0;
+
+      setState(() => _isInvincible = true);
+      Future.delayed(const Duration(seconds: 1), () {
+        if (mounted) setState(() => _isInvincible = false);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.favorite, color: Colors.red),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Health: $_playerHealth / 3',
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.red.shade800,
+          duration: const Duration(milliseconds: 600),
+        ),
+      );
+    }
+  }
+
+  void _updateEnemyAngle(SnakeEntity enemy) {
+    if (foods.isEmpty) return;
+
+    final player = snakes.firstWhere((s) => s.isPlayer);
+    final playerHead = _currentHeadPosition(player);
+    final enemyHead = _currentHeadPosition(enemy);
+    final playerDistance = _wrappedDistance(playerHead, enemyHead);
+
+    final nearestFood = foods.reduce((a, b) {
+      final da = _wrappedDistance(a.pos, enemyHead);
+      final db = _wrappedDistance(b.pos, enemyHead);
+      return da < db ? a : b;
+    });
+
+    if (playerDistance < 200 && enemy.length >= player.length - 2) {
+      final direction = _wrappedDirection(enemyHead, playerHead).direction;
+      enemy.angle = direction + (_rnd.nextDouble() - 0.5) * 0.3;
+    } else {
+      final direction = _wrappedDirection(enemyHead, nearestFood.pos).direction;
+      enemy.angle = direction + (_rnd.nextDouble() - 0.5) * 0.2;
+    }
+
+    for (final other in snakes) {
+      if (other != enemy && other.alive) {
+        final otherHead = _currentHeadPosition(other);
+        if (_wrappedDistance(enemyHead, otherHead) < 80) {
+          final avoidDirection = _wrappedDirection(
+            otherHead,
+            enemyHead,
+          ).direction;
+          enemy.angle = avoidDirection + (_rnd.nextDouble() - 0.5);
+        }
+      }
+    }
+  }
+
+  void _gameOver() {
+    gameTimer?.cancel();
+    _movementTicker?.stop();
+    _invincibilityTimer?.cancel();
+
+    if (GameSettings.soundEnabled) {
+      unawaited(_playSound('audio/die.mp3'));
+    }
+    if (GameSettings.vibrationEnabled) {
+      unawaited(_safeVibrate(500));
+    }
+
+    if (kIsWeb) {
+      unawaited(_showGameDistributionGameOverAd());
+    } else {
+      AdService.instance.showInterstitialAd();
+    }
+
+    if (mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('GAME OVER', style: TextStyle(color: Colors.red)),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Points: ${GameSettings.totalPoints}',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Level: ${GameSettings.level}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'High Score: ${GameSettings.highScore}',
+                  style: const TextStyle(color: Colors.yellow),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Try again to beat your best score!',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 14),
+              StatefulBuilder(
+                builder: (dialogContext, setDialogState) {
+                  return SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: _rewardRequestInProgress
+                          ? null
+                          : () async {
+                              setState(() => _rewardRequestInProgress = true);
+                              setDialogState(() {});
+                              final rewarded =
+                                  await AdService.instance.showRewardedAd();
+                              if (!mounted) return;
+                              setState(() {
+                                _rewardRequestInProgress = false;
+                                if (rewarded) GameSettings.addCoins(100);
+                              });
+                              if (dialogContext.mounted) {
+                                setDialogState(() {});
+                              }
+                              if (!rewarded && dialogContext.mounted) {
+                                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Ad is temporarily unavailable. Please try again.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                      icon: _rewardRequestInProgress
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.play_circle_outline),
+                      label: Text(
+                        _rewardRequestInProgress
+                            ? 'LOADING REWARDED AD...'
+                            : 'WATCH REWARDED AD',
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.deepPurple,
+                        disabledBackgroundColor: Colors.grey.shade700,
+                        minimumSize: const Size.fromHeight(46),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _resetGame();
+                _startGameLoop();
+              },
+              style: TextButton.styleFrom(backgroundColor: Colors.green),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('RESTART', style: TextStyle(color: Colors.white)),
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('MAIN MENU'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AdService.instance.clearAdAudioCallbacks();
+    _musicRetryTimer?.cancel();
+    final player = backgroundMusic;
+    if (player != null) unawaited(_disposeBackgroundMusic(player));
+    gameTimer?.cancel();
+    _movementTicker?.dispose();
+    _invincibilityTimer?.cancel();
+    snakeHeadImage?.dispose();
+    snakeBody1Image?.dispose();
+    snakeBody2Image?.dispose();
+    snakeTailImage?.dispose();
+    backgroundImage?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final playerSnake = snakes.firstWhere((s) => s.isPlayer);
+    final rightSafeInset = MediaQuery.viewPaddingOf(context).right;
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          const adHeight = 50.0;
+          final boardWidth = constraints.maxWidth;
+          final boardHeight = math.max(0.0, constraints.maxHeight - adHeight);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return Column(
+                          children: [
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  return Align(
+                                    alignment: Alignment.topCenter,
+                                    child: SizedBox(
+                                      width: boardWidth,
+                                      height: boardHeight,
+                                      child: LayoutBuilder(
+                                        builder: (context, constraints) {
+                                          final viewportSize =
+                                              constraints.biggest;
+                                          final viewportScale =
+                                              viewportSize.shortestSide / 400;
+                                          final controlScale = viewportScale
+                                              .clamp(0.55, 1.0)
+                                              .toDouble();
+                                          return Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: CustomPaint(
+                                                  painter: GamePainter(
+                                                    snakes,
+                                                    foods,
+                                                    worldSize: _worldSize,
+                                                    worldCellSize:
+                                                        _worldCellSize,
+                                                    backgroundImage:
+                                                        backgroundImage,
+                                                    backgroundColor:
+                                                        _getBackgroundColor(),
+                                                    headImage: snakeHeadImage,
+                                                    body1Image: snakeBody1Image,
+                                                    body2Image: snakeBody2Image,
+                                                    tailImage: snakeTailImage,
+                                                    shakeOffset: _shakeOffset *
+                                                        viewportScale,
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 48 * controlScale,
+                                                left: 16 * controlScale,
+                                                child: Container(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black54,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      20,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    children: [
+                                                      ...List.generate(
+                                                        _playerHealth,
+                                                        (index) => Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 2,
+                                                          ),
+                                                          child: Icon(
+                                                            Icons.favorite,
+                                                            color: Colors.red,
+                                                            size: 24 *
+                                                                controlScale,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      ...List.generate(
+                                                        3 - _playerHealth,
+                                                        (index) => Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 2,
+                                                          ),
+                                                          child: Icon(
+                                                            Icons
+                                                                .favorite_border,
+                                                            color: Colors.grey,
+                                                            size: 24 *
+                                                                controlScale,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 48 * controlScale,
+                                                right: 16 * controlScale +
+                                                    rightSafeInset,
+                                                child: Container(
+                                                  key: const ValueKey(
+                                                    'game-stats-panel',
+                                                  ),
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        16 * controlScale,
+                                                    vertical: 8 * controlScale,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black54,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      20,
+                                                    ),
+                                                  ),
+                                                  child: FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    alignment:
+                                                        Alignment.centerRight,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .end,
+                                                      children: [
+                                                        Text(
+                                                          'Score: ${GameSettings.totalPoints}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 18,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
+                                                        ),
+                                                        Text(
+                                                          'Level ${GameSettings.level}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color:
+                                                                Colors.yellow,
+                                                            fontSize: 14,
+                                                          ),
+                                                        ),
+                                                        Text(
+                                                          'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color:
+                                                                Colors.orange,
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
+                                                        ),
+                                                        Text(
+                                                          'Length: ${playerSnake.body.length}',
+                                                          style:
+                                                              const TextStyle(
+                                                            color:
+                                                                Colors.white70,
+                                                            fontSize: 12,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 118 * controlScale,
+                                                left: 18 * controlScale,
+                                                child: IgnorePointer(
+                                                  child: SizedBox(
+                                                    key: const ValueKey(
+                                                      'game-minimap',
+                                                    ),
+                                                    width: 74 * controlScale,
+                                                    height: 74 * controlScale,
+                                                    child: CustomPaint(
+                                                      painter: MinimapPainter(
+                                                        snakes: snakes,
+                                                        foods: foods,
+                                                        worldSize: _worldSize,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 198 * controlScale,
+                                                left: 18 * controlScale,
+                                                child: Container(
+                                                  padding: EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        12 * controlScale,
+                                                    vertical: 6 * controlScale,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black54,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      15,
+                                                    ),
+                                                  ),
+                                                  child: FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    child: Text(
+                                                      'Speed: ${((_currentSpeed / _baseSpeed) * (isTurbo ? 1.9 : 1.0)).toStringAsFixed(1)}x',
+                                                      style: const TextStyle(
+                                                        color: Colors.cyan,
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 155 * controlScale,
+                                                left: 0,
+                                                right: 0,
+                                                child: IgnorePointer(
+                                                  ignoring: !_isInvincible,
+                                                  child: AnimatedOpacity(
+                                                    opacity:
+                                                        _isInvincible ? 1 : 0,
+                                                    duration: const Duration(
+                                                      milliseconds: 200,
+                                                    ),
+                                                    child: Center(
+                                                      child: Container(
+                                                        padding: EdgeInsets
+                                                            .symmetric(
+                                                          horizontal:
+                                                              20 * controlScale,
+                                                          vertical:
+                                                              8 * controlScale,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: Colors
+                                                              .yellow.shade800,
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(
+                                                            20,
+                                                          ),
+                                                        ),
+                                                        child: const FittedBox(
+                                                          fit: BoxFit.scaleDown,
+                                                          child: Text(
+                                                            'INVINCIBLE',
+                                                            style: TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              Positioned(
+                                                top: 0,
+                                                left: 0,
+                                                right: 0,
+                                                child: IgnorePointer(
+                                                  ignoring: !isDanger ||
+                                                      _isInvincible,
+                                                  child: AnimatedOpacity(
+                                                    opacity: isDanger &&
+                                                            !_isInvincible
+                                                        ? 1
+                                                        : 0,
+                                                    duration: const Duration(
+                                                      milliseconds: 300,
+                                                    ),
+                                                    child: Container(
+                                                      key: const ValueKey(
+                                                        'danger-indicator',
+                                                      ),
+                                                      padding:
+                                                          EdgeInsets.symmetric(
+                                                        horizontal:
+                                                            12 * controlScale,
+                                                        vertical:
+                                                            4 * controlScale,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors
+                                                            .red.shade700
+                                                            .withAlpha(220),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .vertical(
+                                                          bottom:
+                                                              Radius.circular(
+                                                            8 * controlScale,
+                                                          ),
+                                                        ),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: Colors.red,
+                                                            blurRadius: 10 *
+                                                                controlScale,
+                                                            spreadRadius: 1,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Icon(
+                                                            Icons.warning,
+                                                            color: Colors.white,
+                                                            size: 20 *
+                                                                controlScale,
+                                                          ),
+                                                          SizedBox(
+                                                            width: 10 *
+                                                                controlScale,
+                                                          ),
+                                                          Expanded(
+                                                            child: FittedBox(
+                                                              fit: BoxFit
+                                                                  .scaleDown,
+                                                              child: Text(
+                                                                'DANGER: ENEMY NEARBY!',
+                                                                style:
+                                                                    TextStyle(
+                                                                  color: Colors
+                                                                      .white,
+                                                                  fontSize: 14 *
+                                                                      controlScale,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: adHeight,
+                child: Stack(
+                  key: const ValueKey('game-ad-banner-slot'),
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: AdService.instance.buildBannerAd(context),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                bottom: adHeight + 30,
+                left: 25,
+                child: _joystickPad(1, turbo: true),
+              ),
+              Positioned(
+                bottom: adHeight + 30,
+                right: 25 + rightSafeInset,
+                child: _joystickPad(1, turbo: false),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: _gameInitialized,
+                  child: AnimatedOpacity(
+                    opacity: _gameInitialized ? 0 : 1,
+                    duration: const Duration(milliseconds: 200),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Colors.green.shade900, Colors.teal.shade900],
+                        ),
+                      ),
+                      child: const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(color: Colors.white),
+                            SizedBox(height: 20),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Initializing Game...',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _joystickPad(double scale, {required bool turbo}) {
+    const padSize = 120.0;
+    const knobSize = 52.0;
+    final size = padSize * scale;
+    final knobDiameter = knobSize * scale;
+    final travel = (size - knobDiameter) / 2;
+    final offset = turbo ? _turboJoystickOffset : _movementJoystickOffset;
+
+    void updateJoystick(Offset localPosition) {
+      final center = Offset(size / 2, size / 2);
+      final displacement = localPosition - center;
+      final distance = displacement.distance;
+      final normalizedOffset = distance > travel && distance > 0
+          ? displacement / distance
+          : displacement / travel;
+
+      setState(() {
+        if (turbo) {
+          _turboJoystickOffset = normalizedOffset;
+          isTurbo = true;
+        } else {
+          _movementJoystickOffset = normalizedOffset;
+        }
+      });
+
+      if (distance > travel * 0.05) {
+        _setDirection(math.atan2(displacement.dy, displacement.dx));
+      }
+    }
+
+    void resetJoystick() {
+      setState(() {
+        if (turbo) {
+          _turboJoystickOffset = Offset.zero;
+          isTurbo = false;
+        } else {
+          _movementJoystickOffset = Offset.zero;
+        }
+      });
+    }
+
+    return Semantics(
+      key: ValueKey(turbo ? 'turbo-joystick' : 'movement-joystick'),
+      label: turbo ? 'Movement and turbo joystick' : 'Movement joystick',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) => updateJoystick(event.localPosition),
+        onPointerMove: (event) => updateJoystick(event.localPosition),
+        onPointerUp: (_) => resetJoystick(),
+        onPointerCancel: (_) => resetJoystick(),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.38),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.48),
+                    width: 1.5 * scale,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 8 * scale,
+                    ),
+                  ],
+                ),
+                child: SizedBox(width: size, height: size),
+              ),
+              Transform.translate(
+                offset: Offset(offset.dx * travel, offset.dy * travel),
+                child: Container(
+                  width: knobDiameter,
+                  height: knobDiameter,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(
+                      colors: [
+                        Color(0xFFF4FAFF),
+                        Color(0xFFB7CFDC),
+                        Color(0xFF8197A4),
+                      ],
+                      stops: [0, 0.72, 1],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      width: 1.2 * scale,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        blurRadius: 5 * scale,
+                      ),
+                    ],
+                  ),
+                  child: turbo
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.flash_on,
+                              size: 16 * scale,
+                              color: Colors.deepOrange,
+                            ),
+                            Text(
+                              'TURBO',
+                              style: TextStyle(
+                                color: Colors.black87,
+                                fontSize: 6 * scale,
+                                height: 1,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Color _getBackgroundColor() {
+    switch (GameSettings.currentBackground) {
+      case 'forest':
+        return Colors.green.shade900;
+      case 'desert':
+        return Colors.orange.shade900;
+      case 'city':
+        return Colors.blueGrey.shade900;
+      case 'night':
+        return Colors.indigo.shade900;
+      case 'space':
+        return Colors.purple.shade900;
+      case 'ocean':
+        return Colors.blue.shade900;
+      case 'volcano':
+        return Colors.red.shade900;
+      case 'iceworld':
+        return Colors.cyan.shade900;
+      default:
+        return Colors.teal.shade900;
+    }
+  }
+}
+
+class GamePainter extends CustomPainter {
+  final List<SnakeEntity> snakes;
+  final List<FoodItem> foods;
+  final Size worldSize;
+  final double worldCellSize;
+  final ui.Image? backgroundImage;
+  final Color backgroundColor;
+  final ui.Image? headImage;
+  final ui.Image? body1Image;
+  final ui.Image? body2Image;
+  final ui.Image? tailImage;
+  final double shakeOffset;
+
+  GamePainter(
+    this.snakes,
+    this.foods, {
+    required this.worldSize,
+    required this.worldCellSize,
+    required this.backgroundImage,
+    required this.backgroundColor,
+    this.headImage,
+    this.body1Image,
+    this.body2Image,
+    this.tailImage,
+    required this.shakeOffset,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double cameraZoom = size.shortestSide / 400;
+    final double cellSize = worldCellSize * cameraZoom;
+    final playableRect = Offset.zero & size;
+    final viewportCenter = Offset(size.width / 2, size.height / 2);
+    final playerSnake = snakes.firstWhere((snake) => snake.isPlayer);
+    final playerHead = _renderedHeadPosition(playerSnake);
+
+    Offset toCanvas(Offset worldPosition) => Offset(
+          viewportCenter.dx +
+              _wrappedDelta(worldPosition.dx - playerHead.dx, worldSize.width) *
+                  cameraZoom +
+              shakeOffset,
+          viewportCenter.dy +
+              _wrappedDelta(
+                      worldPosition.dy - playerHead.dy, worldSize.height) *
+                  cameraZoom +
+              shakeOffset,
+        );
+
+    canvas.save();
+    canvas.clipRect(playableRect);
+    canvas.drawRect(playableRect, Paint()..color = backgroundColor);
+
+    final image = backgroundImage;
+    if (image != null) {
+      final imageSize = Size(image.width.toDouble(), image.height.toDouble());
+      final worldPixelSize = Size(worldSize.width, worldSize.height);
+      final fittedSizes = applyBoxFit(BoxFit.cover, imageSize, worldPixelSize);
+      final sourceRect = Alignment.center.inscribe(
+        fittedSizes.source,
+        Offset.zero & imageSize,
+      );
+      final worldOrigin = Offset(
+        viewportCenter.dx +
+            _wrappedDelta(-playerHead.dx, worldSize.width) * cameraZoom +
+            shakeOffset,
+        viewportCenter.dy +
+            _wrappedDelta(-playerHead.dy, worldSize.height) * cameraZoom +
+            shakeOffset,
+      );
+      final destinationSize = Size(
+        worldSize.width * cameraZoom,
+        worldSize.height * cameraZoom,
+      );
+      for (var tileX = -1; tileX <= 1; tileX++) {
+        for (var tileY = -1; tileY <= 1; tileY++) {
+          final left =
+              (worldOrigin.dx + tileX * destinationSize.width).roundToDouble();
+          final top =
+              (worldOrigin.dy + tileY * destinationSize.height).roundToDouble();
+          final right = (worldOrigin.dx + (tileX + 1) * destinationSize.width)
+              .roundToDouble();
+          final bottom = (worldOrigin.dy + (tileY + 1) * destinationSize.height)
+              .roundToDouble();
+          canvas.drawImageRect(
+            image,
+            sourceRect,
+            Rect.fromLTRB(left, top, right, bottom),
+            Paint()..filterQuality = FilterQuality.medium,
+          );
+        }
+      }
+    }
+    for (final food in foods) {
+      final pos = toCanvas(food.pos);
+      final glowPaint = Paint()
+        ..color = food.color.withAlpha(40)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 12 * cameraZoom);
+      canvas.drawCircle(pos, 22 * cameraZoom, glowPaint);
+      canvas.drawCircle(pos, 10 * cameraZoom, Paint()..color = food.color);
+      canvas.drawCircle(
+        pos + Offset(-3, -3) * cameraZoom,
+        2.5 * cameraZoom,
+        Paint()..color = Colors.white.withAlpha(150),
+      );
+      canvas.drawLine(
+        pos + Offset(0, -8) * cameraZoom,
+        pos + Offset(2, -13) * cameraZoom,
+        Paint()
+          ..color = Colors.brown
+          ..strokeWidth = 2 * cameraZoom
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: pos + Offset(5, -11) * cameraZoom,
+          width: 7 * cameraZoom,
+          height: 4 * cameraZoom,
+        ),
+        Paint()..color = Colors.lightGreenAccent,
+      );
+    }
+
+    final renderOrder = <SnakeEntity>[
+      ...snakes.where((snake) => !snake.isPlayer),
+      ...snakes.where((snake) => snake.isPlayer),
+    ];
+    for (final snake in renderOrder) {
+      if (!snake.alive) continue;
+
+      canvas.save();
+      final segmentCenters = List<Offset>.generate(
+        snake.body.length,
+        (index) => toCanvas(_renderedSegmentPosition(snake, index)),
+      );
+      if (segmentCenters.length > 1) {
+        final bodyPath = Path()
+          ..moveTo(
+            segmentCenters.first.dx.roundToDouble(),
+            segmentCenters.first.dy.roundToDouble(),
+          );
+        final bodyPaint = Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(snake.color, Colors.white, 0.42)!,
+              snake.color,
+              Color.lerp(snake.color, Colors.black, 0.38)!,
+            ],
+            stops: const [0, 0.48, 1],
+          ).createShader(Offset.zero & size)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = cellSize * 0.72
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        final shadowPaint = Paint()
+          ..color = Colors.black.withValues(alpha: 0.3)
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.normal,
+            cellSize * 0.1,
+          )
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = cellSize * 0.78
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round;
+        var hasConnectedSegment = false;
+        for (var i = 1; i < segmentCenters.length; i++) {
+          final previous = segmentCenters[i - 1];
+          final center = segmentCenters[i];
+          if ((center - previous).distance > cellSize * 1.5) {
+            if (hasConnectedSegment) {
+              canvas.save();
+              canvas.translate(0, cellSize * 0.08);
+              canvas.drawPath(bodyPath, shadowPaint);
+              canvas.restore();
+              canvas.drawPath(bodyPath, bodyPaint);
+            }
+            bodyPath
+              ..reset()
+              ..moveTo(center.dx.roundToDouble(), center.dy.roundToDouble());
+            hasConnectedSegment = false;
+            continue;
+          }
+          bodyPath.lineTo(center.dx.roundToDouble(), center.dy.roundToDouble());
+          hasConnectedSegment = true;
+        }
+        if (hasConnectedSegment) {
+          canvas.save();
+          canvas.translate(0, cellSize * 0.08);
+          canvas.drawPath(bodyPath, shadowPaint);
+          canvas.restore();
+          canvas.drawPath(bodyPath, bodyPaint);
+        }
+        bodyPath.reset();
+      }
+
+      for (int i = 0; i < snake.body.length - 1; i++) {
+        _drawSegment(canvas, snake, i, false, cellSize, toCanvas);
+      }
+      if (snake.body.isNotEmpty) {
+        _drawSegment(
+          canvas,
+          snake,
+          snake.body.length - 1,
+          true,
+          cellSize,
+          toCanvas,
+        );
+      }
+      canvas.restore();
+    }
+    canvas.restore();
+  }
+
+  double _wrappedDelta(double delta, double extent) =>
+      ((delta + extent / 2) % extent + extent) % extent - extent / 2;
+
+  double _wrapCoordinate(double coordinate, double extent) =>
+      (coordinate % extent + extent) % extent;
+
+  Offset _wrapPosition(Offset position) => Offset(
+        (position.dx % worldSize.width + worldSize.width) % worldSize.width,
+        (position.dy % worldSize.height + worldSize.height) % worldSize.height,
+      );
+
+  Offset _wrappedPathDelta(Offset from, Offset to) => Offset(
+        _wrappedDelta(to.dx - from.dx, worldSize.width),
+        _wrappedDelta(to.dy - from.dy, worldSize.height),
+      );
+
+  Offset _renderedHeadPosition(SnakeEntity snake) => _wrapPosition(
+        snake.head +
+            Offset(
+              math.cos(snake.angle) * snake.movementProgress,
+              math.sin(snake.angle) * snake.movementProgress,
+            ),
+      );
+
+  Offset _renderedSegmentPosition(SnakeEntity snake, int index) {
+    final current = snake.body[index];
+    if (index >= snake.body.length - 1) return _renderedHeadPosition(snake);
+
+    final movementFraction =
+        (snake.movementProgress / worldCellSize).clamp(0.0, 1.0).toDouble();
+    return _wrapPosition(
+      current +
+          _wrappedPathDelta(current, snake.body[index + 1]) * movementFraction,
+    );
+  }
+
+  ColorFilter _skinColorFilter(Color color) {
+    final red = color.r;
+    final green = color.g;
+    final blue = color.b;
+
+    return ColorFilter.matrix([
+      0.2126 * red,
+      0.7152 * red,
+      0.0722 * red,
+      0,
+      0,
+      0.2126 * green,
+      0.7152 * green,
+      0.0722 * green,
+      0,
+      0,
+      0.2126 * blue,
+      0.7152 * blue,
+      0.0722 * blue,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+  }
+
+  void _drawSegment(
+    Canvas canvas,
+    SnakeEntity snake,
+    int index,
+    bool isHead,
+    double cellSize,
+    Offset Function(Offset) toCanvas,
+  ) {
+    final isTail = !isHead && index == 0;
+    final worldPos = isHead
+        ? _renderedHeadPosition(snake)
+        : _renderedSegmentPosition(snake, index);
+    final pos = toCanvas(worldPos);
+
+    final angle = _segmentAngle(snake, index);
+
+    final ui.Image? image = isHead
+        ? headImage
+        : isTail
+            ? tailImage
+            : snake.bodyStyle == 2
+                ? (body2Image ?? body1Image)
+                : (body1Image ?? body2Image);
+    if (image != null) {
+      final spriteSize = cellSize * 1.12;
+      final sourceSize = math.min(image.width, image.height).toDouble();
+      final sourceRect = isHead || isTail
+          ? Rect.fromLTWH(
+              0,
+              0,
+              image.width.toDouble(),
+              image.height.toDouble(),
+            )
+          : Rect.fromLTWH(
+              (image.width - sourceSize) / 2,
+              (image.height - sourceSize) / 2,
+              sourceSize,
+              sourceSize,
+            );
+      final spriteWidth = isHead
+          ? spriteSize * image.width / image.height
+          : isTail
+              ? spriteSize * 1.7
+              : spriteSize;
+      final spriteHeight = isHead
+          ? spriteSize
+          : isTail
+              ? spriteWidth * image.height / image.width
+              : spriteSize;
+      final destinationRect = Rect.fromCenter(
+        center: pos,
+        width: spriteWidth,
+        height: spriteHeight,
+      );
+      canvas.save();
+      canvas.translate(pos.dx, pos.dy);
+      final spriteAngle = isHead
+          ? angle + math.pi
+          : isTail
+              ? angle + math.pi
+              : angle;
+      canvas.rotate(spriteAngle);
+      if (!isHead && !isTail) {
+        canvas.clipRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: Offset.zero,
+              width: spriteSize,
+              height: spriteSize,
+            ),
+            Radius.circular(spriteSize / 2),
+          ),
+        );
+      }
+      canvas.translate(-pos.dx, -pos.dy);
+      canvas.drawImageRect(
+        image,
+        sourceRect,
+        destinationRect,
+        Paint()
+          ..isAntiAlias = true
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = snake.isPlayer && snake.skinId == 'default'
+              ? null
+              : _skinColorFilter(snake.color),
+      );
+      canvas.restore();
+      return;
+    }
+
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    if (isHead) canvas.rotate(angle - math.pi / 2);
+
+    final baseSize = isHead ? 28.0 : 22.0;
+    canvas.scale(cellSize / baseSize);
+    final shadowPaint = Paint()
+      ..color = Colors.black38
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: const Offset(2, 2),
+          width: baseSize,
+          height: baseSize,
+        ),
+        Radius.circular(isHead ? 14 : 11),
+      ),
+      shadowPaint,
+    );
+
+    final paint = Paint()..color = snake.color;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: baseSize, height: baseSize),
+        Radius.circular(isHead ? 14 : 11),
+      ),
+      paint,
+    );
+
+    if (!isHead) {
+      final highlightPaint = Paint()
+        ..color = Colors.white.withAlpha(40)
+        ..style = PaintingStyle.fill;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: const Offset(-3, -3),
+            width: baseSize - 6,
+            height: baseSize - 6,
+          ),
+          Radius.circular((baseSize - 6) / 2),
+        ),
+        highlightPaint,
+      );
+    }
+
+    if (isHead) {
+      final eyePaint = Paint()..color = Colors.white;
+      canvas.drawCircle(const Offset(-9, -8), 5, eyePaint);
+      canvas.drawCircle(const Offset(9, -8), 5, eyePaint);
+
+      final pupilPaint = Paint()..color = Colors.black;
+      canvas.drawCircle(const Offset(-8, -8), 3, pupilPaint);
+      canvas.drawCircle(const Offset(10, -8), 3, pupilPaint);
+
+      final tonguePaint = Paint()..color = Colors.red;
+      canvas.drawLine(
+        const Offset(0, 12),
+        const Offset(0, 20),
+        tonguePaint..strokeWidth = 3,
+      );
+    }
+
+    canvas.restore();
+  }
+
+  double _segmentAngle(SnakeEntity snake, int index) {
+    if (index >= snake.body.length - 1) return snake.angle;
+    if (index == 0) {
+      return _wrappedPathDelta(snake.body[0], snake.body[1]).direction;
+    }
+
+    final incoming = _wrappedPathDelta(
+      snake.body[index - 1],
+      snake.body[index],
+    );
+    final outgoing = _wrappedPathDelta(
+      snake.body[index],
+      snake.body[index + 1],
+    );
+    final directionX =
+        math.cos(incoming.direction) + math.cos(outgoing.direction);
+    final directionY =
+        math.sin(incoming.direction) + math.sin(outgoing.direction);
+    if (directionX.abs() + directionY.abs() < 1e-8) {
+      return outgoing.direction;
+    }
+    return math.atan2(directionY, directionX);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class MinimapPainter extends CustomPainter {
+  final List<SnakeEntity> snakes;
+  final List<FoodItem> foods;
+  final Size worldSize;
+
+  const MinimapPainter({
+    required this.snakes,
+    required this.foods,
+    required this.worldSize,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    canvas.save();
+    canvas.clipRect(bounds);
+    canvas.drawColor(
+      Colors.black.withValues(alpha: 0.4),
+      BlendMode.src,
+    );
+
+    Offset toMinimap(Offset worldPosition) => Offset(
+          worldPosition.dx / worldSize.width * size.width,
+          worldPosition.dy / worldSize.height * size.height,
+        );
+
+    final foodPaint = Paint()..color = const Color(0xFFFFE335);
+    for (final food in foods) {
+      canvas.drawCircle(
+          toMinimap(food.pos), size.shortestSide * 0.025, foodPaint);
+    }
+
+    final minimapScaleX = size.width / worldSize.width;
+    final minimapScaleY = size.height / worldSize.height;
+    Offset wrappedMinimapDelta(Offset from, Offset to) => Offset(
+          (((to.dx - from.dx + worldSize.width / 2) % worldSize.width +
+                          worldSize.width) %
+                      worldSize.width -
+                  worldSize.width / 2) *
+              minimapScaleX,
+          (((to.dy - from.dy + worldSize.height / 2) % worldSize.height +
+                          worldSize.height) %
+                      worldSize.height -
+                  worldSize.height / 2) *
+              minimapScaleY,
+        );
+
+    final dotRadius = size.shortestSide * 0.018;
+    final lineWidth = size.shortestSide * 0.026;
+    for (final snake in snakes) {
+      if (!snake.alive) continue;
+      final snakeColor = snake.isPlayer ? Colors.green : Colors.red;
+      final snakePaint = Paint()
+        ..color = snakeColor
+        ..strokeWidth = lineWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final points = snake.body.map(toMinimap).toList(growable: false);
+      for (var index = 0; index + 1 < snake.body.length; index++) {
+        final start = points[index];
+        final end = start +
+            wrappedMinimapDelta(
+              snake.body[index],
+              snake.body[index + 1],
+            );
+        for (var tileX = -1; tileX <= 1; tileX++) {
+          for (var tileY = -1; tileY <= 1; tileY++) {
+            final offset = Offset(
+              tileX * size.width,
+              tileY * size.height,
+            );
+            canvas.drawLine(start + offset, end + offset, snakePaint);
+          }
+        }
+      }
+      for (var index = 0; index < snake.body.length; index++) {
+        final point = points[index];
+        canvas.drawCircle(point, dotRadius, Paint()..color = snakeColor);
+      }
+    }
+
+    canvas.restore();
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant MinimapPainter oldDelegate) => true;
+}
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  void _resetProgress() {
+    setState(() {
+      GameSettings.highScore = 0;
+      GameSettings.coins = 0;
+      GameSettings.currentSkinId = 'default';
+      GameSettings.currentBackground = 'forest';
+      GameSettings.unlockedSkins
+        ..clear()
+        ..addAll({'default': true});
+      GameSettings.unlockedBackgrounds
+        ..clear()
+        ..addAll({'forest': true});
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Progress reset successfully.'),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const FittedBox(fit: BoxFit.scaleDown, child: Text('Settings')),
+        backgroundColor: Colors.transparent,
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.green.shade900, Colors.teal.shade900],
+          ),
+        ),
+        child: ListView(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.palette, color: Colors.white),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Selected Skin',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+              subtitle: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  GameSettings.currentSkin.name,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.landscape, color: Colors.white),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Selected Background',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+              subtitle: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  GameSettings.backgrounds
+                      .firstWhere(
+                        (bg) => bg.id == GameSettings.currentBackground,
+                      )
+                      .name,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            ),
+            const Divider(color: Colors.white24),
+            SwitchListTile(
+              secondary: const Icon(Icons.volume_up),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Sound'),
+              ),
+              value: GameSettings.soundEnabled,
+              onChanged: (v) => setState(() => GameSettings.soundEnabled = v),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.vibration),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Vibration'),
+              ),
+              value: GameSettings.vibrationEnabled,
+              onChanged: (v) =>
+                  setState(() => GameSettings.vibrationEnabled = v),
+            ),
+            const Divider(color: Colors.white24),
+            ListTile(
+              leading: const Icon(Icons.monetization_on, color: Colors.white),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Coins', style: TextStyle(color: Colors.white)),
+              ),
+              trailing: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${GameSettings.coins}',
+                  style: const TextStyle(
+                    color: Colors.lightGreenAccent,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                ),
+                icon: const Icon(Icons.restore, color: Colors.white),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Reset Progress',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                onPressed: _resetProgress,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StoreScreen extends StatefulWidget {
+  const StoreScreen({super.key});
+
+  @override
+  State<StoreScreen> createState() => _StoreScreenState();
+}
+
+class _StoreScreenState extends State<StoreScreen> {
+  bool _showSkins = true;
+
+  void _buySkin(SnakeSkin skin) {
+    final unlocked = GameSettings.unlockedSkins[skin.id] ?? false;
+    if (unlocked) {
+      setState(() => GameSettings.currentSkinId = skin.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Selected skin: ${skin.name}'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (GameSettings.coins >= skin.price) {
+      setState(() {
+        GameSettings.spendCoins(skin.price);
+        GameSettings.unlockedSkins[skin.id] = true;
+        GameSettings.currentSkinId = skin.id;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Purchased skin: ${skin.name}'),
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Not enough coins to purchase this skin.'),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _buyBackground(BackgroundPack pack) {
+    final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
+    if (unlocked) {
+      setState(() => GameSettings.currentBackground = pack.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Selected background: ${pack.name}'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (GameSettings.coins >= pack.price) {
+      setState(() {
+        GameSettings.spendCoins(pack.price);
+        GameSettings.unlockedBackgrounds[pack.id] = true;
+        GameSettings.currentBackground = pack.id;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Purchased background: ${pack.name}'),
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Not enough coins to purchase this background.'),
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _buildSkinCard(SnakeSkin skin) {
+    final unlocked = GameSettings.unlockedSkins[skin.id] ?? false;
+    final selected = GameSettings.currentSkinId == skin.id;
+    final canBuy = GameSettings.coins >= skin.price;
+    final buttonLabel =
+        unlocked ? (selected ? 'SELECTED' : 'SELECT') : 'BUY ${skin.price}';
+
+    return Card(
+      color: Colors.black54,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 90,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: skin.color.withAlpha(180),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    skin.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Price: ${skin.price} coins',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: selected ? Colors.green : Colors.blue,
+                minimumSize: const Size.fromHeight(42),
+              ),
+              onPressed: unlocked || canBuy ? () => _buySkin(skin) : null,
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(buttonLabel)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBackgroundCard(BackgroundPack pack) {
+    final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
+    final selected = GameSettings.currentBackground == pack.id;
+    final canBuy = GameSettings.coins >= pack.price;
+    final buttonLabel =
+        unlocked ? (selected ? 'SELECTED' : 'SELECT') : 'BUY ${pack.price}';
+
+    return Card(
+      color: Colors.black54,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 90,
+              width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      pack.asset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        debugPrint('Store background image failed: $error');
+                        return const ColoredBox(color: Colors.blueGrey);
+                      },
+                    ),
+                    const ColoredBox(color: Color(0x66000000)),
+                    Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          pack.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Price: ${pack.price} coins',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: selected ? Colors.green : Colors.blue,
+                minimumSize: const Size.fromHeight(42),
+              ),
+              onPressed: unlocked || canBuy ? () => _buyBackground(pack) : null,
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(buttonLabel)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _showSkins ? GameSettings.skins : GameSettings.backgrounds;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const FittedBox(fit: BoxFit.scaleDown, child: Text('Store')),
+        backgroundColor: Colors.transparent,
+      ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.green.shade900, Colors.teal.shade900],
+          ),
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor:
+                            _showSkins ? Colors.white : Colors.white70,
+                        backgroundColor: _showSkins
+                            ? Colors.green.shade700
+                            : Colors.transparent,
+                        side: const BorderSide(color: Colors.white24),
+                      ),
+                      onPressed: () => setState(() => _showSkins = true),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Skins'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor:
+                            !_showSkins ? Colors.white : Colors.white70,
+                        backgroundColor: !_showSkins
+                            ? Colors.green.shade700
+                            : Colors.transparent,
+                        side: const BorderSide(color: Colors.white24),
+                      ),
+                      onPressed: () => setState(() => _showSkins = false),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Backgrounds'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Coins: ${GameSettings.coins}',
+                        style: const TextStyle(
+                          color: Colors.yellow,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        _showSkins ? 'Skins' : 'Backgrounds',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.count(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                crossAxisCount: 1,
+                childAspectRatio: 3 / 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                children: items.map((item) {
+                  if (_showSkins) {
+                    return _buildSkinCard(item as SnakeSkin);
+                  }
+                  return _buildBackgroundCard(item as BackgroundPack);
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
