@@ -18,6 +18,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static const String rewardedAdUnitId = YandexMediationConfig.rewardedAdUnitId;
 
   static const Duration _retryDelay = Duration(seconds: 30);
+  static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
   static const Duration _showTimeout = Duration(minutes: 2);
 
   Future<void>? _initialization;
@@ -379,7 +380,14 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _showingRewarded = true;
     try {
       await initialize();
-      if (_rewarded == null) await _loadRewarded();
+      if (_rewarded == null) {
+        try {
+          await _loadRewarded().timeout(_rewardedLoadTimeout);
+        } on TimeoutException {
+          debugPrint('[YandexAds] Rewarded load timed out; no reward granted');
+          return false;
+        }
+      }
       final ad = _rewarded;
       if (ad == null) {
         debugPrint('[YandexAds] Rewarded unavailable; no reward granted');
