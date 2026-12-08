@@ -35,7 +35,7 @@ flutter build apk --release --flavor yandex
 - Interstitial: ca-app-pub-1727125738804934/9863086065
 - Rewarded: ca-app-pub-1727125738804934/7232606183
 - App Open: ca-app-pub-1727125738804934/8884599206
-- Native Advanced: ca-app-pub-1727125738804934/1549481772
+- Native Advanced: ca-app-pub-1727125738804934/1549481772 (registered in AdMob; no native placement is currently rendered in the game).
 
 ملف APK المتوقع:
 build/app/outputs/flutter-apk/app-yandex-release.apk
