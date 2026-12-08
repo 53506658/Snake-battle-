@@ -16,9 +16,10 @@
 - App Open: R-M-20277709-5.
 - Feed: R-M-20277709-6 (not a native ad unit; registered but not currently placed in the game).
 - Banner is positioned at the top of the gameplay screen.
-- UMP consent is refreshed at each mobile app launch; both Yandex and AdMob requests wait for `canRequestAds()`.
-- A Privacy options entry point is shown in Settings when UMP requires it.
-- AdMob App Open is implemented with foreground handling and a four-hour cache limit.
+- تهيئة Yandex لا تنتظر Google UMP ولا تُحجب بقرار UMP؛ هذا مقصود حتى لا يتوقف مزود روسيا بسبب خدمة Google.
+- خيار UMP Privacy options ما زال موجوداً في Settings لمسار AdMob المستقل.
+- عند استخدام Google عبر Yandex Mediation يجب ضبط الموافقة والخصوصية ومصادر الطلب وفق إعدادات Yandex وGoogle الخاصة بالوساطة؛ وجود UMP وحده لا يثبت اكتمال إعداد الخصوصية.
+- AdMob App Open يبقى ضمن خدمة AdMob المستقلة، وليس جزءاً من مسار yandex الموحّد.
 
 ## بناء نسخة Yandex مع الحفاظ على معرّف التطبيق المنشور
 
@@ -55,10 +56,10 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 
 ## الموافقة والخصوصية
 
-- يطلب التطبيق تحديث حالة UMP عند كل تشغيل قبل تهيئة Yandex أو AdMob.
-- لا يبدأ أي طلب إعلان إلا عندما تسمح `canRequestAds()`.
+- لا ينتظر مسار Yandex الأساسي تحديث UMP؛ يجب أن يبقى Yandex قادراً على التهيئة والطلب مستقلاً عن Google.
+- خدمة AdMob المستقلة فقط هي التي تشترط UMP قبل طلب إعلانات Google المباشرة.
 - يظهر خيار Privacy options داخل Settings عندما تكون حالة UMP هي `required`.
-- يجب إنشاء رسائل الخصوصية المناسبة في AdMob > Privacy & messaging؛ وجود الكود وحده لا ينشئ الرسائل في لوحة التحكم.
+- عند تشغيل Google كشبكة وسيطة داخل Yandex، يجب إكمال إعدادات الخصوصية ومصادر الطلب في لوحتي Yandex وGoogle وفق المتطلبات الحالية؛ وجود الكود أو المحوّل وحده لا ينشئ إعدادات الحساب.
 
 ## حدود التحقق
 
@@ -67,7 +68,7 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 
 ## مراجعة المصدر الإضافية — 8 ديسمبر 2026
 
-- أصبحت طلبات Banner وInterstitial وRewarded تنتظر اكتمال UMP والسماح بطلب الإعلانات وتهيئة المزود المختار؛ هذا يمنع ضياع طلب اللافتة إذا فُتحت شاشة اللعب قبل انتهاء تهيئة الإعلانات.
+- أصبحت طلبات Banner وInterstitial وRewarded تنتظر جاهزية مزود الإعلانات المختار؛ Yandex لا ينتظر UMP، بينما مسار AdMob المستقل فقط يخضع لموافقة UMP. هذا يمنع ضياع طلب اللافتة إذا فُتحت شاشة اللعب قبل انتهاء تهيئة SDK.
 - تم خفض فك ترميز صور الخلفيات المصغرة في المتجر إلى 512×256 بدلاً من فك الصور الأصلية متعددة الميغابايت، لتقليل ضغط الذاكرة.
 - تم تخزين ColorFilter الخاصة بألوان الثعابين وإزالة قوائم نقاط وسيطة كبيرة تُنشأ في كل إطار من رسم اللعبة والخريطة المصغرة.
 - تم تصحيح ملف خلفية City إلى assets/background/3.jpg.
