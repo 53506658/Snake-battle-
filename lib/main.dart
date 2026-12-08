@@ -1787,18 +1787,23 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   @override
   Widget build(BuildContext context) {
     final playerSnake = snakes.firstWhere((s) => s.isPlayer);
-    final rightSafeInset = MediaQuery.viewPaddingOf(context).right;
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final rightSafeInset = viewPadding.right;
+    final topSafeInset = viewPadding.top;
+    final bottomSafeInset = viewPadding.bottom;
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
           const adHeight = 50.0;
           final boardWidth = constraints.maxWidth;
-          final boardHeight = math.max(0.0, constraints.maxHeight - adHeight);
+          final boardTop = topSafeInset + adHeight;
+          final boardHeight =
+              math.max(0.0, constraints.maxHeight - boardTop - bottomSafeInset);
           return Stack(
             fit: StackFit.expand,
             children: [
               Positioned(
-                top: adHeight,
+                top: boardTop,
                 left: 0,
                 right: 0,
                 bottom: 0,
@@ -2180,7 +2185,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 ),
               ),
               Positioned(
-                top: 0,
+                top: topSafeInset,
                 left: 0,
                 right: 0,
                 height: adHeight,
@@ -2195,12 +2200,12 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 ),
               ),
               Positioned(
-                bottom: 30,
+                bottom: 30 + bottomSafeInset,
                 left: 25,
                 child: _joystickPad(1, turbo: true),
               ),
               Positioned(
-                bottom: 30,
+                bottom: 30 + bottomSafeInset,
                 right: 25 + rightSafeInset,
                 child: _joystickPad(1, turbo: false),
               ),
