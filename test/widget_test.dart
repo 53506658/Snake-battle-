@@ -10,6 +10,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snake_battle/main.dart';
 
 void main() {
+  testWidgets('all selectable background packs have bundled image assets', (
+    WidgetTester tester,
+  ) async {
+    for (final background in GameSettings.backgrounds) {
+      final imageData = await rootBundle.load(background.asset);
+      expect(
+        imageData.lengthInBytes,
+        greaterThan(0),
+        reason: 'Missing background asset for ${background.id}',
+      );
+    }
+  });
+
   testWidgets('Arabic-capable Noto font is bundled for the app', (
     WidgetTester tester,
   ) async {
