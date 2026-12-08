@@ -399,7 +399,7 @@ class GameSettings {
     ),
     const BackgroundPack(
       id: 'city',
-      asset: 'assets/background/1.jpg',
+      asset: 'assets/background/3.jpg',
       name: 'City',
       price: 100,
     ),
@@ -1700,7 +1700,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                               if (!mounted) return;
                               setState(() {
                                 _rewardRequestInProgress = false;
-                                if (rewarded) GameSettings.addCoins(100);
+                                if (rewarded) GameSettings.totalPoints += 100;
                               });
                               if (dialogContext.mounted) {
                                 setDialogState(() {});
