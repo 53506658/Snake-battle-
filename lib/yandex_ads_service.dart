@@ -275,6 +275,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showInterstitial() async {
+    if (_showingFullscreenAd || _showingRewarded || _showingAppOpen) {
+      debugPrint('[YandexAds] Interstitial skipped: another fullscreen ad is active.');
+      return;
+    }
     try {
       await initialize();
       if (_interstitial == null) await _loadInterstitial();
@@ -358,7 +362,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<bool> showRewardedAd() async {
-    if (kIsWeb || _showingRewarded) return false;
+    if (kIsWeb || _showingRewarded || _showingFullscreenAd || _showingAppOpen) {
+      debugPrint('[YandexAds] Rewarded skipped: another fullscreen ad is active.');
+      return false;
+    }
     _showingRewarded = true;
     try {
       await initialize();
