@@ -18,7 +18,7 @@ dependencies:
 
   # Independent AdMob and Yandex SDKs, selected at build time.
   google_mobile_ads: ^6.0.0
-  yandex_mobileads: ^8.6.0
+  yandex_mobileads: ^8.7.0
 
   shared_preferences: ^2.0.0
 
