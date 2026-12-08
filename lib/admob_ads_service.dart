@@ -9,7 +9,7 @@ import 'ad_service.dart';
 /// Google Mobile Ads service. Yandex demand, when enabled in AdMob, is served
 /// through Google's mediation adapter; the app itself always requests the
 /// configured AdMob ad units.
-class AdMobAdService extends BaseAdService {
+class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   static final AdMobAdService _instance = AdMobAdService._internal();
 
   factory AdMobAdService() => _instance;
@@ -28,6 +28,7 @@ class AdMobAdService extends BaseAdService {
 
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
+  static const Duration _appOpenCacheDuration = Duration(hours: 4);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
@@ -35,6 +36,14 @@ class AdMobAdService extends BaseAdService {
   bool _isLoadingInterstitial = false;
   bool _isLoadingRewarded = false;
   bool _isShowingRewarded = false;
+  bool _isShowingAppOpen = false;
+  bool _isShowingFullscreenAd = false;
+  bool _isLoadingAppOpen = false;
+  bool _appIsForeground = false;
+  bool _shouldShowAppOpenWhenLoaded = false;
+  AppOpenAd? _appOpenAd;
+  DateTime? _appOpenLoadedAt;
+  Timer? _appOpenRetryTimer;
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
   Timer? _bannerRetryTimer;
@@ -57,7 +66,13 @@ class AdMobAdService extends BaseAdService {
           '(${entry.value.description})',
         );
       }
+      WidgetsBinding.instance.addObserver(this);
+      _appIsForeground =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+
       // Preload full-screen formats before the player needs them.
+      _loadAppOpenAd();
       _loadInterstitialAd();
       _loadRewardedAd();
     } catch (error, stackTrace) {
@@ -67,6 +82,122 @@ class AdMobAdService extends BaseAdService {
       );
       rethrow;
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appIsForeground = true;
+      if (_isShowingAppOpen || _isShowingFullscreenAd) return;
+      if (_appOpenAd != null) {
+        _shouldShowAppOpenWhenLoaded = false;
+        _showAppOpenAd();
+      } else {
+        _shouldShowAppOpenWhenLoaded = true;
+        _loadAppOpenAd();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+    }
+  }
+
+  void _loadAppOpenAd() {
+    if (kIsWeb ||
+        _isLoadingAppOpen ||
+        _appOpenAd != null ||
+        _isShowingAppOpen) {
+      return;
+    }
+    _isLoadingAppOpen = true;
+    unawaited(
+      AppOpenAd.load(
+        adUnitId: appOpenAdUnitId,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _isLoadingAppOpen = false;
+            _appOpenRetryTimer?.cancel();
+            _appOpenAd = ad;
+            _appOpenLoadedAt = DateTime.now();
+            debugPrint('AdMob app-open ad loaded successfully.');
+            if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+              _shouldShowAppOpenWhenLoaded = false;
+              _showAppOpenAd();
+            }
+          },
+          onAdFailedToLoad: (error) {
+            _isLoadingAppOpen = false;
+            debugPrint('AdMob app-open ad failed to load: $error');
+            _scheduleAppOpenRetry();
+          },
+        ),
+      ).catchError((Object error, StackTrace stackTrace) {
+        _isLoadingAppOpen = false;
+        debugPrint('AdMob app-open request failed: $error\\n$stackTrace');
+        _scheduleAppOpenRetry();
+      }),
+    );
+  }
+
+  void _scheduleAppOpenRetry() {
+    if (_appOpenRetryTimer?.isActive == true) return;
+    _appOpenRetryTimer = Timer(_retryDelay, _loadAppOpenAd);
+  }
+
+  void _showAppOpenAd() {
+    if (_isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
+      return;
+    }
+    final ad = _appOpenAd;
+    if (ad == null) {
+      _loadAppOpenAd();
+      return;
+    }
+    final loadedAt = _appOpenLoadedAt;
+    if (loadedAt == null ||
+        DateTime.now().difference(loadedAt) > _appOpenCacheDuration) {
+      _appOpenAd = null;
+      _appOpenLoadedAt = null;
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+      return;
+    }
+
+    _appOpenAd = null;
+    _appOpenLoadedAt = null;
+    _isShowingAppOpen = true;
+    _isShowingFullscreenAd = true;
+    var wasShown = false;
+
+    void finish() {
+      if (!_isShowingAppOpen) return;
+      _isShowingAppOpen = false;
+      _isShowingFullscreenAd = false;
+      if (wasShown) AdService.instance.notifyAdClosed();
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        AdService.instance.notifyAdOpened();
+      },
+      onAdDismissedFullScreenContent: (_) => finish(),
+      onAdFailedToShowFullScreenContent: (_, error) {
+        debugPrint('AdMob app-open ad failed to show: $error');
+        finish();
+      },
+    );
+
+    unawaited(
+      ad.show().catchError((Object error, StackTrace stackTrace) {
+        debugPrint('AdMob app-open show failed: $error\\n$stackTrace');
+        finish();
+      }),
+    );
   }
 
   @override
@@ -149,6 +280,7 @@ class AdMobAdService extends BaseAdService {
   }
 
   Future<void> _requestInterstitialAd() async {
+    if (_isShowingAppOpen || _isShowingFullscreenAd) return;
     try {
       await initialize();
     } catch (error, stackTrace) {
@@ -203,10 +335,12 @@ class AdMobAdService extends BaseAdService {
   }
 
   Future<void> _presentInterstitialAd(InterstitialAd ad) async {
+    _isShowingFullscreenAd = true;
     var disposed = false;
     void finish() {
       if (disposed) return;
       disposed = true;
+      _isShowingFullscreenAd = false;
       unawaited(ad.dispose());
       _loadInterstitialAd();
     }
@@ -235,7 +369,10 @@ class AdMobAdService extends BaseAdService {
 
   @override
   Future<bool> showRewardedAd() async {
-    if (kIsWeb || _isShowingRewarded) return false;
+    if (kIsWeb || _isShowingRewarded || _isShowingAppOpen ||
+        _isShowingFullscreenAd) {
+      return false;
+    }
     try {
       await initialize();
     } catch (error, stackTrace) {
@@ -251,6 +388,7 @@ class AdMobAdService extends BaseAdService {
 
     _rewardedAd = null;
     _isShowingRewarded = true;
+    _isShowingFullscreenAd = true;
     final result = Completer<bool>();
     var rewardGranted = false;
     var finished = false;
@@ -259,6 +397,7 @@ class AdMobAdService extends BaseAdService {
       if (finished) return;
       finished = true;
       _isShowingRewarded = false;
+      _isShowingFullscreenAd = false;
       unawaited(ad.dispose());
       AdService.instance.notifyAdClosed();
       if (!result.isCompleted) result.complete(value);
@@ -343,6 +482,8 @@ class AdMobAdService extends BaseAdService {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _appOpenRetryTimer?.cancel();
     _bannerRetryTimer?.cancel();
     _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
@@ -356,5 +497,8 @@ class AdMobAdService extends BaseAdService {
     final rewarded = _rewardedAd;
     _rewardedAd = null;
     if (rewarded != null) unawaited(rewarded.dispose());
+    final appOpen = _appOpenAd;
+    _appOpenAd = null;
+    if (appOpen != null) unawaited(appOpen.dispose());
   }
 }
