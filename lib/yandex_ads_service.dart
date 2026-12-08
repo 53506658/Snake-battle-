@@ -47,6 +47,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   bool _showingFullscreenAd = false;
   bool _showingAppOpen = false;
   bool _appIsForeground = false;
+  bool _shouldShowAppOpenWhenLoaded = false;
 
   @override
   Future<void> initialize() {
@@ -59,6 +60,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       await YandexAds.initialize();
       WidgetsBinding.instance.addObserver(this);
       _appIsForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground;
       debugPrint('[YandexAds] SDK initialized; app=$yandexAppId');
       unawaited(_loadAppOpen());
       unawaited(_loadInterstitial());
@@ -75,8 +77,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
       if (_appOpenAd != null) {
+        _shouldShowAppOpenWhenLoaded = false;
         unawaited(_showAppOpen());
       } else {
+        _shouldShowAppOpenWhenLoaded = true;
         unawaited(_loadAppOpen());
       }
     } else if (state == AppLifecycleState.inactive ||
@@ -101,7 +105,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       );
       _appOpenRetryTimer?.cancel();
       debugPrint('[YandexAds] App-open loaded');
-      if (_appIsForeground) unawaited(_showAppOpen());
+      if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+        _shouldShowAppOpenWhenLoaded = false;
+        unawaited(_showAppOpen());
+      }
     } on AdRequestError catch (error) {
       debugPrint('[YandexAds] App-open load failed: ${error.code} ${error.description}');
       _scheduleAppOpenRetry();
