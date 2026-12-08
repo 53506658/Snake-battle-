@@ -10,11 +10,7 @@ import 'ad_service.dart';
 /// through Google's mediation adapter; the app itself always requests the
 /// configured AdMob ad units.
 class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
-  static final AdMobAdService _instance = AdMobAdService._internal();
-
-  factory AdMobAdService() => _instance;
-
-  AdMobAdService._internal();
+  AdMobAdService();
 
   static const String appId = 'ca-app-pub-1727125738804934~8565035006';
   static const String bannerAdUnitId = 'ca-app-pub-1727125738804934/1437801137';
