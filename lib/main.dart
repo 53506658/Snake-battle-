@@ -712,6 +712,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _startGameLoop();
     _loadBackgroundImage(_currentBackgroundAsset);
     _loadSnakeImages();
+    _startMusic();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
