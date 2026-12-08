@@ -10,11 +10,11 @@
     <string name="app_open_ad_unit_id">ca-app-pub-1727125738804934/8884599206</string>
     <string name="native_ad_unit_id">ca-app-pub-1727125738804934/1549481772</string>
 
-    <!-- Yandex Mobile Ads IDs -->
+    <!-- Yandex Mobile Ads IDs confirmed from dashboard -->
     <string name="yandex_app_id">20277709</string>
     <string name="yandex_banner_ad_unit_id">R-M-20277709-2</string>
     <string name="yandex_interstitial_ad_unit_id">R-M-20277709-3</string>
-    <string name="yandex_rewarded_ad_unit_id">R-M-20277709-7</string>
+    <string name="yandex_rewarded_ad_unit_id">R-M-20277709-4</string>
     <string name="yandex_app_open_ad_unit_id">R-M-20277709-5</string>
     <string name="yandex_feed_ad_unit_id">R-M-20277709-6</string>
 </resources>
