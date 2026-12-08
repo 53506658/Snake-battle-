@@ -989,12 +989,15 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
-  Future<ui.Image> _loadAssetImage(String path) async {
+  Future<ui.Image> _loadAssetImage(
+    String path, {
+    int targetSize = 768,
+  }) async {
     final data = await rootBundle.load(path);
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(),
-      targetWidth: 1024,
-      targetHeight: 1024,
+      targetWidth: targetSize,
+      targetHeight: targetSize,
       allowUpscaling: false,
     );
     try {
@@ -1007,12 +1010,28 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   Future<void> _loadSnakeImages() async {
     try {
-      final images = await Future.wait([
-        _loadAssetImage(GameAssets.snakeHead),
-        _loadAssetImage(GameAssets.snakeBody1),
-        _loadAssetImage(GameAssets.snakeBody2),
-        _loadAssetImage(GameAssets.snakeTail),
-      ]);
+      // Decode small sprites one at a time to avoid a simultaneous image
+      // decoder spike on devices with a constrained app heap.
+      final images = <ui.Image>[];
+      try {
+        images.add(
+          await _loadAssetImage(GameAssets.snakeHead, targetSize: 256),
+        );
+        images.add(
+          await _loadAssetImage(GameAssets.snakeBody1, targetSize: 256),
+        );
+        images.add(
+          await _loadAssetImage(GameAssets.snakeBody2, targetSize: 256),
+        );
+        images.add(
+          await _loadAssetImage(GameAssets.snakeTail, targetSize: 256),
+        );
+      } catch (_) {
+        for (final image in images) {
+          image.dispose();
+        }
+        rethrow;
+      }
       if (!mounted) {
         for (final image in images) {
           image.dispose();
@@ -1031,7 +1050,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   Future<void> _loadBackgroundImage(String asset) async {
     try {
-      final image = await _loadAssetImage(asset);
+      final image = await _loadAssetImage(asset, targetSize: 768);
       if (!mounted) {
         image.dispose();
         return;
