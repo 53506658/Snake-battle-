@@ -14,7 +14,7 @@
 - Interstitial: R-M-20277709-3.
 - Rewarded: R-M-20277709-4.
 - App Open: R-M-20277709-5.
-- Feed: R-M-20277709-6 (not a native ad unit; registered but not currently placed in the game).
+- Feed: R-M-20277709-6 هو موضع Feed مستقل، وليس Native Banner؛ المعرّف مسجل لكن لا يوجد عرض Feed في واجهة اللعبة حالياً. دليل Flutter الرسمي الحالي لا يوثق واجهة Feed ضمن صيغ Flutter المتاحة، بينما توجد واجهة Feed في Android SDK الأصلي؛ لذلك لا نعتبره فعالاً قبل بناء جسر Android/Flutter واختباره.
 - Banner is positioned at the top of the gameplay screen.
 - تهيئة Yandex لا تنتظر Google UMP ولا تُحجب بقرار UMP؛ هذا مقصود حتى لا يتوقف مزود روسيا بسبب خدمة Google.
 - خيار UMP Privacy options ما زال موجوداً في Settings لمسار AdMob المستقل.
