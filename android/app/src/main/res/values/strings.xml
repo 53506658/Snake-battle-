@@ -7,7 +7,7 @@
     <string name="banner_ad_unit_id">ca-app-pub-1727125738804934/1437801137</string>
     <string name="interstitial_ad_unit_id">ca-app-pub-1727125738804934/9863086065</string>
     <string name="rewarded_ad_unit_id">ca-app-pub-1727125738804934/7232606183</string>
-    <string name="app_open_ad_unit_id">ca-app-pub-1727125738804934/8844599206</string>
+    <string name="app_open_ad_unit_id">ca-app-pub-1727125738804934/8884599206</string>
     <string name="native_ad_unit_id">ca-app-pub-1727125738804934/1549481772</string>
     
     <!-- Yandex Mobile Ads IDs -->
@@ -16,5 +16,5 @@
     <string name="yandex_interstitial_ad_unit_id">R-M-20277709-3</string>
     <string name="yandex_rewarded_ad_unit_id">R-M-20277709-4</string>
     <string name="yandex_app_open_ad_unit_id">R-M-20277709-5</string>
-    <string name="yandex_native_ad_unit_id">R-M-20277709-6</string>
+    <string name="yandex_feed_ad_unit_id">R-M-20277709-6</string>
 </resources>
