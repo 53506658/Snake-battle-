@@ -6,7 +6,7 @@ void main() {
     expect(AdMobAdService.appId, 'ca-app-pub-1727125738804934~8565035006');
     expect(
       AdMobAdService.appOpenAdUnitId,
-      'ca-app-pub-1727125738804934/8844599206',
+      'ca-app-pub-1727125738804934/8884599206',
     );
     expect(
       AdMobAdService.bannerAdUnitId,
