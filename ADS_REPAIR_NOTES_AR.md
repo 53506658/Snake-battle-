@@ -11,6 +11,8 @@
 - Banner: R-M-20277709-2.
 - Interstitial: R-M-20277709-3.
 - Rewarded: R-M-20277709-4.
+- App Open: R-M-20277709-5.
+- Feed: R-M-20277709-6 (not a native ad unit).
 
 ## بناء نسخة Yandex مع الحفاظ على معرّف التطبيق المنشور
 
@@ -22,6 +24,14 @@ flutter pub get
 flutter test
 flutter analyze
 flutter build apk --release --flavor yandex
+
+معرّفات AdMob:
+- App ID: ca-app-pub-1727125738804934~8565035006
+- Banner: ca-app-pub-1727125738804934/1437801137
+- Interstitial: ca-app-pub-1727125738804934/9863086065
+- Rewarded: ca-app-pub-1727125738804934/7232606183
+- App Open: ca-app-pub-1727125738804934/8884599206
+- Native Advanced: ca-app-pub-1727125738804934/1549481772
 
 ملف APK المتوقع:
 build/app/outputs/flutter-apk/app-yandex-release.apk
