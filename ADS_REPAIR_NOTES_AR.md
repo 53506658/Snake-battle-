@@ -79,7 +79,7 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 ## مسار الوساطة الموحد — 8 ديسمبر 2026
 
 - Android يضيف مستودع Yandex Maven الرسمي.
-- Android app يضم `com.yandex.android:mobileads-mediation:8.7.0.0` في جميع الـ flavors، ويشمل ذلك إصدار yandex المستخدم للإنتاج.
+- Android app يضيف `com.yandex.android:mobileads-mediation:8.7.0.0` إلى `yandexImplementation` فقط، وبذلك يدخل المحوّل في APK الإنتاج المبني بـ `--flavor yandex` دون تحميل حزمة الوساطة على flavor noads.
 - معرّف Google AdMob للتطبيق موجود مسبقاً في AndroidManifest عبر `@string/google_app_id`.
 - إعداد شبكة AdMob ومصادر الطلب يتم في لوحة Yandex Mediation؛ لا تُستعمل وحدات AdMob المباشرة كبديل عن مواضع Yandex في هذا المسار.
 - ما زال يلزم سحب التحديث وتشغيل `flutter pub get` ثم اختبارات وبناء APK محلياً؛ لم يُنفذ بناء Android أو اختبار جهاز من GitHub.
