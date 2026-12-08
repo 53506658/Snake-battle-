@@ -9,9 +9,7 @@ import 'yandex_mediation_config.dart';
 
 /// Direct Yandex Mobile Ads implementation using the official Flutter SDK.
 class YandexAdService extends BaseAdService with WidgetsBindingObserver {
-  static final YandexAdService _instance = YandexAdService._internal();
-  factory YandexAdService() => _instance;
-  YandexAdService._internal();
+  YandexAdService();
 
   static const String yandexAppId = YandexMediationConfig.appId;
   static const String appOpenAdUnitId = YandexMediationConfig.appOpenAdUnitId;
