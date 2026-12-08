@@ -29,6 +29,12 @@ flutter test
 flutter analyze
 flutter build apk --release --flavor yandex
 
+لبناء نسخة AdMob بدلاً من Yandex:
+`flutter build apk --release --flavor admob --dart-define=AD_PROVIDER=admob`
+
+لبناء نسخة بلا إعلانات:
+`flutter build apk --release --flavor noads --dart-define=AD_PROVIDER=none`
+
 معرّفات AdMob:
 - App ID: ca-app-pub-1727125738804934~8565035006
 - Banner: ca-app-pub-1727125738804934/1437801137
