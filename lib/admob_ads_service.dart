@@ -24,7 +24,7 @@ class AdMobAdService extends BaseAdService {
   static const String rewardedAdUnitId =
       'ca-app-pub-1727125738804934/7232606183';
   static const String appOpenAdUnitId =
-      'ca-app-pub-1727125738804934/8844599206';
+      'ca-app-pub-1727125738804934/8884599206';
 
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
