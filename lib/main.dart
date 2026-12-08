@@ -2635,8 +2635,6 @@ class GamePainter extends CustomPainter {
   double _wrappedDelta(double delta, double extent) =>
       ((delta + extent / 2) % extent + extent) % extent - extent / 2;
 
-  double _wrapCoordinate(double coordinate, double extent) =>
-      (coordinate % extent + extent) % extent;
 
   Offset _wrapPosition(Offset position) => Offset(
         (position.dx % worldSize.width + worldSize.width) % worldSize.width,
