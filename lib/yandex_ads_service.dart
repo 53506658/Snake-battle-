@@ -73,6 +73,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       unawaited(_loadAppOpen());
       unawaited(_loadInterstitial());
       unawaited(_loadRewarded());
+      unawaited(_loadNoAdsRewarded());
     } catch (error, stackTrace) {
       _initialization = null;
       debugPrint('[YandexAds] SDK initialization failed: $error\n$stackTrace');
