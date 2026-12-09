@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_consent_manager.dart';
@@ -152,10 +153,21 @@ class AdService {
     // AdMob is the production mediation manager. Yandex is connected to
     // AdMob as a custom-event network, so every request goes through one
     // mediation waterfall and can fall back to another demand source.
-    const provider = String.fromEnvironment(
+    var provider = const String.fromEnvironment(
       'AD_PROVIDER',
-      defaultValue: 'admob',
+      defaultValue: 'auto',
     );
+    if (provider == 'auto') {
+      try {
+        provider = await const MethodChannel('snake_battle/ad_config')
+                .invokeMethod<String>('getAdProvider') ??
+            'admob';
+      } catch (error) {
+        debugPrint('[Ads] Could not read Android flavor; defaulting to AdMob: $error');
+        provider = 'admob';
+      }
+    }
+    debugPrint('[Ads] Selected provider: $provider');
     if (provider == 'yandex') {
       // Direct Yandex Mobile Ads is not gated by Google's UMP flow.
       _adService = YandexAdService();
