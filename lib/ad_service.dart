@@ -16,6 +16,7 @@ abstract class BaseAdService {
   Future<bool> showRewardedAd();
   Future<bool> showNoAdsRewardedAd();
   Future<void> waitForAppOpenToFinish();
+  void setGameplayActive(bool active) {}
   void dispose();
 }
 
@@ -309,6 +310,10 @@ class AdService {
   Future<bool> showNoAdsRewardedAd() async {
     if (isAdFreeActive || !await _ensureProviderReady()) return false;
     return _adService.showNoAdsRewardedAd();
+  }
+
+  void setGameplayActive(bool active) {
+    _adService.setGameplayActive(active);
   }
 
   Future<void> waitForAppOpenToFinish() async {
