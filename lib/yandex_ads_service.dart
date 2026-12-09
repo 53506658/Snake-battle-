@@ -273,7 +273,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       banner.load(AdRequest(adUnitId: bannerAdUnitId));
     } catch (error, stackTrace) {
       _loadingBanner = false;
-      debugPrint('[YandexAds] Banner request failed: $error\\n$stackTrace');
+      debugPrint('[YandexAds] Banner request failed: $error\n$stackTrace');
       if (banner != null) {
         if (identical(_banner, banner)) {
           _banner = null;
