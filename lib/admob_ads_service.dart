@@ -31,6 +31,9 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
+  final YandexAdService _yandexFallback = YandexAdService();
+  bool _usingYandexBanner = false;
+  bool _yandexFallbackInitialized = false;
   bool _isLoadingBanner = false;
   bool _isLoadingInterstitial = false;
   bool _isLoadingRewarded = false;
@@ -241,18 +244,38 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           },
           onAdFailedToLoad: (failedAd, error) {
             _isLoadingBanner = false;
-            debugPrint('AdMob banner failed to load: $error');
+            debugPrint('AdMob banner failed to load: $error; switching to Yandex fallback.');
             unawaited(failedAd.dispose());
-            _scheduleBannerRetry(context);
+            _activateYandexBannerFallback(context);
           },
         ),
       );
       await ad.load();
     } catch (error, stackTrace) {
       _isLoadingBanner = false;
-      debugPrint('AdMob banner request failed: $error\n$stackTrace');
-      _scheduleBannerRetry(context);
+      debugPrint('AdMob banner request failed: $error\\n$stackTrace; switching to Yandex fallback.');
+      _activateYandexBannerFallback(context);
     }
+  }
+
+  void _activateYandexBannerFallback(BuildContext context) {
+    if (!context.mounted) return;
+    _usingYandexBanner = true;
+    unawaited(() async {
+      try {
+        await _ensureYandexFallbackInitialized();
+        if (context.mounted) _yandexFallback.showBannerAd(context);
+      } catch (error, stackTrace) {
+        debugPrint('[AdMob->Yandex] Banner fallback failed: $error\\n$stackTrace');
+      }
+    }());
+  }
+
+  Future<void> _ensureYandexFallbackInitialized() async {
+    if (_yandexFallbackInitialized) return;
+    await _yandexFallback.initialize();
+    _yandexFallbackInitialized = true;
+    debugPrint('[AdMob->Yandex] Fallback SDK initialized.');
   }
 
   void _scheduleBannerRetry(BuildContext context) {
@@ -266,6 +289,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Widget buildBannerAd(BuildContext context) {
+    if (_usingYandexBanner) return _yandexFallback.buildBannerAd(context);
     return ValueListenableBuilder<BannerAd?>(
       valueListenable: _bannerAd,
       builder: (context, ad, child) {
@@ -398,14 +422,14 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     try {
       await initialize();
     } catch (error, stackTrace) {
-      debugPrint('Rewarded initialization failed: $error\n$stackTrace');
-      return false;
+      debugPrint('Rewarded initialization failed: $error\\n$stackTrace; using Yandex fallback.');
+      return _showYandexRewardedFallback();
     }
 
     final ad = await _getRewardedAd();
     if (ad == null) {
-      debugPrint('Rewarded ad unavailable after preload wait.');
-      return false;
+      debugPrint('Rewarded ad unavailable after preload wait; using Yandex fallback.');
+      return _showYandexRewardedFallback();
     }
 
     _rewardedAd = null;
@@ -458,6 +482,17 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
 
+  Future<bool> _showYandexRewardedFallback() async {
+    try {
+      await _ensureYandexFallbackInitialized();
+      debugPrint('[AdMob->Yandex] Showing Yandex rewarded fallback.');
+      return await _yandexFallback.showRewardedAd();
+    } catch (error, stackTrace) {
+      debugPrint('[AdMob->Yandex] Rewarded fallback failed: $error\\n$stackTrace');
+      return false;
+    }
+  }
+
   @override
   Future<void> waitForAppOpenToFinish() async {
     // On cold start AdMob may load and display App Open asynchronously.
@@ -482,7 +517,16 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     if (kIsWeb || AdService.instance.isAdFreeActive || _isShowingRewarded || _isShowingAppOpen || _isShowingFullscreenAd) return false;
     try { await initialize(); } catch (error, stackTrace) { debugPrint('No-ads rewarded initialization failed: $error\\n$stackTrace'); return false; }
     final ad = await _getNoAdsRewardedAd();
-    if (ad == null) { debugPrint('No-ads rewarded ad unavailable; no entitlement granted.'); return false; }
+    if (ad == null) {
+      debugPrint('No-ads rewarded ad unavailable; using Yandex fallback.');
+      try {
+        await _ensureYandexFallbackInitialized();
+        return await _yandexFallback.showNoAdsRewardedAd();
+      } catch (error, stackTrace) {
+        debugPrint('[AdMob->Yandex] No-ads rewarded fallback failed: $error\\n$stackTrace');
+        return false;
+      }
+    }
     _noAdsRewardedAd = null;
     _isShowingRewarded = true;
     _isShowingFullscreenAd = true;
@@ -602,6 +646,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     final banner = _bannerAd.value;
     _bannerAd.value = null;
     _bannerAd.dispose();
+    _yandexFallback.dispose();
     if (banner != null) unawaited(banner.dispose());
     final interstitial = _interstitialAd;
     _interstitialAd = null;
