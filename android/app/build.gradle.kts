@@ -110,12 +110,10 @@ dependencies {
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
 
-    // Google demand is mediated by Yandex in the Yandex release flavor.
-    // Pin the Android SDK version required by the current Google Next-Gen adapter.
-    // The Flutter plugin currently bundles Yandex Mobile Ads 8.7.0; Gradle resolves
-    // this explicit 8.7.1 dependency for the Yandex release flavor.
+    // Yandex flavor uses direct Yandex ads only (ENABLE_ADMOB=false).
+    // Keep its SDK aligned with the Flutter Yandex plugin. The Google Next-Gen
+    // adapter bundles a second Google ads API that duplicates the API bundled
+    // by google_mobile_ads, causing checkYandexReleaseDuplicateClasses to fail.
+    // AdMob remains available in the separate "admob" flavor.
     add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
-    // The legacy Google adapter is retired; use the supported Next-Gen adapter.
-    // Its transitive dependency supplies the compatible Google Mobile Ads SDK.
-    add("yandexImplementation", "com.yandex.ads.mediation:mobileads-google-nextgen:1.6.0.0")
 }
