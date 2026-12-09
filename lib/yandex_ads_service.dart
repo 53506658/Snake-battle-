@@ -415,7 +415,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     try {
       _rewarded = await _rewardedLoader.loadAd(
         adRequest: AdRequest(adUnitId: rewardedAdUnitId),
-      );
+      ).timeout(const Duration(seconds: 15));
       _rewardedRetryTimer?.cancel();
       debugPrint('[YandexAds] Rewarded loaded');
     } on AdRequestError catch (error) {
@@ -507,7 +507,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Future<void> _performNoAdsRewardedLoad() async {
     if (_noAdsRewarded != null) return;
     try {
-      _noAdsRewarded = await _noAdsRewardedLoader.loadAd(adRequest: AdRequest(adUnitId: noAdsRewardedAdUnitId));
+      _noAdsRewarded = await _noAdsRewardedLoader.loadAd(adRequest: AdRequest(adUnitId: noAdsRewardedAdUnitId)).timeout(const Duration(seconds: 15));
       _noAdsRewardedRetryTimer?.cancel();
       debugPrint('[YandexAds] No-ads rewarded loaded');
     } on AdRequestError catch (error) {
