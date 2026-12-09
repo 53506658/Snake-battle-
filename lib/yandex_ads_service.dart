@@ -311,8 +311,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   @override
-  void showInterstitialAd() {
-    if (!kIsWeb && !AdService.instance.isAdFreeActive) unawaited(_showInterstitial());
+  Future<void> showInterstitialAd() async {
+    if (!kIsWeb && !AdService.instance.isAdFreeActive) await _showInterstitial();
   }
 
   Future<void> _showInterstitial() async {
