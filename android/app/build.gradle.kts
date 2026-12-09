@@ -30,8 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
-        // Direct Yandex Mobile Ads integration requires Android API 23+.
-        // Keep the published app compatible with Android 6+ devices.
+        // Android API 23+ is required by the Yandex Mobile Ads SDK adapter.
         minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -52,11 +51,12 @@ android {
         }
         create("yandex") {
             dimension = "version"
-            // Preserve the published applicationId for an in-place update.
+            // Keep the published package ID. Google AdMob now manages mediation;
+            // Yandex is served through the configured AdMob Custom Event.
             applicationId = "com.karim971210.snake_battle.admob"
-            buildConfigField("String", "AD_TYPE", "\"YANDEX\"")
-            buildConfigField("boolean", "ENABLE_ADMOB", "false")
-            buildConfigField("boolean", "ENABLE_YANDEX", "true")
+            buildConfigField("String", "AD_TYPE", "\"ADMOB\"")
+            buildConfigField("boolean", "ENABLE_ADMOB", "true")
+            buildConfigField("boolean", "ENABLE_YANDEX", "false")
         }
         create("admob") {
             dimension = "version"
@@ -111,10 +111,8 @@ dependencies {
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
 
-    // Yandex flavor uses direct Yandex ads only (ENABLE_ADMOB=false).
-    // Keep its SDK aligned with the Flutter Yandex plugin. The Google Next-Gen
-    // adapter bundles a second Google ads API that duplicates the API bundled
-    // by google_mobile_ads, causing checkYandexReleaseDuplicateClasses to fail.
-    // AdMob remains available in the separate "admob" flavor.
+    // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
+    // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
     add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
+    add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
 }
