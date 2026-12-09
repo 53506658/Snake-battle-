@@ -722,6 +722,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   late List<SnakeEntity> snakes;
   late List<FoodItem> foods;
   bool _gameInitialized = false;
+  bool _gameOverInProgress = false;
   bool _rewardRequestInProgress = false;
   double angle = 0;
   bool isTurbo = false;
@@ -1158,6 +1159,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _resetGame() {
+    _gameOverInProgress = false;
     _invincibilityTimer?.cancel();
     gameStartTime = DateTime.now();
     GameSettings.totalPoints = 0;
@@ -1341,7 +1343,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         await _gameDistributionAdsInitialization;
         await game_distribution_ads.showInterstitialAd();
       } else {
-        AdService.instance.showInterstitialAd();
+        await AdService.instance.showInterstitialAd();
       }
     } catch (error, stackTrace) {
       debugPrint('Game-over interstitial failed: $error\n$stackTrace');
@@ -1441,7 +1443,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       _checkCollisionsByLength();
 
       if (_playerLost(playerSnake)) {
-        _gameOver();
+        unawaited(_gameOver());
       }
     }
 
@@ -1617,7 +1619,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     if (_playerHealth <= 0) {
       final playerSnake = snakes.firstWhere((s) => s.isPlayer);
       playerSnake.alive = false;
-      _gameOver();
+      unawaited(_gameOver());
     } else {
       final playerSnake = snakes.firstWhere((s) => s.isPlayer);
       final knockbackDirection = Offset(
@@ -1747,7 +1749,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
-  void _gameOver() {
+  Future<void> _gameOver() async {
+    if (_gameOverInProgress) return;
+    _gameOverInProgress = true;
     gameTimer?.cancel();
     _movementTicker?.stop();
     _invincibilityTimer?.cancel();
@@ -1758,6 +1762,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     if (GameSettings.vibrationEnabled) {
       unawaited(_safeVibrate(500));
     }
+
+    await _showGameDistributionGameOverAd();
+    if (!mounted) return;
 
     if (mounted) {
       showDialog(
