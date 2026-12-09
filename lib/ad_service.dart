@@ -98,18 +98,28 @@ class AdService {
     }
   }
 
-  Future<void> activateAdFreeForOneHour() async {
+  Future<bool> activateAdFreeForOneHour() async {
     await _loadAdFreeState();
-    _adFreeUntil = DateTime.now().add(const Duration(hours: 1));
+    final until = DateTime.now().add(const Duration(hours: 1));
     try {
       final preferences = await SharedPreferences.getInstance();
-      await preferences.setInt(_adFreeUntilKey, _adFreeUntil!.millisecondsSinceEpoch);
+      final saved = await preferences.setInt(
+        _adFreeUntilKey,
+        until.millisecondsSinceEpoch,
+      );
+      if (!saved) {
+        debugPrint('[Ads] Ad-free entitlement was not saved; not activating.');
+        return false;
+      }
     } catch (error, stackTrace) {
       debugPrint('[Ads] Could not persist ad-free time: $error\\n$stackTrace');
+      return false;
     }
+    _adFreeUntil = until;
     _adFreeVersion.value++;
     _scheduleAdFreeExpiry();
     debugPrint('[Ads] One-hour ad-free session activated until $_adFreeUntil');
+    return true;
   }
 
   void _scheduleAdFreeExpiry() {
