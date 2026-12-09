@@ -54,6 +54,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   bool _showingFullscreenAd = false;
   bool _showingAppOpen = false;
   bool _appIsForeground = false;
+  bool _gameplayActive = false;
   bool _shouldShowAppOpenWhenLoaded = false;
   DateTime? _backgroundedAt;
   DateTime? _lastAppOpenShownAt;
@@ -85,12 +86,18 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   @override
+  void setGameplayActive(bool active) {
+    _gameplayActive = active;
+    if (active) _shouldShowAppOpenWhenLoaded = false;
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
       // A fullscreen ad itself causes Android lifecycle transitions. Never
       // treat returning from that ad as a new app-open opportunity.
-      if (AdService.instance.isAdFreeActive) {
+      if (_gameplayActive || AdService.instance.isAdFreeActive) {
         _backgroundedAt = null;
         _shouldShowAppOpenWhenLoaded = false;
         return;
@@ -145,7 +152,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       );
       _appOpenRetryTimer?.cancel();
       debugPrint('[YandexAds] App-open loaded');
-      if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+      if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
         _shouldShowAppOpenWhenLoaded = false;
         unawaited(_showAppOpen());
       }
@@ -166,7 +173,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Future<void> _showAppOpen() async {
     if (AdService.instance.isAdFreeActive) return;
     final ad = _appOpenAd;
-    if (ad == null || _showingAppOpen || _showingFullscreenAd) return;
+    if (ad == null || _gameplayActive || _showingAppOpen || _showingFullscreenAd) return;
     _appOpenAd = null;
     _showingAppOpen = true;
     _showingFullscreenAd = true;
