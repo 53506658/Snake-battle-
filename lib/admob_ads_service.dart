@@ -340,24 +340,28 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     _isShowingFullscreenAd = true;
     final dismissed = Completer<void>();
     var disposed = false;
+    var wasShown = false;
     void finish() {
       if (disposed) return;
       disposed = true;
       _isShowingFullscreenAd = false;
+      if (wasShown) {
+        wasShown = false;
+        AdService.instance.notifyAdClosed();
+      }
       unawaited(ad.dispose());
       _loadInterstitialAd();
       if (!dismissed.isCompleted) dismissed.complete();
     }
 
     ad.fullScreenContentCallback = FullScreenContentCallback<InterstitialAd>(
-      onAdShowedFullScreenContent: (_) => AdService.instance.notifyAdOpened(),
-      onAdDismissedFullScreenContent: (_) {
-        AdService.instance.notifyAdClosed();
-        finish();
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        AdService.instance.notifyAdOpened();
       },
+      onAdDismissedFullScreenContent: (_) => finish(),
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob interstitial failed to show: $error');
-        AdService.instance.notifyAdClosed();
         finish();
       },
     );
@@ -368,11 +372,9 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       await dismissed.future.timeout(const Duration(minutes: 2));
     } on TimeoutException {
       debugPrint('AdMob interstitial dismissal timed out; releasing gameplay.');
-      AdService.instance.notifyAdClosed();
       finish();
     } catch (error, stackTrace) {
       debugPrint('AdMob interstitial show failed: $error\\n$stackTrace');
-      AdService.instance.notifyAdClosed();
       finish();
     }
   }
