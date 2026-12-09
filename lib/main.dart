@@ -1318,31 +1318,37 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     gameTimer?.cancel();
     _movementTicker?.stop();
 
-    AdService.instance.notifyAdOpened();
     try {
-      await _gameDistributionAdsInitialization;
-      await game_distribution_ads.showInterstitialAd();
+      if (kIsWeb) {
+        AdService.instance.notifyAdOpened();
+        await _gameDistributionAdsInitialization;
+        await game_distribution_ads.showInterstitialAd();
+      } else {
+        // Android builds use the selected AdMob/Yandex provider, not the
+        // GameDistribution web stub.
+        AdService.instance.showInterstitialAd();
+      }
     } catch (error, stackTrace) {
-      debugPrint(
-        'GameDistribution level interstitial failed: $error\n$stackTrace',
-      );
+      debugPrint('Level-break interstitial failed: $error\n$stackTrace');
     } finally {
-      AdService.instance.notifyAdClosed();
+      if (kIsWeb) AdService.instance.notifyAdClosed();
       if (mounted && _gameInitialized) _startGameLoop();
     }
   }
 
   Future<void> _showGameDistributionGameOverAd() async {
-    AdService.instance.notifyAdOpened();
     try {
-      await _gameDistributionAdsInitialization;
-      await game_distribution_ads.showInterstitialAd();
+      if (kIsWeb) {
+        AdService.instance.notifyAdOpened();
+        await _gameDistributionAdsInitialization;
+        await game_distribution_ads.showInterstitialAd();
+      } else {
+        AdService.instance.showInterstitialAd();
+      }
     } catch (error, stackTrace) {
-      debugPrint(
-        'GameDistribution game-over interstitial failed: $error\n$stackTrace',
-      );
+      debugPrint('Game-over interstitial failed: $error\n$stackTrace');
     } finally {
-      AdService.instance.notifyAdClosed();
+      if (kIsWeb) AdService.instance.notifyAdClosed();
     }
   }
 
