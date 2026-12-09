@@ -448,6 +448,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     var rewardGranted = false;
     var finished = false;
     var wasShown = false;
+    var failedToPresent = false;
 
     void finish(bool value) {
       if (finished) return;
@@ -470,7 +471,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       },
       onAdDismissedFullScreenContent: (_) => finish(rewardGranted),
       onAdFailedToShowFullScreenContent: (_, error) {
-        debugPrint('AdMob rewarded ad failed to show: $error');
+        failedToPresent = true;
+        debugPrint('AdMob rewarded ad failed to show: $error; trying Yandex fallback.');
         finish(false);
       },
     );
@@ -483,11 +485,14 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         },
       );
     } catch (error, stackTrace) {
-      debugPrint('AdMob rewarded show failed: $error\n$stackTrace');
+      failedToPresent = true;
+      debugPrint('AdMob rewarded show failed: $error\\n$stackTrace; trying Yandex fallback.');
       finish(false);
     }
 
-    return result.future;
+    final earned = await result.future;
+    if (!earned && failedToPresent) return _showYandexRewardedFallback();
+    return earned;
   }
 
 
