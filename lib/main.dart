@@ -450,55 +450,16 @@ class _StartScreenState extends State<StartScreen> {
 
   Future<void> _startGame() async {
     if (_startingGame) return;
+
+    // Play must never wait for ad SDK initialization, consent dialogs, or
+    // fullscreen ad callbacks. Late App Open handling is managed separately.
     setState(() => _startingGame = true);
     try {
-      // Restore any saved one-hour entitlement before deciding whether to show
-      // the offer again. Ad initialization failures must not block gameplay.
-      try {
-        await AdService.instance.initialize();
-      } catch (error, stackTrace) {
-        debugPrint('Ad initialization before game start failed: $error\\n$stackTrace');
-      }
-      // Do not block the Play action on a fullscreen App Open ad. Ads run independently.
-      if (!AdService.instance.isAdFreeActive) {
-        final watchAd = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Play without ads for 1 hour?'),
-            content: const Text(
-              'Watch one rewarded video to hide banner, interstitial and app-open ads for the next hour. Optional rewarded videos for extra life and shop coins remain available.',
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('PLAY WITH ADS')),
-              ElevatedButton.icon(onPressed: () => Navigator.pop(dialogContext, true), icon: const Icon(Icons.block), label: const Text('WATCH & PLAY')),
-            ],
-          ),
-        );
-        if (!mounted) return;
-        if (watchAd == true) {
-          final earned = await AdService.instance.showNoAdsRewardedAd();
-          if (!mounted) return;
-          if (earned) {
-            final activated =
-                await AdService.instance.activateAdFreeForOneHour();
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  activated
-                      ? 'Ads disabled for one hour!'
-                      : 'Reward received, but the one-hour access could not be saved. Please try again.',
-                ),
-              ),
-            );
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The ad was not completed. No ad-free time was granted.')));
-          }
-        }
-      }
       if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute(builder: (context) => const GamePlayScreen()));
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const GamePlayScreen()),
+      );
     } finally {
       if (mounted) setState(() => _startingGame = false);
     }
