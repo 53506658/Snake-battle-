@@ -452,6 +452,13 @@ class _StartScreenState extends State<StartScreen> {
     if (_startingGame) return;
     setState(() => _startingGame = true);
     try {
+      // Restore any saved one-hour entitlement before deciding whether to show
+      // the offer again. Ad initialization failures must not block gameplay.
+      try {
+        await AdService.instance.initialize();
+      } catch (error, stackTrace) {
+        debugPrint('Ad initialization before game start failed: $error\\n$stackTrace');
+      }
       if (!AdService.instance.isAdFreeActive) {
         final watchAd = await showDialog<bool>(
           context: context,
