@@ -44,6 +44,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   bool _isShowingFullscreenAd = false;
   bool _isLoadingAppOpen = false;
   bool _appIsForeground = false;
+  bool _gameplayActive = false;
   bool _shouldShowAppOpenWhenLoaded = false;
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
@@ -92,10 +93,16 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   @override
+  void setGameplayActive(bool active) {
+    _gameplayActive = active;
+    if (active) _shouldShowAppOpenWhenLoaded = false;
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
-      if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
+      if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
       if (_appOpenAd != null) {
         _shouldShowAppOpenWhenLoaded = false;
         _showAppOpenAd();
@@ -129,7 +136,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
             _appOpenAd = ad;
             _appOpenLoadedAt = DateTime.now();
             debugPrint('AdMob app-open ad loaded successfully.');
-            if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
               _shouldShowAppOpenWhenLoaded = false;
               _showAppOpenAd();
             }
@@ -162,7 +169,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
+    if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
       return;
     }
     final ad = _appOpenAd;
