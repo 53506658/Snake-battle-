@@ -1288,9 +1288,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       if (GameSettings.soundEnabled) {
         unawaited(_playSound('audio/eat.mp3'));
       }
-      if (kIsWeb) {
-        unawaited(_showGameDistributionLevelBreak());
-      }
+      // Use GameDistribution on web and the selected mobile provider on Android.
+      unawaited(_showGameDistributionLevelBreak());
     }
 
     final playerSnake = snakes.firstWhere((s) => s.isPlayer);
@@ -1324,9 +1323,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         await _gameDistributionAdsInitialization;
         await game_distribution_ads.showInterstitialAd();
       } else {
-        // Android builds use the selected AdMob/Yandex provider, not the
-        // GameDistribution web stub.
-        AdService.instance.showInterstitialAd();
+        // Pause gameplay until the selected mobile interstitial is dismissed.
+        await AdService.instance.showInterstitialAd();
       }
     } catch (error, stackTrace) {
       debugPrint('Level-break interstitial failed: $error\n$stackTrace');
