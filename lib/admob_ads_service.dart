@@ -6,6 +6,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ad_service.dart';
 import 'yandex_app_open_fallback.dart';
+import 'yandex_ads_service.dart';
 
 /// Google Mobile Ads service. Yandex demand, when enabled in AdMob, is served
 /// through Google's mediation adapter; the app itself always requests the
@@ -289,14 +290,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     debugPrint('[AdMob->Yandex] Fallback SDK initialized.');
   }
 
-  void _scheduleBannerRetry(BuildContext context) {
-    if (!context.mounted || _bannerRetryTimer?.isActive == true) return;
-    _bannerRetryTimer = Timer(_retryDelay, () {
-      if (context.mounted && _bannerAd.value == null) {
-        unawaited(_loadBannerAd(context));
-      }
-    });
-  }
 
   @override
   Widget buildBannerAd(BuildContext context) {
