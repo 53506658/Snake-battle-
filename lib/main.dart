@@ -1752,7 +1752,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             ),
             actions: [
               TextButton(
-                onPressed: () {
+                onPressed: _rewardRequestInProgress ? null : () {
                   Navigator.of(dialogContext).pop();
                   _resetGame();
                   _startGameLoop();
@@ -1761,7 +1761,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 child: const Text('RESTART', style: TextStyle(color: Colors.white)),
               ),
               TextButton(
-                onPressed: () => Navigator.of(dialogContext).popUntil((route) => route.isFirst),
+                onPressed: _rewardRequestInProgress
+                    ? null
+                    : () => Navigator.of(dialogContext).popUntil((route) => route.isFirst),
                 child: const Text('MAIN MENU'),
               ),
             ],
