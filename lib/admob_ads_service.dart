@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ad_service.dart';
+import 'yandex_app_open_fallback.dart';
 
 /// Google Mobile Ads service. Yandex demand, when enabled in AdMob, is served
 /// through Google's mediation adapter; the app itself always requests the
@@ -132,12 +133,18 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           onAdFailedToLoad: (error) {
             _isLoadingAppOpen = false;
             debugPrint('AdMob app-open ad failed to load: $error');
+            if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+              unawaited(YandexAppOpenFallback.loadAndShow());
+            }
             _scheduleAppOpenRetry();
           },
         ),
       ).catchError((Object error, StackTrace stackTrace) {
         _isLoadingAppOpen = false;
         debugPrint('AdMob app-open request failed: $error\n$stackTrace');
+        if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+          unawaited(YandexAppOpenFallback.loadAndShow());
+        }
         _scheduleAppOpenRetry();
       }),
     );
@@ -191,6 +198,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob app-open ad failed to show: $error');
         finish();
+        unawaited(YandexAppOpenFallback.loadAndShow());
       },
     );
 
