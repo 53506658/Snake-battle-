@@ -75,12 +75,12 @@ class AdService {
   }
 
   Future<void> _initializeSelectedProvider() async {
-    // Yandex is the default production provider. The Android yandex flavor
-    // includes Yandex Mediation adapters, including Google AdMob; the SDK
-    // selects a demand source for each Yandex placement.
+    // AdMob is the production mediation manager. Yandex is connected to
+    // AdMob as a custom-event network, so every request goes through one
+    // mediation waterfall and can fall back to another demand source.
     const provider = String.fromEnvironment(
       'AD_PROVIDER',
-      defaultValue: 'yandex',
+      defaultValue: 'admob',
     );
     if (provider == 'yandex') {
       // Direct Yandex Mobile Ads is not gated by Google's UMP flow.
