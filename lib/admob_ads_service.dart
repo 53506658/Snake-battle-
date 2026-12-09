@@ -144,7 +144,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           onAdFailedToLoad: (error) {
             _isLoadingAppOpen = false;
             debugPrint('AdMob app-open ad failed to load: $error');
-            if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
               _shouldShowAppOpenWhenLoaded = false;
               unawaited(YandexAppOpenFallback.loadAndShow());
             }
@@ -211,7 +211,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob app-open ad failed to show: $error');
         finish();
-        unawaited(YandexAppOpenFallback.loadAndShow());
+        if (!_gameplayActive) unawaited(YandexAppOpenFallback.loadAndShow());
       },
     );
 
