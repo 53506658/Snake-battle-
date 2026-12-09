@@ -261,10 +261,14 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
         }
       });
 
-      // Mount AdWidget before starting the native load request. This follows
-      // the SDK integration flow and avoids waiting for a loaded callback
-      // before the platform view exists in the widget tree.
+      // Mount AdWidget before starting the native load request so the
+      // platform view is already in the widget tree when the SDK loads.
       _visibleBanner.value = banner;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!context.mounted || !identical(_banner, banner)) {
+        _loadingBanner = false;
+        return;
+      }
       debugPrint('[YandexAds] Banner request started: width=$width, unit=$bannerAdUnitId');
       banner.load(AdRequest(adUnitId: bannerAdUnitId));
     } catch (error, stackTrace) {
