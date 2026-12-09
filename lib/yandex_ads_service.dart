@@ -74,6 +74,13 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
+      // A fullscreen ad itself causes Android lifecycle transitions. Do not
+      // interpret the return from an ad as a fresh app-open opportunity, or
+      // app-open ads can chain repeatedly and block gameplay/testing.
+      if (_showingFullscreenAd || _showingAppOpen) {
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
       if (_appOpenAd != null) {
         _shouldShowAppOpenWhenLoaded = false;
         unawaited(_showAppOpen());
