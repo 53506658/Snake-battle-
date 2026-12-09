@@ -316,6 +316,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showInterstitial() async {
+    if (_showingFullscreenAd || _showingAppOpen) {
+      debugPrint('[YandexAds] Interstitial skipped: another fullscreen ad is active.');
+      return;
+    }
     try {
       if (AdService.instance.isAdFreeActive) return;
       await initialize();
@@ -361,7 +365,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
         unawaited(_loadInterstitial());
       }
     } catch (error, stackTrace) {
-      AdService.instance.notifyAdClosed();
       debugPrint('[YandexAds] Interstitial flow failed: $error\n$stackTrace');
     }
   }
@@ -530,7 +533,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       try { await ad.show(); await dismissed.future.timeout(_showTimeout); return rewardEarned; }
       finally { finish(); ad.destroy(); _showingFullscreenAd = false; unawaited(_loadNoAdsRewarded()); }
     } catch (error, stackTrace) {
-      AdService.instance.notifyAdClosed();
       debugPrint('[YandexAds] No-ads rewarded flow failed: $error\\n$stackTrace');
       return false;
     } finally { _showingRewarded = false; }
