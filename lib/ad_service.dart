@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_consent_manager.dart';
 import 'admob_ads_service.dart';
@@ -12,6 +13,7 @@ abstract class BaseAdService {
   Widget buildBannerAd(BuildContext context) => const SizedBox.shrink();
   void showInterstitialAd();
   Future<bool> showRewardedAd();
+  Future<bool> showNoAdsRewardedAd();
   void dispose();
 }
 
@@ -44,6 +46,9 @@ class NoAdService extends BaseAdService {
   }
 
   @override
+  Future<bool> showNoAdsRewardedAd() async => false;
+
+  @override
   void dispose() {}
 }
 
@@ -55,16 +60,85 @@ class AdService {
   bool _isAdOpen = false;
   Future<void>? _initialization;
   final ValueNotifier<int> _providerVersion = ValueNotifier<int>(0);
+  final ValueNotifier<int> _adFreeVersion = ValueNotifier<int>(0);
+  static const String _adFreeUntilKey = 'snake_battle_ad_free_until_ms';
+  DateTime? _adFreeUntil;
+  bool _adFreeStateLoaded = false;
+  Timer? _adFreeExpiryTimer;
 
   factory AdService() => _instance;
   AdService._internal();
   static AdService get instance => _instance;
 
+  bool get isAdFreeActive =>
+      _adFreeUntil != null && _adFreeUntil!.isAfter(DateTime.now());
+
+  Future<void> _loadAdFreeState() async {
+    if (_adFreeStateLoaded) return;
+    _adFreeStateLoaded = true;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final timestamp = preferences.getInt(_adFreeUntilKey);
+      if (timestamp != null) {
+        final until = DateTime.fromMillisecondsSinceEpoch(timestamp);
+        if (until.isAfter(DateTime.now())) {
+          _adFreeUntil = until;
+          _scheduleAdFreeExpiry();
+        } else {
+          await preferences.remove(_adFreeUntilKey);
+        }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[Ads] Could not restore ad-free time: $error\\n$stackTrace');
+    }
+  }
+
+  Future<void> activateAdFreeForOneHour() async {
+    await _loadAdFreeState();
+    _adFreeUntil = DateTime.now().add(const Duration(hours: 1));
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(_adFreeUntilKey, _adFreeUntil!.millisecondsSinceEpoch);
+    } catch (error, stackTrace) {
+      debugPrint('[Ads] Could not persist ad-free time: $error\\n$stackTrace');
+    }
+    _adFreeVersion.value++;
+    _scheduleAdFreeExpiry();
+    debugPrint('[Ads] One-hour ad-free session activated until $_adFreeUntil');
+  }
+
+  void _scheduleAdFreeExpiry() {
+    _adFreeExpiryTimer?.cancel();
+    final until = _adFreeUntil;
+    if (until == null) return;
+    final remaining = until.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      _expireAdFreeAccess();
+      return;
+    }
+    _adFreeExpiryTimer = Timer(remaining, _expireAdFreeAccess);
+  }
+
+  void _expireAdFreeAccess() {
+    if (isAdFreeActive) {
+      _scheduleAdFreeExpiry();
+      return;
+    }
+    _adFreeUntil = null;
+    _adFreeExpiryTimer?.cancel();
+    _adFreeVersion.value++;
+    unawaited(SharedPreferences.getInstance().then((preferences) => preferences.remove(_adFreeUntilKey)));
+    debugPrint('[Ads] One-hour ad-free session expired.');
+  }
+
   Future<void> initialize() async {
     final existing = _initialization;
     if (existing != null) return existing;
 
-    final initialization = _initializeSelectedProvider();
+    final initialization = () async {
+      await _loadAdFreeState();
+      await _initializeSelectedProvider();
+    }();
     _initialization = initialization;
     try {
       await initialization;
@@ -154,25 +228,30 @@ class AdService {
   }
 
   void showBannerAd(BuildContext context) {
+    if (isAdFreeActive) return;
     unawaited(() async {
-      if (!context.mounted || !await _ensureProviderReady()) return;
+      if (isAdFreeActive || !context.mounted || !await _ensureProviderReady()) return;
       if (context.mounted) _adService.showBannerAd(context);
     }());
   }
 
   Widget buildBannerAd(BuildContext context) {
-    // The game screen can be built before asynchronous provider initialization
-    // completes. Rebuild this subtree when the real provider replaces NoAdService.
     return ValueListenableBuilder<int>(
-      valueListenable: _providerVersion,
-      builder: (context, version, child) =>
-          _adService.buildBannerAd(context),
+      valueListenable: _adFreeVersion,
+      builder: (context, adFreeVersion, child) {
+        if (isAdFreeActive) return const SizedBox.shrink();
+        return ValueListenableBuilder<int>(
+          valueListenable: _providerVersion,
+          builder: (context, version, child) => _adService.buildBannerAd(context),
+        );
+      },
     );
   }
 
   void showInterstitialAd() {
+    if (isAdFreeActive) return;
     unawaited(() async {
-      if (await _ensureProviderReady()) _adService.showInterstitialAd();
+      if (!isAdFreeActive && await _ensureProviderReady()) _adService.showInterstitialAd();
     }());
   }
 
@@ -181,5 +260,13 @@ class AdService {
     return _adService.showRewardedAd();
   }
 
-  void dispose() => _adService.dispose();
+  Future<bool> showNoAdsRewardedAd() async {
+    if (isAdFreeActive || !await _ensureProviderReady()) return false;
+    return _adService.showNoAdsRewardedAd();
+  }
+
+  void dispose() {
+    _adFreeExpiryTimer?.cancel();
+    _adService.dispose();
+  }
 }
