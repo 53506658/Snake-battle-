@@ -54,6 +54,7 @@ class AdService {
   AdAudioCallback? _onAdClosed;
   bool _isAdOpen = false;
   Future<void>? _initialization;
+  final ValueNotifier<int> _providerVersion = ValueNotifier<int>(0);
 
   factory AdService() => _instance;
   AdService._internal();
@@ -89,6 +90,7 @@ class AdService {
       if (!await AdConsentManager.requestConsent()) {
         debugPrint('[Ads] AdMob startup skipped: UMP does not allow ad requests.');
         _adService = NoAdService();
+        _providerVersion.value++;
         return;
       }
       _adService = AdMobAdService();
@@ -96,12 +98,14 @@ class AdService {
       _adService = NoAdService();
     }
     await _adService.initialize();
+    _providerVersion.value++;
   }
 
   void disableAds() {
     _adService.dispose();
     _adService = NoAdService();
     _initialization = null;
+    _providerVersion.value++;
     notifyAdClosed();
   }
 
@@ -109,6 +113,7 @@ class AdService {
     _adService.dispose();
     _adService = service;
     _initialization = null;
+    _providerVersion.value++;
   }
 
   void setAdAudioCallbacks({
@@ -155,7 +160,15 @@ class AdService {
     }());
   }
 
-  Widget buildBannerAd(BuildContext context) => _adService.buildBannerAd(context);
+  Widget buildBannerAd(BuildContext context) {
+    // The game screen can be built before asynchronous provider initialization
+    // completes. Rebuild this subtree when the real provider replaces NoAdService.
+    return ValueListenableBuilder<int>(
+      valueListenable: _providerVersion,
+      builder: (context, version, child) =>
+          _adService.buildBannerAd(context),
+    );
+  }
 
   void showInterstitialAd() {
     unawaited(() async {
