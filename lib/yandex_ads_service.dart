@@ -36,6 +36,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Timer? _bannerRetryTimer;
   Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
+  Timer? _noAdsRewardedRetryTimer;
   Timer? _appOpenRetryTimer;
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
@@ -507,12 +508,20 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     if (_noAdsRewarded != null) return;
     try {
       _noAdsRewarded = await _noAdsRewardedLoader.loadAd(adRequest: AdRequest(adUnitId: noAdsRewardedAdUnitId));
+      _noAdsRewardedRetryTimer?.cancel();
       debugPrint('[YandexAds] No-ads rewarded loaded');
     } on AdRequestError catch (error) {
       debugPrint('[YandexAds] No-ads rewarded load failed: ${error.code} ${error.description}');
+      _scheduleNoAdsRewardedRetry();
     } catch (error, stackTrace) {
       debugPrint('[YandexAds] No-ads rewarded error: $error\\n$stackTrace');
+      _scheduleNoAdsRewardedRetry();
     }
+  }
+
+  void _scheduleNoAdsRewardedRetry() {
+    if (_noAdsRewardedRetryTimer?.isActive == true) return;
+    _noAdsRewardedRetryTimer = Timer(_retryDelay, () => unawaited(_loadNoAdsRewarded()));
   }
 
   @override
@@ -573,6 +582,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _bannerRetryTimer?.cancel();
     _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
+    _noAdsRewardedRetryTimer?.cancel();
     _appOpenRetryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _bannerStateSubscription?.cancel();
