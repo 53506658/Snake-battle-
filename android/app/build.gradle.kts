@@ -109,8 +109,8 @@ dependencies {
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
 
-    // The yandex release flavor uses Google AdMob as the mediation manager.
-    // Yandex is added to AdMob through its official custom-event adapter.
-    add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
-    add("yandexImplementation", "com.yandex.android:mobileads:8.7.1.0")
+    // Google demand is mediated by Yandex in the Yandex release flavor.
+    // The Flutter plugin already supplies Yandex Mobile Ads SDK 8.7.x.
+    // Use the current Google NextGen mediation adapter (legacy adapter retired).
+    add("yandexImplementation", "com.yandex.ads.mediation:mobileads-google-nextgen:1.6.0.0")
 }
