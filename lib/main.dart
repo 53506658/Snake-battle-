@@ -438,8 +438,52 @@ class GameSettings {
       );
 }
 
-class StartScreen extends StatelessWidget {
+class StartScreen extends StatefulWidget {
   const StartScreen({super.key});
+
+  @override
+  State<StartScreen> createState() => _StartScreenState();
+}
+
+class _StartScreenState extends State<StartScreen> {
+  bool _startingGame = false;
+
+  Future<void> _startGame() async {
+    if (_startingGame) return;
+    setState(() => _startingGame = true);
+    try {
+      if (!AdService.instance.isAdFreeActive) {
+        final watchAd = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Play without ads for 1 hour?'),
+            content: const Text(
+              'Watch one rewarded video to hide banner, interstitial and app-open ads for the next hour. Optional rewarded videos for extra life and shop coins remain available.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('PLAY WITH ADS')),
+              ElevatedButton.icon(onPressed: () => Navigator.pop(dialogContext, true), icon: const Icon(Icons.block), label: const Text('WATCH & PLAY')),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (watchAd == true) {
+          final earned = await AdService.instance.showNoAdsRewardedAd();
+          if (!mounted) return;
+          if (earned) {
+            await AdService.instance.activateAdFreeForOneHour();
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The ad was not completed. No ad-free time was granted.')));
+          }
+        }
+      }
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (context) => const GamePlayScreen()));
+    } finally {
+      if (mounted) setState(() => _startingGame = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -503,10 +547,7 @@ class StartScreen extends StatelessWidget {
                   'START GAME',
                   Colors.green,
                   Icons.play_arrow,
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (c) => const GamePlayScreen()),
-                  ),
+                  () => unawaited(_startGame()),
                 ),
                 const SizedBox(height: 15),
                 _btn(
