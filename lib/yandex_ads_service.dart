@@ -16,6 +16,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static const String bannerAdUnitId = YandexMediationConfig.bannerAdUnitId;
   static const String interstitialAdUnitId = YandexMediationConfig.interstitialAdUnitId;
   static const String rewardedAdUnitId = YandexMediationConfig.rewardedAdUnitId;
+  static const String noAdsRewardedAdUnitId = YandexMediationConfig.noAdsRewardedAdUnitId;
 
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _showTimeout = Duration(minutes: 2);
@@ -26,6 +27,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   final ValueNotifier<BannerAd?> _visibleBanner = ValueNotifier(null);
   final InterstitialAdLoader _interstitialLoader = InterstitialAdLoader();
   final RewardedAdLoader _rewardedLoader = RewardedAdLoader();
+  final RewardedAdLoader _noAdsRewardedLoader = RewardedAdLoader();
   final AppOpenAdLoader _appOpenLoader = AppOpenAdLoader();
 
   BannerAd? _banner;
@@ -36,12 +38,14 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Timer? _appOpenRetryTimer;
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
+  RewardedAd? _noAdsRewarded;
   AppOpenAd? _appOpenAd;
   bool _loadingBanner = false;
   bool _loadingInterstitial = false;
   bool _loadingRewarded = false;
   Future<void>? _interstitialLoadFuture;
   Future<void>? _rewardedLoadFuture;
+  Future<void>? _noAdsRewardedLoadFuture;
   Future<void>? _appOpenLoadFuture;
   bool _showingRewarded = false;
   bool _showingFullscreenAd = false;
@@ -82,6 +86,11 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       _appIsForeground = true;
       // A fullscreen ad itself causes Android lifecycle transitions. Never
       // treat returning from that ad as a new app-open opportunity.
+      if (AdService.instance.isAdFreeActive) {
+        _backgroundedAt = null;
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
       if (_showingFullscreenAd || _showingAppOpen) {
         _backgroundedAt = null;
         _shouldShowAppOpenWhenLoaded = false;
@@ -151,6 +160,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showAppOpen() async {
+    if (AdService.instance.isAdFreeActive) return;
     final ad = _appOpenAd;
     if (ad == null || _showingAppOpen || _showingFullscreenAd) return;
     _appOpenAd = null;
@@ -301,11 +311,12 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void showInterstitialAd() {
-    if (!kIsWeb) unawaited(_showInterstitial());
+    if (!kIsWeb && !AdService.instance.isAdFreeActive) unawaited(_showInterstitial());
   }
 
   Future<void> _showInterstitial() async {
     try {
+      if (AdService.instance.isAdFreeActive) return;
       await initialize();
       if (_interstitial == null) await _loadInterstitial();
       final ad = _interstitial;
@@ -451,6 +462,58 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     }
   }
 
+
+  Future<void> _loadNoAdsRewarded() {
+    if (kIsWeb || _noAdsRewarded != null) return Future<void>.value();
+    return _noAdsRewardedLoadFuture ??= _performNoAdsRewardedLoad().whenComplete(() { _noAdsRewardedLoadFuture = null; });
+  }
+
+  Future<void> _performNoAdsRewardedLoad() async {
+    if (_noAdsRewarded != null) return;
+    try {
+      _noAdsRewarded = await _noAdsRewardedLoader.loadAd(adRequest: AdRequest(adUnitId: noAdsRewardedAdUnitId));
+      debugPrint('[YandexAds] No-ads rewarded loaded');
+    } on AdRequestError catch (error) {
+      debugPrint('[YandexAds] No-ads rewarded load failed: ${error.code} ${error.description}');
+    } catch (error, stackTrace) {
+      debugPrint('[YandexAds] No-ads rewarded error: $error\\n$stackTrace');
+    }
+  }
+
+  @override
+  Future<bool> showNoAdsRewardedAd() async {
+    if (kIsWeb || AdService.instance.isAdFreeActive || _showingRewarded || _showingFullscreenAd || _showingAppOpen) return false;
+    _showingRewarded = true;
+    try {
+      await initialize();
+      if (_noAdsRewarded == null) await _loadNoAdsRewarded();
+      final ad = _noAdsRewarded;
+      if (ad == null) { debugPrint('[YandexAds] No-ads rewarded unavailable; no entitlement granted'); return false; }
+      _noAdsRewarded = null;
+      _showingFullscreenAd = true;
+      final dismissed = Completer<void>();
+      var opened = false;
+      var rewardEarned = false;
+      void finish() {
+        if (opened) { opened = false; AdService.instance.notifyAdClosed(); }
+        if (!dismissed.isCompleted) dismissed.complete();
+      }
+      ad.setAdEventListener(eventListener: RewardedAdEventListener(
+        onAdShown: () { opened = true; AdService.instance.notifyAdOpened(); },
+        onAdFailedToShow: (error) { debugPrint('[YandexAds] No-ads rewarded show failed: ${error.description}'); finish(); },
+        onAdDismissed: finish,
+        onAdClicked: () => debugPrint('[YandexAds] No-ads rewarded clicked'),
+        onAdImpression: (_) => debugPrint('[YandexAds] No-ads rewarded impression'),
+        onRewarded: (reward) { rewardEarned = true; debugPrint('[YandexAds] No-ads reward earned: ${reward.amount} ${reward.type}'); },
+      ));
+      try { await ad.show(); await dismissed.future.timeout(_showTimeout); return rewardEarned; }
+      finally { finish(); ad.destroy(); _showingFullscreenAd = false; unawaited(_loadNoAdsRewarded()); }
+    } catch (error, stackTrace) {
+      AdService.instance.notifyAdClosed();
+      debugPrint('[YandexAds] No-ads rewarded flow failed: $error\\n$stackTrace');
+      return false;
+    } finally { _showingRewarded = false; }
+  }
   @override
   void dispose() {
     _bannerRetryTimer?.cancel();
@@ -467,6 +530,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _interstitial = null;
     _rewarded?.destroy();
     _rewarded = null;
+    _noAdsRewarded?.destroy();
+    _noAdsRewarded = null;
     _appOpenAd?.destroy();
     _appOpenAd = null;
   }
