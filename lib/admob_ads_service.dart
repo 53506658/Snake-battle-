@@ -432,6 +432,20 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
 
   @override
+  Future<void> waitForAppOpenToFinish() async {
+    // On cold start AdMob may load and display App Open asynchronously.
+    // Do not put the optional rewarded offer on top of that fullscreen ad.
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    while ((_isShowingAppOpen || _shouldShowAppOpenWhenLoaded || _isLoadingAppOpen) &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    while (_isShowingAppOpen) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  @override
   Future<bool> showNoAdsRewardedAd() async {
     if (kIsWeb || AdService.instance.isAdFreeActive || _isShowingRewarded || _isShowingAppOpen || _isShowingFullscreenAd) return false;
     try { await initialize(); } catch (error, stackTrace) { debugPrint('No-ads rewarded initialization failed: $error\\n$stackTrace'); return false; }
