@@ -1636,6 +1636,53 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+  Future<void> _reviveAfterReward() async {
+    if (_rewardRequestInProgress || !mounted) return;
+    setState(() => _rewardRequestInProgress = true);
+    final rewarded = await AdService.instance.showRewardedAd();
+    if (!mounted) return;
+    setState(() => _rewardRequestInProgress = false);
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reward unavailable. Please try again later.')),
+      );
+      return;
+    }
+
+    final player = snakes.firstWhere((snake) => snake.isPlayer);
+    player.alive = true;
+    _playerHealth = 1;
+    _lastDamageTime = DateTime.now();
+    _isInvincible = true;
+    _invincibilityTimer?.cancel();
+    _invincibilityTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _isInvincible = false);
+    });
+    final retreat = Offset(
+      -math.cos(player.angle) * 100,
+      -math.sin(player.angle) * 100,
+    );
+    for (var i = 0; i < player.body.length; i++) {
+      final point = player.body[i] + retreat;
+      player.body[i] = Offset(
+        _wrapCoordinate(point.dx, _worldSize.width),
+        _wrapCoordinate(point.dy, _worldSize.height),
+      );
+    }
+    player.movementProgress = 0;
+    if (mounted) {
+      Navigator.of(context).pop();
+      setState(() {});
+      _startGameLoop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Extra life activated! Keep playing.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
   void _gameOver() {
     gameTimer?.cancel();
     _movementTicker?.stop();
@@ -1648,141 +1695,77 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       unawaited(_safeVibrate(500));
     }
 
-    if (kIsWeb) {
-      unawaited(_showGameDistributionGameOverAd());
-    } else {
-      AdService.instance.showInterstitialAd();
-    }
-
     if (mounted) {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text('GAME OVER', style: TextStyle(color: Colors.red)),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Points: ${GameSettings.totalPoints}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('GAME OVER', style: TextStyle(color: Colors.red)),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Points: ${GameSettings.totalPoints}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                 ),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Level: ${GameSettings.level}',
-                  style: const TextStyle(fontSize: 16),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Level: ${GameSettings.level}', style: const TextStyle(fontSize: 16)),
                 ),
-              ),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'High Score: ${GameSettings.highScore}',
-                  style: const TextStyle(color: Colors.yellow),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('High Score: ${GameSettings.highScore}', style: const TextStyle(color: Colors.yellow)),
                 ),
-              ),
-              const SizedBox(height: 10),
-              const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Try again to beat your best score!',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 14),
-              StatefulBuilder(
-                builder: (dialogContext, setDialogState) {
-                  return SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: _rewardRequestInProgress
-                          ? null
-                          : () async {
-                              setState(() => _rewardRequestInProgress = true);
-                              setDialogState(() {});
-                              final rewarded =
-                                  await AdService.instance.showRewardedAd();
-                              if (!mounted) return;
-                              setState(() {
-                                _rewardRequestInProgress = false;
-                                if (rewarded) GameSettings.addCoins(100);
-                              });
-                              if (rewarded && mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('+100 coins added to your balance!'),
-                                    backgroundColor: Colors.green,
-                                  ),
-                                );
-                              }
-                              if (dialogContext.mounted) {
-                                setDialogState(() {});
-                              }
-                              if (!rewarded && dialogContext.mounted) {
-                                ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Ad is temporarily unavailable. Please try again.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                      icon: _rewardRequestInProgress
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.play_circle_outline),
-                      label: Text(
-                        _rewardRequestInProgress
-                            ? 'LOADING REWARDED AD...'
-                            : 'WATCH REWARDED AD',
-                      ),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.deepPurple,
-                        disabledBackgroundColor: Colors.grey.shade700,
-                        minimumSize: const Size.fromHeight(46),
-                      ),
+                const SizedBox(height: 10),
+                const Text('Watch a rewarded video to continue with one extra life.'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: _rewardRequestInProgress
+                        ? null
+                        : () async {
+                            setDialogState(() {});
+                            await _reviveAfterReward();
+                            if (dialogContext.mounted) setDialogState(() {});
+                          },
+                    icon: _rewardRequestInProgress
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.favorite),
+                    label: Text(_rewardRequestInProgress ? 'LOADING AD...' : 'WATCH AD — EXTRA LIFE'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.deepPurple,
+                      disabledBackgroundColor: Colors.grey,
+                      minimumSize: const Size.fromHeight(46),
                     ),
-                  );
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  _resetGame();
+                  _startGameLoop();
                 },
+                style: TextButton.styleFrom(backgroundColor: Colors.green),
+                child: const Text('RESTART', style: TextStyle(color: Colors.white)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).popUntil((route) => route.isFirst),
+                child: const Text('MAIN MENU'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _resetGame();
-                _startGameLoop();
-              },
-              style: TextButton.styleFrom(backgroundColor: Colors.green),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('RESTART', style: TextStyle(color: Colors.white)),
-              ),
-            ),
-            TextButton(
-              onPressed: () =>
-                  Navigator.of(context).popUntil((route) => route.isFirst),
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('MAIN MENU'),
-              ),
-            ),
-          ],
         ),
       );
     }
@@ -3407,6 +3390,29 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  bool _storeRewardInProgress = false;
+
+  Future<void> _watchStoreReward() async {
+    if (_storeRewardInProgress) return;
+    setState(() => _storeRewardInProgress = true);
+    final rewarded = await AdService.instance.showRewardedAd();
+    if (!mounted) return;
+    setState(() {
+      _storeRewardInProgress = false;
+      if (rewarded) GameSettings.addCoins(100);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          rewarded
+              ? '+100 store coins added!'
+              : 'Reward unavailable. You can try again later.',
+        ),
+        backgroundColor: rewarded ? Colors.green : Colors.blueGrey,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _showSkins ? GameSettings.skins : GameSettings.backgrounds;
@@ -3424,6 +3430,21 @@ class _StoreScreenState extends State<StoreScreen> {
         ),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Card(
+                color: Colors.deepPurple.shade700,
+                child: ListTile(
+                  leading: const Icon(Icons.monetization_on, color: Colors.amber, size: 30),
+                  title: const Text('Free store coins', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  subtitle: const Text('Optional: watch a video to earn 100 coins.', style: TextStyle(color: Colors.white70)),
+                  trailing: _storeRewardInProgress
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.play_circle_fill, color: Colors.white),
+                  onTap: _storeRewardInProgress ? null : _watchStoreReward,
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
