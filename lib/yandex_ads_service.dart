@@ -34,6 +34,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   StreamSubscription<BannerAdLoadState>? _bannerStateSubscription;
   StreamSubscription<BannerAdEvent>? _bannerEventSubscription;
   Timer? _bannerRetryTimer;
+  Timer? _bannerLoadTimeoutTimer;
   Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
   Timer? _noAdsRewardedRetryTimer;
@@ -237,10 +238,12 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       _bannerStateSubscription = banner.loadStateStream.listen((state) {
         if (state is BannerAdLoadStateLoaded) {
           _loadingBanner = false;
+          _bannerLoadTimeoutTimer?.cancel();
           _bannerRetryTimer?.cancel();
           debugPrint('[YandexAds] Banner loaded: ${state.width}x${state.height}');
         } else if (state is BannerAdLoadStateError) {
           _loadingBanner = false;
+          _bannerLoadTimeoutTimer?.cancel();
           debugPrint('[YandexAds] Banner failed: ${state.error.code} ${state.error.description}');
           if (identical(_banner, banner)) {
             _banner = null;
@@ -272,8 +275,25 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       }
       debugPrint('[YandexAds] Banner request started: width=$width, unit=$bannerAdUnitId');
       banner.load(AdRequest(adUnitId: bannerAdUnitId));
+      // Some SDK/network failures may not emit a terminal load-state event.
+      // Release the banner slot and retry instead of leaving it stuck forever.
+      _bannerLoadTimeoutTimer?.cancel();
+      _bannerLoadTimeoutTimer = Timer(const Duration(seconds: 15), () {
+        if (_loadingBanner && identical(_banner, banner)) {
+          debugPrint('[YandexAds] Banner load timed out; retrying.');
+          _loadingBanner = false;
+          _banner = null;
+          _visibleBanner.value = null;
+          unawaited(_bannerStateSubscription?.cancel());
+          unawaited(_bannerEventSubscription?.cancel());
+          _bannerEventSubscription = null;
+          banner!.destroy();
+          _scheduleBannerRetry(context);
+        }
+      });
     } catch (error, stackTrace) {
       _loadingBanner = false;
+      _bannerLoadTimeoutTimer?.cancel();
       debugPrint('[YandexAds] Banner request failed: $error\n$stackTrace');
       if (banner != null) {
         if (identical(_banner, banner)) {
@@ -580,6 +600,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   @override
   void dispose() {
     _bannerRetryTimer?.cancel();
+    _bannerLoadTimeoutTimer?.cancel();
     _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
     _noAdsRewardedRetryTimer?.cancel();
