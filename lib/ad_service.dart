@@ -150,9 +150,8 @@ class AdService {
   }
 
   Future<void> _initializeSelectedProvider() async {
-    // AdMob is the production mediation manager. Yandex is connected to
-    // AdMob as a custom-event network, so every request goes through one
-    // mediation waterfall and can fall back to another demand source.
+    // The Android product flavor selects the provider. A dart-define can
+    // explicitly override it for diagnostic or custom release builds.
     var provider = const String.fromEnvironment(
       'AD_PROVIDER',
       defaultValue: 'auto',
