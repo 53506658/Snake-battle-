@@ -30,8 +30,9 @@ android {
 
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
-        // Yandex Google Next-Gen mediation requires Android API 24+.
-        minSdk = maxOf(flutter.minSdkVersion, 24)
+        // Direct Yandex Mobile Ads integration requires Android API 23+.
+        // Keep the published app compatible with Android 6+ devices.
+        minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
