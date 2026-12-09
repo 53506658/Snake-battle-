@@ -30,7 +30,8 @@ android {
 
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
-        minSdk = flutter.minSdkVersion
+        // Yandex Google Next-Gen mediation requires Android API 24+.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -110,7 +111,11 @@ dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
 
     // Google demand is mediated by Yandex in the Yandex release flavor.
-    // The Flutter plugin already supplies Yandex Mobile Ads SDK 8.7.x.
-    // Use the current Google NextGen mediation adapter (legacy adapter retired).
+    // Pin the Android SDK version required by the current Google Next-Gen adapter.
+    // The Flutter plugin currently bundles Yandex Mobile Ads 8.7.0; Gradle resolves
+    // this explicit 8.7.1 dependency for the Yandex release flavor.
+    add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
+    // The legacy Google adapter is retired; use the supported Next-Gen adapter.
+    // Its transitive dependency supplies the compatible Google Mobile Ads SDK.
     add("yandexImplementation", "com.yandex.ads.mediation:mobileads-google-nextgen:1.6.0.0")
 }
