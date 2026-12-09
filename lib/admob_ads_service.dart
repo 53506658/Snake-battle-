@@ -440,6 +440,11 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
+    if (!_isShowingAppOpen && DateTime.now().isAfter(deadline)) {
+      // If the app-open request did not settle in time, skip this cold-start
+      // impression rather than allowing it to appear over the reward offer.
+      _shouldShowAppOpenWhenLoaded = false;
+    }
     while (_isShowingAppOpen) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
