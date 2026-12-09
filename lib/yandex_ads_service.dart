@@ -19,6 +19,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _showTimeout = Duration(minutes: 2);
+  static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
+  static const Duration _minimumAppOpenInterval = Duration(minutes: 2);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _visibleBanner = ValueNotifier(null);
@@ -46,6 +48,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   bool _showingAppOpen = false;
   bool _appIsForeground = false;
   bool _shouldShowAppOpenWhenLoaded = false;
+  DateTime? _backgroundedAt;
+  DateTime? _lastAppOpenShownAt;
 
   @override
   Future<void> initialize() {
@@ -58,7 +62,9 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       await YandexAds.initialize();
       WidgetsBinding.instance.addObserver(this);
       _appIsForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+      // Do not show a late cold-start ad over the menu or active gameplay.
+      // App-open impressions are reserved for deliberate returns from background.
+      _shouldShowAppOpenWhenLoaded = false;
       debugPrint('[YandexAds] SDK initialized; app=$yandexAppId');
       unawaited(_loadAppOpen());
       unawaited(_loadInterstitial());
@@ -74,13 +80,27 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
-      // A fullscreen ad itself causes Android lifecycle transitions. Do not
-      // interpret the return from an ad as a fresh app-open opportunity, or
-      // app-open ads can chain repeatedly and block gameplay/testing.
+      // A fullscreen ad itself causes Android lifecycle transitions. Never
+      // treat returning from that ad as a new app-open opportunity.
       if (_showingFullscreenAd || _showingAppOpen) {
+        _backgroundedAt = null;
         _shouldShowAppOpenWhenLoaded = false;
         return;
       }
+
+      final backgroundedAt = _backgroundedAt;
+      _backgroundedAt = null;
+      final now = DateTime.now();
+      final wasAwayLongEnough = backgroundedAt != null &&
+          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
+      final impressionCooldownPassed = _lastAppOpenShownAt == null ||
+          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
+      if (!wasAwayLongEnough || !impressionCooldownPassed) {
+        _shouldShowAppOpenWhenLoaded = false;
+        debugPrint('[YandexAds] App-open skipped: background/frequency limit.');
+        return;
+      }
+
       if (_appOpenAd != null) {
         _shouldShowAppOpenWhenLoaded = false;
         unawaited(_showAppOpen());
@@ -88,9 +108,11 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
         _shouldShowAppOpenWhenLoaded = true;
         unawaited(_loadAppOpen());
       }
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
+    } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+      _backgroundedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.inactive) {
       _appIsForeground = false;
     }
   }
@@ -148,6 +170,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       eventListener: AppOpenAdEventListener(
         onAdShown: () {
           opened = true;
+          _lastAppOpenShownAt = DateTime.now();
           AdService.instance.notifyAdOpened();
         },
         onAdFailedToShow: (error) {
@@ -365,7 +388,10 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<bool> showRewardedAd() async {
-    if (kIsWeb || _showingRewarded) return false;
+    if (kIsWeb || _showingRewarded || _showingFullscreenAd || _showingAppOpen) {
+      debugPrint('[YandexAds] Rewarded skipped: another fullscreen ad is active.');
+      return false;
+    }
     _showingRewarded = true;
     try {
       await initialize();
