@@ -1290,8 +1290,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       if (GameSettings.soundEnabled) {
         unawaited(_playSound('audio/eat.mp3'));
       }
-      // Use GameDistribution on web and the selected mobile provider on Android.
-      unawaited(_showGameDistributionLevelBreak());
+      // Keep level-break interstitials on web only. Mobile gameplay must not
+      // be interrupted by an automatic fullscreen ad while the player is active.
+      if (kIsWeb) unawaited(_showGameDistributionLevelBreak());
     }
 
     final playerSnake = snakes.firstWhere((s) => s.isPlayer);
