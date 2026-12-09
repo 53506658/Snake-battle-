@@ -483,8 +483,19 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> waitForAppOpenToFinish() async {
-    // Yandex only displays App Open after a qualifying return from background.
-    // If one is already on screen, wait for its dismissal before the offer.
+    // A qualifying background return can start an asynchronous App Open load.
+    // Wait for either its presentation/dismissal or the bounded load window,
+    // so the optional rewarded offer can never race a late App Open callback.
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    while ((_showingAppOpen || _shouldShowAppOpenWhenLoaded) &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_shouldShowAppOpenWhenLoaded && !_showingAppOpen) {
+      // The load did not settle in time. Cancel this impression; a late load
+      // must not open over the start screen or a rewarded offer.
+      _shouldShowAppOpenWhenLoaded = false;
+    }
     while (_showingAppOpen) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
