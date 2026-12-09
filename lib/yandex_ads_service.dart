@@ -32,6 +32,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   BannerAd? _banner;
   StreamSubscription<BannerAdLoadState>? _bannerStateSubscription;
+  StreamSubscription<BannerAdEvent>? _bannerEventSubscription;
   Timer? _bannerRetryTimer;
   Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
@@ -217,23 +218,25 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Future<void> _loadBanner(BuildContext context) async {
     if (_loadingBanner || _banner != null || !context.mounted) return;
     _loadingBanner = true;
+    BannerAd? banner;
     try {
       await initialize();
       if (!context.mounted) {
         _loadingBanner = false;
         return;
       }
+
       final width = MediaQuery.sizeOf(context).width.round();
-      final banner = BannerAd(
-        adSize: BannerAdSize.inline(width: width, maxHeight: 50),
-      );
+      // Sticky banners are the Yandex-recommended format for games.
+      banner = BannerAd(adSize: BannerAdSize.sticky(width: width));
       _banner = banner;
-      _bannerStateSubscription?.cancel();
+
+      await _bannerStateSubscription?.cancel();
+      await _bannerEventSubscription?.cancel();
       _bannerStateSubscription = banner.loadStateStream.listen((state) {
         if (state is BannerAdLoadStateLoaded) {
           _loadingBanner = false;
           _bannerRetryTimer?.cancel();
-          _visibleBanner.value = banner;
           debugPrint('[YandexAds] Banner loaded: ${state.width}x${state.height}');
         } else if (state is BannerAdLoadStateError) {
           _loadingBanner = false;
@@ -242,16 +245,41 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
             _banner = null;
             _visibleBanner.value = null;
           }
-          banner.destroy();
+          _bannerEventSubscription?.cancel();
+          _bannerEventSubscription = null;
+          banner!.destroy();
           _scheduleBannerRetry(context);
         } else if (state is BannerAdLoadStateLoading) {
           debugPrint('[YandexAds] Banner loading');
         }
       });
+      _bannerEventSubscription = banner.events.listen((event) {
+        if (event is BannerAdImpressionEvent) {
+          debugPrint('[YandexAds] Banner impression');
+        } else if (event is BannerAdClickedEvent) {
+          debugPrint('[YandexAds] Banner clicked');
+        }
+      });
+
+      // Mount AdWidget before starting the native load request. This follows
+      // the SDK integration flow and avoids waiting for a loaded callback
+      // before the platform view exists in the widget tree.
+      _visibleBanner.value = banner;
+      debugPrint('[YandexAds] Banner request started: width=$width, unit=$bannerAdUnitId');
       banner.load(AdRequest(adUnitId: bannerAdUnitId));
     } catch (error, stackTrace) {
       _loadingBanner = false;
-      debugPrint('[YandexAds] Banner request failed: $error\n$stackTrace');
+      debugPrint('[YandexAds] Banner request failed: $error\\n$stackTrace');
+      if (banner != null) {
+        if (identical(_banner, banner)) {
+          _banner = null;
+          _visibleBanner.value = null;
+        }
+        _bannerStateSubscription?.cancel();
+        _bannerEventSubscription?.cancel();
+        _bannerEventSubscription = null;
+        banner.destroy();
+      }
       _scheduleBannerRetry(context);
     }
   }
@@ -544,6 +572,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _appOpenRetryTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _bannerStateSubscription?.cancel();
+    _bannerEventSubscription?.cancel();
+    _bannerEventSubscription = null;
     _banner?.destroy();
     _banner = null;
     _visibleBanner.value = null;
