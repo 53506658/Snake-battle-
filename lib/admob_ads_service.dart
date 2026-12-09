@@ -33,6 +33,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
   final YandexAdService _yandexFallback = YandexAdService();
   bool _usingYandexBanner = false;
+  final ValueNotifier<int> _bannerFallbackVersion = ValueNotifier<int>(0);
   bool _yandexFallbackInitialized = false;
   bool _isLoadingBanner = false;
   bool _isLoadingInterstitial = false;
@@ -260,7 +261,10 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   void _activateYandexBannerFallback(BuildContext context) {
     if (!context.mounted) return;
-    _usingYandexBanner = true;
+    if (!_usingYandexBanner) {
+      _usingYandexBanner = true;
+      _bannerFallbackVersion.value++;
+    }
     unawaited(() async {
       try {
         await _ensureYandexFallbackInitialized();
@@ -289,8 +293,11 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Widget buildBannerAd(BuildContext context) {
-    if (_usingYandexBanner) return _yandexFallback.buildBannerAd(context);
-    return ValueListenableBuilder<BannerAd?>(
+    return ValueListenableBuilder<int>(
+      valueListenable: _bannerFallbackVersion,
+      builder: (context, version, child) {
+        if (_usingYandexBanner) return _yandexFallback.buildBannerAd(context);
+        return ValueListenableBuilder<BannerAd?>(
       valueListenable: _bannerAd,
       builder: (context, ad, child) {
         if (ad == null) return const SizedBox.shrink();
@@ -304,6 +311,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
               child: AdWidget(ad: ad),
             ),
           ),
+        );
+        },
         );
       },
     );
@@ -646,6 +655,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     final banner = _bannerAd.value;
     _bannerAd.value = null;
     _bannerAd.dispose();
+    _bannerFallbackVersion.dispose();
     _yandexFallback.dispose();
     if (banner != null) unawaited(banner.dispose());
     final interstitial = _interstitialAd;
