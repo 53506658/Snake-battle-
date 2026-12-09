@@ -134,6 +134,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
             _isLoadingAppOpen = false;
             debugPrint('AdMob app-open ad failed to load: $error');
             if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+              _shouldShowAppOpenWhenLoaded = false;
               unawaited(YandexAppOpenFallback.loadAndShow());
             }
             _scheduleAppOpenRetry();
@@ -143,6 +144,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         _isLoadingAppOpen = false;
         debugPrint('AdMob app-open request failed: $error\n$stackTrace');
         if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+          _shouldShowAppOpenWhenLoaded = false;
           unawaited(YandexAppOpenFallback.loadAndShow());
         }
         _scheduleAppOpenRetry();
