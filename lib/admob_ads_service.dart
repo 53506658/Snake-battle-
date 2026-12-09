@@ -76,6 +76,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       _loadAppOpenAd();
       _loadInterstitialAd();
       _loadRewardedAd();
+      _loadNoAdsRewardedAd();
     } catch (error, stackTrace) {
       _initialization = null;
       debugPrint(
