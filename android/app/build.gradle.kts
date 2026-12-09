@@ -109,6 +109,8 @@ dependencies {
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
 
-    // One Yandex request path with Google AdMob and other supported adapters.
-    add("yandexImplementation", "com.yandex.android:mobileads-mediation:8.7.0.0")
+    // The yandex release flavor uses Google AdMob as the mediation manager.
+    // Yandex is added to AdMob through its official custom-event adapter.
+    add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
+    add("yandexImplementation", "com.yandex.android:mobileads:8.7.1.0")
 }
