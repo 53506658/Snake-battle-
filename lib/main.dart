@@ -1705,7 +1705,12 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   Future<void> _reviveAfterReward() async {
     if (_rewardRequestInProgress || !mounted) return;
     setState(() => _rewardRequestInProgress = true);
-    final rewarded = await AdService.instance.showRewardedAd();
+    var rewarded = false;
+    try {
+      rewarded = await AdService.instance.showRewardedAd();
+    } catch (error, stackTrace) {
+      debugPrint('Extra-life rewarded flow failed: $error\\n$stackTrace');
+    }
     if (!mounted) return;
     setState(() => _rewardRequestInProgress = false);
     if (!rewarded) {
@@ -3469,7 +3474,12 @@ class _StoreScreenState extends State<StoreScreen> {
   Future<void> _watchStoreReward() async {
     if (_storeRewardInProgress) return;
     setState(() => _storeRewardInProgress = true);
-    final rewarded = await AdService.instance.showRewardedAd();
+    var rewarded = false;
+    try {
+      rewarded = await AdService.instance.showRewardedAd();
+    } catch (error, stackTrace) {
+      debugPrint('Store rewarded flow failed: $error\\n$stackTrace');
+    }
     if (!mounted) return;
     setState(() {
       _storeRewardInProgress = false;
