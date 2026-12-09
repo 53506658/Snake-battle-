@@ -37,7 +37,7 @@ class NoAdService extends BaseAdService {
   }
 
   @override
-  void showInterstitialAd() {
+  Future<void> showInterstitialAd() async {
     debugPrint('Interstitial ad not shown: no provider selected.');
   }
 
