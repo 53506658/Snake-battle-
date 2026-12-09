@@ -529,7 +529,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   @override
   Future<bool> showNoAdsRewardedAd() async {
     if (kIsWeb || AdService.instance.isAdFreeActive || _isShowingRewarded || _isShowingAppOpen || _isShowingFullscreenAd) return false;
-    try { await initialize(); } catch (error, stackTrace) { debugPrint('No-ads rewarded initialization failed: $error\\n$stackTrace'); return false; }
+    try { await initialize(); } catch (error, stackTrace) { debugPrint('No-ads rewarded initialization failed: $error\\n$stackTrace; using Yandex fallback.'); try { await _ensureYandexFallbackInitialized(); return await _yandexFallback.showNoAdsRewardedAd(); } catch (fallbackError, fallbackStack) { debugPrint('[AdMob->Yandex] No-ads rewarded initialization fallback failed: $fallbackError\\n$fallbackStack'); return false; } }
     final ad = await _getNoAdsRewardedAd();
     if (ad == null) {
       debugPrint('No-ads rewarded ad unavailable; using Yandex fallback.');
@@ -548,6 +548,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     var rewardGranted = false;
     var finished = false;
     var wasShown = false;
+    var failedToPresent = false;
     void finish(bool value) {
       if (finished) return;
       finished = true;
@@ -567,12 +568,16 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         AdService.instance.notifyAdOpened();
       },
       onAdDismissedFullScreenContent: (_) => finish(rewardGranted),
-      onAdFailedToShowFullScreenContent: (_, error) { debugPrint('No-ads rewarded ad failed to show: $error'); finish(false); },
+      onAdFailedToShowFullScreenContent: (_, error) { failedToPresent = true; debugPrint('No-ads rewarded ad failed to show: $error; trying Yandex fallback.'); finish(false); },
     );
     try {
       await ad.show(onUserEarnedReward: (_, reward) { rewardGranted = true; debugPrint('AdMob no-ads reward earned: ${reward.amount} ${reward.type}'); });
-    } catch (error, stackTrace) { debugPrint('No-ads rewarded show failed: $error\\n$stackTrace'); finish(false); }
-    return result.future;
+    } catch (error, stackTrace) { failedToPresent = true; debugPrint('No-ads rewarded show failed: $error\\n$stackTrace; trying Yandex fallback.'); finish(false); }
+    final earned = await result.future;
+    if (!earned && failedToPresent) {
+      try { await _ensureYandexFallbackInitialized(); return await _yandexFallback.showNoAdsRewardedAd(); } catch (fallbackError, fallbackStack) { debugPrint('[AdMob->Yandex] No-ads rewarded presentation fallback failed: $fallbackError\\n$fallbackStack'); }
+    }
+    return earned;
   }
 
   Future<RewardedAd?> _getNoAdsRewardedAd() async {
