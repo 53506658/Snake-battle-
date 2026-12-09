@@ -458,7 +458,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
         unawaited(_loadRewarded());
       }
     } catch (error, stackTrace) {
-      AdService.instance.notifyAdClosed();
       debugPrint('[YandexAds] Rewarded flow failed: $error\n$stackTrace');
       return false;
     } finally {
