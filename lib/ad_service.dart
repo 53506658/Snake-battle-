@@ -273,11 +273,9 @@ class AdService {
     );
   }
 
-  void showInterstitialAd() {
-    if (isAdFreeActive) return;
-    unawaited(() async {
-      if (!isAdFreeActive && await _ensureProviderReady()) _adService.showInterstitialAd();
-    }());
+  Future<void> showInterstitialAd() async {
+    if (isAdFreeActive || !await _ensureProviderReady()) return;
+    if (!isAdFreeActive) await _adService.showInterstitialAd();
   }
 
   Future<bool> showRewardedAd() async {
