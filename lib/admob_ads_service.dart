@@ -404,20 +404,27 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     final result = Completer<bool>();
     var rewardGranted = false;
     var finished = false;
+    var wasShown = false;
 
     void finish(bool value) {
       if (finished) return;
       finished = true;
       _isShowingRewarded = false;
       _isShowingFullscreenAd = false;
+      if (wasShown) {
+        wasShown = false;
+        AdService.instance.notifyAdClosed();
+      }
       unawaited(ad.dispose());
-      AdService.instance.notifyAdClosed();
       if (!result.isCompleted) result.complete(value);
       _loadRewardedAd();
     }
 
     ad.fullScreenContentCallback = FullScreenContentCallback<RewardedAd>(
-      onAdShowedFullScreenContent: (_) => AdService.instance.notifyAdOpened(),
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        AdService.instance.notifyAdOpened();
+      },
       onAdDismissedFullScreenContent: (_) => finish(rewardGranted),
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob rewarded ad failed to show: $error');
@@ -472,18 +479,25 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     final result = Completer<bool>();
     var rewardGranted = false;
     var finished = false;
+    var wasShown = false;
     void finish(bool value) {
       if (finished) return;
       finished = true;
       _isShowingRewarded = false;
       _isShowingFullscreenAd = false;
+      if (wasShown) {
+        wasShown = false;
+        AdService.instance.notifyAdClosed();
+      }
       unawaited(ad.dispose());
-      AdService.instance.notifyAdClosed();
       if (!result.isCompleted) result.complete(value);
       _loadNoAdsRewardedAd();
     }
     ad.fullScreenContentCallback = FullScreenContentCallback<RewardedAd>(
-      onAdShowedFullScreenContent: (_) => AdService.instance.notifyAdOpened(),
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        AdService.instance.notifyAdOpened();
+      },
       onAdDismissedFullScreenContent: (_) => finish(rewardGranted),
       onAdFailedToShowFullScreenContent: (_, error) { debugPrint('No-ads rewarded ad failed to show: $error'); finish(false); },
     );
