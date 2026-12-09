@@ -19,6 +19,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       'ca-app-pub-1727125738804934/9863086065';
   static const String rewardedAdUnitId =
       'ca-app-pub-1727125738804934/7232606183';
+  static const String noAdsRewardedAdUnitId =
+      'ca-app-pub-1727125738804934/8873969225';
   static const String appOpenAdUnitId =
       'ca-app-pub-1727125738804934/8884599206';
 
@@ -31,6 +33,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   bool _isLoadingBanner = false;
   bool _isLoadingInterstitial = false;
   bool _isLoadingRewarded = false;
+  bool _isLoadingNoAdsRewarded = false;
   bool _isShowingRewarded = false;
   bool _isShowingAppOpen = false;
   bool _isShowingFullscreenAd = false;
@@ -42,6 +45,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   Timer? _appOpenRetryTimer;
   InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
+  RewardedAd? _noAdsRewardedAd;
+  Completer<void>? _noAdsRewardedLoadCompleter;
   Timer? _bannerRetryTimer;
   Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
@@ -84,7 +89,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
-      if (_isShowingAppOpen || _isShowingFullscreenAd) return;
+      if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
       if (_appOpenAd != null) {
         _shouldShowAppOpenWhenLoaded = false;
         _showAppOpenAd();
@@ -143,7 +148,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    if (_isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
+    if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
       return;
     }
     final ad = _appOpenAd;
@@ -271,12 +276,12 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void showInterstitialAd() {
-    if (kIsWeb) return;
+    if (kIsWeb || AdService.instance.isAdFreeActive) return;
     unawaited(_requestInterstitialAd());
   }
 
   Future<void> _requestInterstitialAd() async {
-    if (_isShowingAppOpen || _isShowingFullscreenAd) return;
+    if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
     try {
       await initialize();
     } catch (error, stackTrace) {
@@ -424,6 +429,63 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     return result.future;
   }
 
+
+  @override
+  Future<bool> showNoAdsRewardedAd() async {
+    if (kIsWeb || AdService.instance.isAdFreeActive || _isShowingRewarded || _isShowingAppOpen || _isShowingFullscreenAd) return false;
+    try { await initialize(); } catch (error, stackTrace) { debugPrint('No-ads rewarded initialization failed: $error\\n$stackTrace'); return false; }
+    final ad = await _getNoAdsRewardedAd();
+    if (ad == null) { debugPrint('No-ads rewarded ad unavailable; no entitlement granted.'); return false; }
+    _noAdsRewardedAd = null;
+    _isShowingRewarded = true;
+    _isShowingFullscreenAd = true;
+    final result = Completer<bool>();
+    var rewardGranted = false;
+    var finished = false;
+    void finish(bool value) {
+      if (finished) return;
+      finished = true;
+      _isShowingRewarded = false;
+      _isShowingFullscreenAd = false;
+      unawaited(ad.dispose());
+      AdService.instance.notifyAdClosed();
+      if (!result.isCompleted) result.complete(value);
+      _loadNoAdsRewardedAd();
+    }
+    ad.fullScreenContentCallback = FullScreenContentCallback<RewardedAd>(
+      onAdShowedFullScreenContent: (_) => AdService.instance.notifyAdOpened(),
+      onAdDismissedFullScreenContent: (_) => finish(rewardGranted),
+      onAdFailedToShowFullScreenContent: (_, error) { debugPrint('No-ads rewarded ad failed to show: $error'); finish(false); },
+    );
+    try {
+      await ad.show(onUserEarnedReward: (_, reward) { rewardGranted = true; debugPrint('AdMob no-ads reward earned: ${reward.amount} ${reward.type}'); });
+    } catch (error, stackTrace) { debugPrint('No-ads rewarded show failed: $error\\n$stackTrace'); finish(false); }
+    return result.future;
+  }
+
+  Future<RewardedAd?> _getNoAdsRewardedAd() async {
+    if (_noAdsRewardedAd != null) return _noAdsRewardedAd;
+    _loadNoAdsRewardedAd();
+    final completer = _noAdsRewardedLoadCompleter;
+    if (completer == null) return _noAdsRewardedAd;
+    try { await completer.future.timeout(_rewardedLoadTimeout); } on TimeoutException { debugPrint('No-ads rewarded load timed out.'); }
+    return _noAdsRewardedAd;
+  }
+
+  void _loadNoAdsRewardedAd() {
+    if (kIsWeb || _isLoadingNoAdsRewarded || _noAdsRewardedAd != null) return;
+    _isLoadingNoAdsRewarded = true;
+    final completer = Completer<void>();
+    _noAdsRewardedLoadCompleter = completer;
+    unawaited(RewardedAd.load(
+      adUnitId: noAdsRewardedAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) { _isLoadingNoAdsRewarded = false; _noAdsRewardedAd = ad; debugPrint('AdMob no-ads rewarded ad loaded successfully.'); if (!completer.isCompleted) completer.complete(); },
+        onAdFailedToLoad: (error) { _isLoadingNoAdsRewarded = false; debugPrint('AdMob no-ads rewarded ad failed to load: $error'); if (!completer.isCompleted) completer.complete(); },
+      ),
+    ).catchError((Object error, StackTrace stackTrace) { _isLoadingNoAdsRewarded = false; debugPrint('AdMob no-ads rewarded request failed: $error\\n$stackTrace'); if (!completer.isCompleted) completer.complete(); }));
+  }
   Future<RewardedAd?> _getRewardedAd() async {
     if (_rewardedAd != null) return _rewardedAd;
     _loadRewardedAd();
@@ -493,6 +555,9 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     final rewarded = _rewardedAd;
     _rewardedAd = null;
     if (rewarded != null) unawaited(rewarded.dispose());
+    final noAdsRewarded = _noAdsRewardedAd;
+    _noAdsRewardedAd = null;
+    if (noAdsRewarded != null) unawaited(noAdsRewarded.dispose());
     final appOpen = _appOpenAd;
     _appOpenAd = null;
     if (appOpen != null) unawaited(appOpen.dispose());
