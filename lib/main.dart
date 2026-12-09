@@ -1715,6 +1715,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       return;
     }
 
+    _gameOverInProgress = false;
     final player = snakes.firstWhere((snake) => snake.isPlayer);
     player.alive = true;
     _playerHealth = 1;
