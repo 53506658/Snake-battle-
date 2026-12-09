@@ -456,11 +456,15 @@ class _StartScreenState extends State<StartScreen> {
     setState(() => _startingGame = true);
     try {
       if (!mounted) return;
+      // Tell both ad providers that gameplay is active. Any App Open ad that
+      // finishes loading late must be discarded instead of appearing in-game.
+      AdService.instance.setGameplayActive(true);
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (context) => const GamePlayScreen()),
       );
     } finally {
+      AdService.instance.setGameplayActive(false);
       if (mounted) setState(() => _startingGame = false);
     }
   }
