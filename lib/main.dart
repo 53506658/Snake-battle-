@@ -1716,6 +1716,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                 _rewardRequestInProgress = false;
                                 if (rewarded) GameSettings.addCoins(100);
                               });
+                              if (rewarded && mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('+100 coins added to your balance!'),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                              }
                               if (dialogContext.mounted) {
                                 setDialogState(() {});
                               }
