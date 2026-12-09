@@ -12,7 +12,7 @@ abstract class BaseAdService {
   Future<void> initialize();
   void showBannerAd(BuildContext context);
   Widget buildBannerAd(BuildContext context) => const SizedBox.shrink();
-  void showInterstitialAd();
+  Future<void> showInterstitialAd();
   Future<bool> showRewardedAd();
   Future<bool> showNoAdsRewardedAd();
   Future<void> waitForAppOpenToFinish();
