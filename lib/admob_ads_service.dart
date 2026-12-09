@@ -276,9 +276,9 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   @override
-  void showInterstitialAd() {
+  Future<void> showInterstitialAd() async {
     if (kIsWeb || AdService.instance.isAdFreeActive) return;
-    unawaited(_requestInterstitialAd());
+    await _requestInterstitialAd();
   }
 
   Future<void> _requestInterstitialAd() async {
