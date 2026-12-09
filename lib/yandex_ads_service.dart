@@ -482,6 +482,15 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   @override
+  Future<void> waitForAppOpenToFinish() async {
+    // Yandex only displays App Open after a qualifying return from background.
+    // If one is already on screen, wait for its dismissal before the offer.
+    while (_showingAppOpen) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  @override
   Future<bool> showNoAdsRewardedAd() async {
     if (kIsWeb || AdService.instance.isAdFreeActive || _showingRewarded || _showingFullscreenAd || _showingAppOpen) return false;
     _showingRewarded = true;
