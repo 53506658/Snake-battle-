@@ -459,7 +459,7 @@ class _StartScreenState extends State<StartScreen> {
       } catch (error, stackTrace) {
         debugPrint('Ad initialization before game start failed: $error\\n$stackTrace');
       }
-      await AdService.instance.waitForAppOpenToFinish();
+      // Do not block the Play action on a fullscreen App Open ad. Ads run independently.
       if (!AdService.instance.isAdFreeActive) {
         final watchAd = await showDialog<bool>(
           context: context,
