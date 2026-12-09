@@ -1,0 +1,61 @@
+name: Snake Battle Android build check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/snake-android-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yandex-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - name: Create temporary CI signing key
+        working-directory: android
+        run: |
+          keytool -genkeypair -v -keystore ci-release.jks -storepass android -alias ci -keypass android -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=CI, OU=Build, O=Snake Battle, L=CI, ST=CI, C=US"
+          cat > key.properties <<'EOF'
+          storeFile=ci-release.jks
+          storePassword=android
+          keyAlias=ci
+          keyPassword=android
+          EOF
+
+      - name: Resolve packages
+        run: flutter pub get
+
+      - name: Build Yandex release APK
+        run: flutter build apk --release --flavor yandex --no-pub
+
+      - name: Upload verification APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: snake-battle-yandex-release-check
+          path: build/app/outputs/flutter-apk/app-yandex-release.apk
+          if-no-files-found: error
+          retention-days: 7
