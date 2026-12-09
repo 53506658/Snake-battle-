@@ -70,6 +70,7 @@ class AdService {
   DateTime? _adFreeUntil;
   bool _adFreeStateLoaded = false;
   Timer? _adFreeExpiryTimer;
+  BuildContext? _bannerContext;
 
   factory AdService() => _instance;
   AdService._internal();
@@ -144,6 +145,13 @@ class AdService {
     _adFreeVersion.value++;
     unawaited(SharedPreferences.getInstance().then((preferences) => preferences.remove(_adFreeUntilKey)));
     debugPrint('[Ads] One-hour ad-free session expired.');
+    final bannerContext = _bannerContext;
+    if (bannerContext != null && bannerContext.mounted) {
+      debugPrint('[Ads] Restoring banner after ad-free expiry.');
+      showBannerAd(bannerContext);
+    } else {
+      debugPrint('[Ads] Banner restore skipped: gameplay context is not mounted.');
+    }
   }
 
   Future<void> initialize() async {
@@ -253,10 +261,25 @@ class AdService {
   }
 
   void showBannerAd(BuildContext context) {
-    if (isAdFreeActive) return;
+    if (!context.mounted) {
+      debugPrint('[Ads] Banner request skipped: context is not mounted.');
+      return;
+    }
+    _bannerContext = context;
+    if (isAdFreeActive) {
+      debugPrint('[Ads] Banner request skipped: one-hour ad-free entitlement is active.');
+      return;
+    }
+    debugPrint('[Ads] Banner request started.');
     unawaited(() async {
-      if (isAdFreeActive || !context.mounted || !await _ensureProviderReady()) return;
-      if (context.mounted) _adService.showBannerAd(context);
+      if (isAdFreeActive || !context.mounted || !await _ensureProviderReady()) {
+        debugPrint('[Ads] Banner request aborted: entitlement active, context unmounted, or provider unavailable.');
+        return;
+      }
+      if (context.mounted) {
+        debugPrint('[Ads] Forwarding banner request to selected provider.');
+        _adService.showBannerAd(context);
+      }
     }());
   }
 
@@ -295,6 +318,7 @@ class AdService {
 
   void dispose() {
     _adFreeExpiryTimer?.cancel();
+    _bannerContext = null;
     _adService.dispose();
   }
 }
