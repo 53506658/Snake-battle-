@@ -15,6 +15,7 @@ abstract class BaseAdService {
   void showInterstitialAd();
   Future<bool> showRewardedAd();
   Future<bool> showNoAdsRewardedAd();
+  Future<void> waitForAppOpenToFinish();
   void dispose();
 }
 
@@ -48,6 +49,9 @@ class NoAdService extends BaseAdService {
 
   @override
   Future<bool> showNoAdsRewardedAd() async => false;
+
+  @override
+  Future<void> waitForAppOpenToFinish() async {}
 
   @override
   void dispose() {}
@@ -274,6 +278,11 @@ class AdService {
   Future<bool> showNoAdsRewardedAd() async {
     if (isAdFreeActive || !await _ensureProviderReady()) return false;
     return _adService.showNoAdsRewardedAd();
+  }
+
+  Future<void> waitForAppOpenToFinish() async {
+    await _ensureProviderReady();
+    await _adService.waitForAppOpenToFinish();
   }
 
   void dispose() {
