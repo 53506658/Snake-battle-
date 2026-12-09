@@ -480,7 +480,18 @@ class _StartScreenState extends State<StartScreen> {
           final earned = await AdService.instance.showNoAdsRewardedAd();
           if (!mounted) return;
           if (earned) {
-            await AdService.instance.activateAdFreeForOneHour();
+            final activated =
+                await AdService.instance.activateAdFreeForOneHour();
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  activated
+                      ? 'Ads disabled for one hour!'
+                      : 'Reward received, but the one-hour access could not be saved. Please try again.',
+                ),
+              ),
+            );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The ad was not completed. No ad-free time was granted.')));
           }
