@@ -7,5 +7,4 @@ class YandexMediationConfig {
   static const bannerAdUnitId = 'R-M-20277709-2';
   static const rewardedAdUnitId = 'R-M-20277709-4';
   static const noAdsRewardedAdUnitId = 'R-M-20277709-7';
-  static const feedAdUnitId = 'R-M-20277709-6';
 }
