@@ -1255,9 +1255,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       if (GameSettings.soundEnabled) {
         unawaited(_playSound('audio/eat.mp3'));
       }
-      // Keep level-break interstitials on web only. Mobile gameplay must not
-      // be interrupted by an automatic fullscreen ad while the player is active.
-      if (kIsWeb) unawaited(_showGameDistributionLevelBreak());
     }
 
     final playerSnake = snakes.firstWhere((s) => s.isPlayer);
@@ -1281,16 +1278,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     setState(() {});
   }
 
-  Future<void> _showGameDistributionLevelBreak() async {
-    // Interstitial ads are removed. Resume the game without an ad break.
-    gameTimer?.cancel();
-    _movementTicker?.stop();
-    if (mounted && _gameInitialized) _startGameLoop();
-  }
 
-  Future<void> _showGameDistributionGameOverAd() async {
-    // Interstitial ads are removed; game-over flow continues without an ad.
-  }
+
+
 
   void _setDirection(double requestedAngle) {
     _syncMusicPreference();
@@ -1709,7 +1699,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       unawaited(_safeVibrate(500));
     }
 
-    await _showGameDistributionGameOverAd();
     if (!mounted) return;
 
     if (mounted) {
