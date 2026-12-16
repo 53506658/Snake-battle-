@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'ad_service.dart';
-import 'yandex_app_open_fallback.dart';
 import 'yandex_ads_service.dart';
 
 /// Google Mobile Ads service. Yandex demand, when enabled in AdMob, is served
