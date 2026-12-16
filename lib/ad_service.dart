@@ -269,14 +269,12 @@ class AdService {
       return;
     }
     _bannerContext = context;
-    if (isAdFreeActive) {
-      debugPrint('[Ads] Banner request skipped: one-hour ad-free entitlement is active.');
-      return;
-    }
+    // The one-hour reward suppresses automatic fullscreen App Open ads only.
+    // Banner inventory remains visible during the entitlement.
     debugPrint('[Ads] Banner request started.');
     unawaited(() async {
-      if (isAdFreeActive || !context.mounted || !await _ensureProviderReady()) {
-        debugPrint('[Ads] Banner request aborted: entitlement active, context unmounted, or provider unavailable.');
+      if (!context.mounted || !await _ensureProviderReady()) {
+        debugPrint('[Ads] Banner request aborted: context unmounted or provider unavailable.');
         return;
       }
       if (context.mounted) {
@@ -287,15 +285,10 @@ class AdService {
   }
 
   Widget buildBannerAd(BuildContext context) {
+    // Never hide the banner for the one-hour App Open suppression reward.
     return ValueListenableBuilder<int>(
-      valueListenable: _adFreeVersion,
-      builder: (context, adFreeVersion, child) {
-        if (isAdFreeActive) return const SizedBox.shrink();
-        return ValueListenableBuilder<int>(
-          valueListenable: _providerVersion,
-          builder: (context, version, child) => _adService.buildBannerAd(context),
-        );
-      },
+      valueListenable: _providerVersion,
+      builder: (context, version, child) => _adService.buildBannerAd(context),
     );
   }
 
