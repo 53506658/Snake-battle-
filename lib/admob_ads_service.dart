@@ -74,14 +74,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           '(${entry.value.description})',
         );
       }
-      WidgetsBinding.instance.addObserver(this);
-      _appIsForeground =
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      _shouldShowAppOpenWhenLoaded = _appIsForeground;
-
-      // Preload full-screen formats before the player needs them.
-      _loadAppOpenAd();
-      _loadInterstitialAd();
+      // App-open and interstitial formats are intentionally disabled for the
+      // AppGallery release. Only opt-in rewarded ads are preloaded.
       _loadRewardedAd();
       _loadNoAdsRewardedAd();
     } catch (error, stackTrace) {
@@ -320,8 +314,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> showInterstitialAd() async {
-    if (kIsWeb || AdService.instance.isAdFreeActive) return;
-    await _requestInterstitialAd();
+    // Intentionally disabled: no automatic fullscreen ads in AppGallery builds.
+    debugPrint('[AdMob] Interstitial disabled for AppGallery compliance.');
   }
 
   Future<void> _requestInterstitialAd() async {
