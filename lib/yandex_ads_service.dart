@@ -341,10 +341,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
 
   @override
-  Future<void> showInterstitialAd() async {
-    // Intentionally disabled: no automatic fullscreen ads in AppGallery builds.
-    debugPrint('[YandexAds] Interstitial disabled for AppGallery compliance.');
-  }
+
 
 
 
