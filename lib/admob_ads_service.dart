@@ -212,7 +212,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob app-open ad failed to show: $error');
         finish();
-        if (!_gameplayActive)
       },
     );
 
