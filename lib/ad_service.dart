@@ -298,8 +298,9 @@ class AdService {
   }
 
   Future<void> showInterstitialAd() async {
-    if (isAdFreeActive || !await _ensureProviderReady()) return;
-    if (!isAdFreeActive) await _adService.showInterstitialAd();
+    // AppGallery release policy: no automatic full-screen interstitials.
+    // Revenue is limited to persistent in-game banner and user-requested rewards.
+    debugPrint('[Ads] Mobile interstitial disabled for AppGallery compliance.');
   }
 
   Future<bool> showRewardedAd() async {
