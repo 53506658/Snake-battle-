@@ -51,12 +51,15 @@ android {
         }
         create("yandex") {
             dimension = "version"
-            // Keep the published package ID. Google AdMob now manages mediation;
-            // Yandex is served through the configured AdMob Custom Event.
+            // Dual-provider release: AdMob is primary; the Yandex SDK and its
+            // AdMob mediation adapter are packaged for Yandex demand and direct
+            // fallback when AdMob banner or rewarded requests fail.
+            // Keep the published AdMob package ID and select the AdMob service,
+            // which invokes Yandex fallback without creating a second app flavor.
             applicationId = "com.karim971210.snake_battle.admob"
             buildConfigField("String", "AD_TYPE", "\"ADMOB\"")
             buildConfigField("boolean", "ENABLE_ADMOB", "true")
-            buildConfigField("boolean", "ENABLE_YANDEX", "false")
+            buildConfigField("boolean", "ENABLE_YANDEX", "true")
         }
         create("admob") {
             dimension = "version"
