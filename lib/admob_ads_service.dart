@@ -15,7 +15,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   static const String appId = 'ca-app-pub-1727125738804934~8565035006';
   static const String bannerAdUnitId = 'ca-app-pub-1727125738804934/1437801137';
-  static const String nativeAdUnitId = 'ca-app-pub-1727125738804934/1549481772';
   static const String rewardedAdUnitId =
       'ca-app-pub-1727125738804934/7232606183';
   static const String noAdsRewardedAdUnitId =
@@ -27,6 +26,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
   static const Duration _appOpenCacheDuration = Duration(hours: 4);
   static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
+  static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
+  static const Duration _minimumAppOpenInterval = Duration(minutes: 4);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
@@ -43,6 +44,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   bool _isLoadingAppOpen = false;
   bool _appIsForeground = false;
   bool _gameplayActive = false;
+  DateTime? _backgroundedAt;
+  DateTime? _lastAppOpenShownAt;
   bool _shouldShowAppOpenWhenLoaded = false;
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
@@ -103,20 +106,33 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appIsForeground = true;
+      final backgroundedAt = _backgroundedAt;
+      _backgroundedAt = null;
+      final now = DateTime.now();
+      final awayLongEnough = backgroundedAt != null &&
+          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
+      final cooldownPassed = _lastAppOpenShownAt == null ||
+          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
+      if (!awayLongEnough || !cooldownPassed) {
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
       if (_gameplayActive || AdService.instance.isAdFreeActive ||
           _isShowingAppOpen || _isShowingFullscreenAd) return;
       if (_appOpenAd != null) {
         _shouldShowAppOpenWhenLoaded = false;
         _showAppOpenAd();
       } else {
-        // Never hold the app on a late App Open request. Preload only for a
-        // future foreground transition; this resume proceeds immediately.
+        // Never wait for a late App Open request or show it unexpectedly.
+        // Preload only for a later eligible foreground transition.
         _shouldShowAppOpenWhenLoaded = false;
         _loadAppOpenAd();
       }
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
+    } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+      _backgroundedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.inactive) {
       _appIsForeground = false;
     }
   }
@@ -207,6 +223,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
       onAdShowedFullScreenContent: (_) {
         wasShown = true;
+        _lastAppOpenShownAt = DateTime.now();
         AdService.instance.notifyAdOpened();
       },
       onAdDismissedFullScreenContent: (_) => finish(),
