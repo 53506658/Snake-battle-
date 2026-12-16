@@ -76,7 +76,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
       _appIsForeground =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground && !_gameplayActive;
       if (_shouldShowAppOpenWhenLoaded) {
         _appOpenDeadlineTimer?.cancel();
         _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () {
@@ -99,6 +99,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   @override
   void setGameplayActive(bool active) {
     _gameplayActive = active;
+    _yandexFallback.setGameplayActive(active);
     if (active) _shouldShowAppOpenWhenLoaded = false;
   }
 
