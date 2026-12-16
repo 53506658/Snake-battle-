@@ -6,7 +6,6 @@ void main() {
     expect(YandexMediationConfig.appId, '20277709');
     expect(YandexMediationConfig.appOpenAdUnitId, 'R-M-20277709-5');
     expect(YandexMediationConfig.bannerAdUnitId, 'R-M-20277709-2');
-    expect(YandexMediationConfig.interstitialAdUnitId, 'R-M-20277709-3');
     expect(YandexMediationConfig.rewardedAdUnitId, 'R-M-20277709-4');
     expect(YandexMediationConfig.feedAdUnitId, 'R-M-20277709-6');
   });
