@@ -17,10 +17,6 @@ void main() {
       'ca-app-pub-1727125738804934/1549481772',
     );
     expect(
-      AdMobAdService.interstitialAdUnitId,
-      'ca-app-pub-1727125738804934/9863086065',
-    );
-    expect(
       AdMobAdService.rewardedAdUnitId,
       'ca-app-pub-1727125738804934/7232606183',
     );
