@@ -47,6 +47,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
   Timer? _appOpenRetryTimer;
+  Timer? _appOpenDeadlineTimer;
   RewardedAd? _rewardedAd;
   RewardedAd? _noAdsRewardedAd;
   Completer<void>? _noAdsRewardedLoadCompleter;
@@ -74,8 +75,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
       _shouldShowAppOpenWhenLoaded = _appIsForeground;
       if (_shouldShowAppOpenWhenLoaded) {
-        _appOpenRetryTimer?.cancel();
-        _appOpenRetryTimer = Timer(_appOpenStartupDeadline, () {
+        _appOpenDeadlineTimer?.cancel();
+        _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () => {
           _shouldShowAppOpenWhenLoaded = false;
           debugPrint('[AdMob] App-open skipped: startup load deadline expired.');
         });
@@ -565,6 +566,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _appOpenRetryTimer?.cancel();
+    _appOpenDeadlineTimer?.cancel();
     _bannerRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
     final banner = _bannerAd.value;
