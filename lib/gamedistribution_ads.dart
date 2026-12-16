@@ -4,6 +4,5 @@ import 'gamedistribution_ads_stub.dart'
 
 Future<void> initialize() => implementation.initialize();
 
-Future<void> showInterstitialAd() => implementation.showInterstitialAd();
 
 Future<bool> showRewardedAd() => implementation.showRewardedAd();
