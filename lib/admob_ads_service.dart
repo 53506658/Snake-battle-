@@ -28,6 +28,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
   static const Duration _appOpenCacheDuration = Duration(hours: 4);
+  static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
@@ -73,8 +74,18 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           '(${entry.value.description})',
         );
       }
-      // App-open and interstitial formats are intentionally disabled for the
-      // AppGallery release. Only opt-in rewarded ads are preloaded.
+      WidgetsBinding.instance.addObserver(this);
+      _appIsForeground =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+      if (_shouldShowAppOpenWhenLoaded) {
+        _appOpenRetryTimer?.cancel();
+        _appOpenRetryTimer = Timer(_appOpenStartupDeadline, () {
+          _shouldShowAppOpenWhenLoaded = false;
+          debugPrint('[AdMob] App-open skipped: startup load deadline expired.');
+        });
+      }
+      _loadAppOpenAd();
       _loadRewardedAd();
       _loadNoAdsRewardedAd();
     } catch (error, stackTrace) {
@@ -94,11 +105,70 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // AppGallery build: returning to the foreground must never trigger an ad.
+    if (state == AppLifecycleState.resumed) {
+      _appIsForeground = true;
+      if (_gameplayActive || AdService.instance.isAdFreeActive ||
+          _isShowingAppOpen || _isShowingFullscreenAd) return;
+      if (_appOpenAd != null) {
+        _shouldShowAppOpenWhenLoaded = false;
+        _showAppOpenAd();
+      } else {
+        // Never hold the app on a late App Open request. Preload only for a
+        // future foreground transition; this resume proceeds immediately.
+        _shouldShowAppOpenWhenLoaded = false;
+        _loadAppOpenAd();
+      }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+    }
   }
 
   void _loadAppOpenAd() {
-    debugPrint('[AdMob] App-open ads are disabled for AppGallery.');
+    if (kIsWeb ||
+        _isLoadingAppOpen ||
+        _appOpenAd != null ||
+        _isShowingAppOpen) {
+      return;
+    }
+    _isLoadingAppOpen = true;
+    unawaited(
+      AppOpenAd.load(
+        adUnitId: appOpenAdUnitId,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _isLoadingAppOpen = false;
+            _appOpenRetryTimer?.cancel();
+            _appOpenAd = ad;
+            _appOpenLoadedAt = DateTime.now();
+            debugPrint('AdMob app-open ad loaded successfully.');
+            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
+              _shouldShowAppOpenWhenLoaded = false;
+              _showAppOpenAd();
+            }
+          },
+          onAdFailedToLoad: (error) {
+            _isLoadingAppOpen = false;
+            debugPrint('AdMob app-open ad failed to load: $error');
+            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
+              _shouldShowAppOpenWhenLoaded = false;
+              unawaited(YandexAppOpenFallback.loadAndShow());
+            }
+            _scheduleAppOpenRetry();
+          },
+        ),
+      ).catchError((Object error, StackTrace stackTrace) {
+        _isLoadingAppOpen = false;
+        debugPrint('AdMob app-open request failed: $error\n$stackTrace');
+        if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+          _shouldShowAppOpenWhenLoaded = false;
+          unawaited(YandexAppOpenFallback.loadAndShow());
+        }
+        _scheduleAppOpenRetry();
+      }),
+    );
   }
 
   void _scheduleAppOpenRetry() {
@@ -107,7 +177,58 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    debugPrint('[AdMob] App-open ads are disabled for AppGallery.');
+    if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
+      return;
+    }
+    final ad = _appOpenAd;
+    if (ad == null) {
+      _loadAppOpenAd();
+      return;
+    }
+    final loadedAt = _appOpenLoadedAt;
+    if (loadedAt == null ||
+        DateTime.now().difference(loadedAt) > _appOpenCacheDuration) {
+      _appOpenAd = null;
+      _appOpenLoadedAt = null;
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+      return;
+    }
+
+    _appOpenAd = null;
+    _appOpenLoadedAt = null;
+    _isShowingAppOpen = true;
+    _isShowingFullscreenAd = true;
+    var wasShown = false;
+
+    void finish() {
+      if (!_isShowingAppOpen) return;
+      _isShowingAppOpen = false;
+      _isShowingFullscreenAd = false;
+      if (wasShown) AdService.instance.notifyAdClosed();
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        AdService.instance.notifyAdOpened();
+      },
+      onAdDismissedFullScreenContent: (_) => finish(),
+      onAdFailedToShowFullScreenContent: (_, error) {
+        debugPrint('AdMob app-open ad failed to show: $error');
+        finish();
+        if (!_gameplayActive) unawaited(YandexAppOpenFallback.loadAndShow());
+      },
+    );
+
+    unawaited(
+      ad.show().catchError((Object error, StackTrace stackTrace) {
+        debugPrint('AdMob app-open show failed: $error\n$stackTrace');
+        finish();
+      }),
+    );
   }
 
   @override
@@ -353,7 +474,18 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> waitForAppOpenToFinish() async {
-    // No automatic App Open ad is used in this release.
+    final deadline = DateTime.now().add(_appOpenStartupDeadline);
+    while ((_isShowingAppOpen || _shouldShowAppOpenWhenLoaded) &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_shouldShowAppOpenWhenLoaded && !_isShowingAppOpen) {
+      _shouldShowAppOpenWhenLoaded = false;
+      debugPrint('[AdMob] App-open skipped: load exceeded startup deadline.');
+    }
+    while (_isShowingAppOpen) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 
   @override
