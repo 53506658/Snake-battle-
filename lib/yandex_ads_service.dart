@@ -22,6 +22,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static const Duration _showTimeout = Duration(minutes: 2);
   static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
   static const Duration _minimumAppOpenInterval = Duration(minutes: 2);
+  static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _visibleBanner = ValueNotifier(null);
@@ -58,6 +59,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   bool _shouldShowAppOpenWhenLoaded = false;
   DateTime? _backgroundedAt;
   DateTime? _lastAppOpenShownAt;
+  Timer? _appOpenDeadlineTimer;
 
   @override
   Future<void> initialize() {
@@ -68,9 +70,19 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Future<void> _initialize() async {
     try {
       await YandexAds.initialize();
-      // App-open and interstitial formats are intentionally disabled for the
-      // AppGallery release. Only opt-in rewarded ads are preloaded.
+      _appIsForeground =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+      if (_shouldShowAppOpenWhenLoaded) {
+        _appOpenDeadlineTimer?.cancel();
+        _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () {
+          _shouldShowAppOpenWhenLoaded = false;
+          debugPrint('[YandexAds] App-open skipped: startup load deadline expired.');
+        });
+      }
+      WidgetsBinding.instance.addObserver(this);
       debugPrint('[YandexAds] SDK initialized; app=$yandexAppId');
+      unawaited(_loadAppOpen());
       unawaited(_loadRewarded());
       unawaited(_loadNoAdsRewarded());
     } catch (error, stackTrace) {
@@ -88,11 +100,50 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // AppGallery build: app foreground/background transitions never show ads.
+    if (state == AppLifecycleState.resumed) {
+      _appIsForeground = true;
+      if (_gameplayActive || AdService.instance.isAdFreeActive) {
+        _backgroundedAt = null;
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
+      if (_showingFullscreenAd || _showingAppOpen) {
+        _backgroundedAt = null;
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
+      final backgroundedAt = _backgroundedAt;
+      _backgroundedAt = null;
+      final now = DateTime.now();
+      final wasAwayLongEnough = backgroundedAt != null &&
+          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
+      final impressionCooldownPassed = _lastAppOpenShownAt == null ||
+          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
+      if (!wasAwayLongEnough || !impressionCooldownPassed) {
+        _shouldShowAppOpenWhenLoaded = false;
+        return;
+      }
+      _shouldShowAppOpenWhenLoaded = false;
+      if (_appOpenAd != null) {
+        unawaited(_showAppOpen());
+      } else {
+        // Do not wait for a late load on resume; only preload for the next one.
+        unawaited(_loadAppOpen());
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _appIsForeground = false;
+      _backgroundedAt ??= DateTime.now();
+    } else if (state == AppLifecycleState.inactive) {
+      _appIsForeground = false;
+    }
   }
 
-  Future<void> _loadAppOpen() async {
-    debugPrint('[YandexAds] App-open ads are disabled for AppGallery.');
+  Future<void> _loadAppOpen() {
+    if (kIsWeb || _appOpenAd != null) return Future<void>.value();
+    return _appOpenLoadFuture ??= _performAppOpenLoad().whenComplete(() {
+      _appOpenLoadFuture = null;
+    });
   }
 
   Future<void> _performAppOpenLoad() async {
@@ -122,7 +173,51 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showAppOpen() async {
-    debugPrint('[YandexAds] App-open ads are disabled for AppGallery.');
+    if (AdService.instance.isAdFreeActive) return;
+    final ad = _appOpenAd;
+    if (ad == null || _gameplayActive || _showingAppOpen || _showingFullscreenAd) return;
+    _appOpenAd = null;
+    _showingAppOpen = true;
+    _showingFullscreenAd = true;
+    final dismissed = Completer<void>();
+    var opened = false;
+    void finish() {
+      if (opened) {
+        opened = false;
+        AdService.instance.notifyAdClosed();
+      }
+      if (!dismissed.isCompleted) dismissed.complete();
+    }
+
+    ad.setAdEventListener(
+      eventListener: AppOpenAdEventListener(
+        onAdShown: () {
+          opened = true;
+          _lastAppOpenShownAt = DateTime.now();
+          AdService.instance.notifyAdOpened();
+        },
+        onAdFailedToShow: (error) {
+          debugPrint('[YandexAds] App-open show failed: ${error.description}');
+          finish();
+        },
+        onAdDismissed: finish,
+        onAdClicked: () => debugPrint('[YandexAds] App-open clicked'),
+        onAdImpression: (_) => debugPrint('[YandexAds] App-open impression'),
+      ),
+    );
+
+    try {
+      await ad.show();
+      await dismissed.future.timeout(_showTimeout);
+    } catch (error, stackTrace) {
+      debugPrint('[YandexAds] App-open flow failed: $error\n$stackTrace');
+    } finally {
+      finish();
+      _showingAppOpen = false;
+      _showingFullscreenAd = false;
+      ad.destroy();
+      unawaited(_loadAppOpen());
+    }
   }
 
   @override
@@ -376,7 +471,18 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> waitForAppOpenToFinish() async {
-    // No automatic App Open ad is used in this release.
+    final deadline = DateTime.now().add(_appOpenStartupDeadline);
+    while ((_showingAppOpen || _shouldShowAppOpenWhenLoaded) &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (_shouldShowAppOpenWhenLoaded && !_showingAppOpen) {
+      _shouldShowAppOpenWhenLoaded = false;
+      debugPrint('[YandexAds] App-open skipped: load exceeded startup deadline.');
+    }
+    while (_showingAppOpen) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
   }
 
   @override
@@ -420,6 +526,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _rewardedRetryTimer?.cancel();
     _noAdsRewardedRetryTimer?.cancel();
     _appOpenRetryTimer?.cancel();
+    _appOpenDeadlineTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _bannerStateSubscription?.cancel();
     _bannerEventSubscription?.cancel();
