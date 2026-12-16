@@ -14,7 +14,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static const String yandexAppId = YandexMediationConfig.appId;
   static const String appOpenAdUnitId = YandexMediationConfig.appOpenAdUnitId;
   static const String bannerAdUnitId = YandexMediationConfig.bannerAdUnitId;
-  static const String interstitialAdUnitId = YandexMediationConfig.interstitialAdUnitId;
   static const String rewardedAdUnitId = YandexMediationConfig.rewardedAdUnitId;
   static const String noAdsRewardedAdUnitId = YandexMediationConfig.noAdsRewardedAdUnitId;
 
@@ -26,7 +25,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _visibleBanner = ValueNotifier(null);
-  final InterstitialAdLoader _interstitialLoader = InterstitialAdLoader();
   final RewardedAdLoader _rewardedLoader = RewardedAdLoader();
   final RewardedAdLoader _noAdsRewardedLoader = RewardedAdLoader();
   final AppOpenAdLoader _appOpenLoader = AppOpenAdLoader();
@@ -36,18 +34,14 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   StreamSubscription<BannerAdEvent>? _bannerEventSubscription;
   Timer? _bannerRetryTimer;
   Timer? _bannerLoadTimeoutTimer;
-  Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
   Timer? _noAdsRewardedRetryTimer;
   Timer? _appOpenRetryTimer;
-  InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
   RewardedAd? _noAdsRewarded;
   AppOpenAd? _appOpenAd;
   bool _loadingBanner = false;
-  bool _loadingInterstitial = false;
   bool _loadingRewarded = false;
-  Future<void>? _interstitialLoadFuture;
   Future<void>? _rewardedLoadFuture;
   Future<void>? _noAdsRewardedLoadFuture;
   Future<void>? _appOpenLoadFuture;
@@ -340,34 +334,11 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _loadInterstitial() async {
-    debugPrint('[YandexAds] Interstitial loading is disabled for AppGallery.');
-  }
 
-  Future<void> _performInterstitialLoad() async {
-    if (_loadingInterstitial || _interstitial != null) return;
-    _loadingInterstitial = true;
-    try {
-      _interstitial = await _interstitialLoader.loadAd(
-        adRequest: AdRequest(adUnitId: interstitialAdUnitId),
-      );
-      _interstitialRetryTimer?.cancel();
-      debugPrint('[YandexAds] Interstitial loaded');
-    } on AdRequestError catch (error) {
-      debugPrint('[YandexAds] Interstitial load failed: ${error.code} ${error.description}');
-      _scheduleInterstitialRetry();
-    } catch (error, stackTrace) {
-      debugPrint('[YandexAds] Interstitial error: $error\n$stackTrace');
-      _scheduleInterstitialRetry();
-    } finally {
-      _loadingInterstitial = false;
-    }
-  }
 
-  void _scheduleInterstitialRetry() {
-    if (_interstitialRetryTimer?.isActive == true) return;
-    _interstitialRetryTimer = Timer(_retryDelay, () => unawaited(_loadInterstitial()));
-  }
+
+
+
 
   @override
   Future<void> showInterstitialAd() async {
@@ -375,9 +346,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     debugPrint('[YandexAds] Interstitial disabled for AppGallery compliance.');
   }
 
-  Future<void> _showInterstitial() async {
-    debugPrint('[YandexAds] Automatic interstitials are disabled for AppGallery.');
-  }
+
 
   @override
   Future<bool> showRewardedAd() async {
@@ -522,7 +491,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   void dispose() {
     _bannerRetryTimer?.cancel();
     _bannerLoadTimeoutTimer?.cancel();
-    _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
     _noAdsRewardedRetryTimer?.cancel();
     _appOpenRetryTimer?.cancel();
@@ -535,8 +503,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     _banner = null;
     _visibleBanner.value = null;
     _visibleBanner.dispose();
-    _interstitial?.destroy();
-    _interstitial = null;
     _rewarded?.destroy();
     _rewarded = null;
     _noAdsRewarded?.destroy();
