@@ -13,7 +13,6 @@
 - Banner: R-M-20277709-2.
 - Rewarded: R-M-20277709-4.
 - App Open: R-M-20277709-5.
-- Feed: R-M-20277709-6 هو موضع Feed مستقل، وليس Native Banner؛ المعرّف مسجل لكن لا يوجد عرض Feed في واجهة اللعبة حالياً. دليل Flutter الرسمي الحالي لا يوثق واجهة Feed ضمن صيغ Flutter المتاحة، بينما توجد واجهة Feed في Android SDK الأصلي؛ لذلك لا نعتبره فعالاً قبل بناء جسر Android/Flutter واختباره.
 - Banner is positioned at the top of the gameplay screen.
 - تهيئة Yandex لا تنتظر Google UMP ولا تُحجب بقرار UMP؛ هذا مقصود حتى لا يتوقف مزود روسيا بسبب خدمة Google.
 - خيار UMP Privacy options ما زال موجوداً في Settings لمسار AdMob المستقل.
@@ -41,7 +40,6 @@ flutter build apk --release --flavor yandex
 - Banner: ca-app-pub-1727125738804934/1437801137
 - Rewarded: ca-app-pub-1727125738804934/7232606183
 - App Open: ca-app-pub-1727125738804934/8884599206
-- Native Advanced: ca-app-pub-1727125738804934/1549481772 (registered in AdMob; no native placement is currently rendered in the game).
 
 هذه معرّفات وحدات AdMob المباشرة للـ flavor المستقل فقط؛ مسار Yandex Mediation لا يرسل طلبات إلى هذه الوحدات، بل يستخدم مواضع Yandex وتُضبط شبكة Google من لوحة الوساطة.
 
@@ -93,3 +91,11 @@ build/app/outputs/flutter-apk/app-yandex-release.apk
 - الإبقاء على Banner وRewarded كما هما، بما في ذلك مكافآت الحياة الإضافية ونقاط المتجر وساعة منع الإعلانات، دون تغيير شروط منحها.
 - لم تتغير مكافآت الحياة الإضافية أو نقاط المتجر أو تفعيل ساعة بلا إعلانات، ولم تتغير شروط منح المكافآت.
 - لا يعني تعديل المصدر أن المراجعة ستُقبل تلقائياً؛ يلزم بناء APK محلياً واختبار جلسة لعب كاملة والتأكد من عدم ظهور أي شاشة إعلانية تلقائية.
+
+
+## مقارنة التطبيقات المقبولة — 16 ديسمبر 2026
+
+- Neon Runner (فرع flutter-port): Banner وNative وInterstitial وApp Open وRewarded، مع AdMob وYandex؛ App Open لديه فاصل عرض 4 دقائق، ويُمنع أثناء اللعب وساعة منع الإعلانات.
+- Star Defender (فرع star-defender-prep): Banner وInterstitial وApp Open وRewarded، مع AdMob وYandex؛ App Open لا يظهر إلا بعد بقاء التطبيق بالخلفية دقيقتين، وفاصل عرضه دقيقتان.
+- قبول التطبيقين يوضح أن كثرة المعرّفات وحدها لا تثبت أنها سبب الرفض. لا يمكن الجزم بسبب رفض Snake دون نص ملاحظة المراجعة.
+- سياسة Snake الحالية أكثر تحفظاً: لا Interstitial، لا Native أو Feed غير مستخدمين، وApp Open لا يظهر عند عودة سريعة أو إذا لم يكن محملاً مسبقاً، مع فاصل 4 دقائق.
