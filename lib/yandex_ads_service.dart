@@ -410,6 +410,38 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
 
+  Future<void> _loadRewarded() {
+    if (kIsWeb || _rewarded != null) return Future<void>.value();
+    return _rewardedLoadFuture ??= _performRewardedLoad().whenComplete(() {
+      _rewardedLoadFuture = null;
+    });
+  }
+
+  Future<void> _performRewardedLoad() async {
+    if (_rewarded != null || _loadingRewarded) return;
+    _loadingRewarded = true;
+    try {
+      _rewarded = await _rewardedLoader
+          .loadAd(adRequest: AdRequest(adUnitId: rewardedAdUnitId))
+          .timeout(const Duration(seconds: 15));
+      _rewardedRetryTimer?.cancel();
+      debugPrint('[YandexAds] Rewarded loaded');
+    } on AdRequestError catch (error) {
+      debugPrint('[YandexAds] Rewarded load failed: ${error.code} ${error.description}');
+      _scheduleRewardedRetry();
+    } catch (error, stackTrace) {
+      debugPrint('[YandexAds] Rewarded load error: $error\\n$stackTrace');
+      _scheduleRewardedRetry();
+    } finally {
+      _loadingRewarded = false;
+    }
+  }
+
+  void _scheduleRewardedRetry() {
+    if (_rewardedRetryTimer?.isActive == true) return;
+    _rewardedRetryTimer = Timer(_retryDelay, () => unawaited(_loadRewarded()));
+  }
+
   Future<void> _loadNoAdsRewarded() {
     if (kIsWeb || _noAdsRewarded != null) return Future<void>.value();
     return _noAdsRewardedLoadFuture ??= _performNoAdsRewardedLoad().whenComplete(() { _noAdsRewardedLoadFuture = null; });
