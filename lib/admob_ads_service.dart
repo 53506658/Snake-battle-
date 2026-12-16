@@ -16,8 +16,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   static const String appId = 'ca-app-pub-1727125738804934~8565035006';
   static const String bannerAdUnitId = 'ca-app-pub-1727125738804934/1437801137';
   static const String nativeAdUnitId = 'ca-app-pub-1727125738804934/1549481772';
-  static const String interstitialAdUnitId =
-      'ca-app-pub-1727125738804934/9863086065';
   static const String rewardedAdUnitId =
       'ca-app-pub-1727125738804934/7232606183';
   static const String noAdsRewardedAdUnitId =
@@ -37,7 +35,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   final ValueNotifier<int> _bannerFallbackVersion = ValueNotifier<int>(0);
   bool _yandexFallbackInitialized = false;
   bool _isLoadingBanner = false;
-  bool _isLoadingInterstitial = false;
   bool _isLoadingRewarded = false;
   bool _isLoadingNoAdsRewarded = false;
   bool _isShowingRewarded = false;
@@ -50,12 +47,10 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
   Timer? _appOpenRetryTimer;
-  InterstitialAd? _interstitialAd;
   RewardedAd? _rewardedAd;
   RewardedAd? _noAdsRewardedAd;
   Completer<void>? _noAdsRewardedLoadCompleter;
   Timer? _bannerRetryTimer;
-  Timer? _interstitialRetryTimer;
   Timer? _rewardedRetryTimer;
   Completer<void>? _rewardedLoadCompleter;
 
@@ -154,7 +149,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
             debugPrint('AdMob app-open ad failed to load: $error');
             if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
               _shouldShowAppOpenWhenLoaded = false;
-              unawaited(YandexAppOpenFallback.loadAndShow());
             }
             _scheduleAppOpenRetry();
           },
@@ -164,7 +158,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         debugPrint('AdMob app-open request failed: $error\n$stackTrace');
         if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
           _shouldShowAppOpenWhenLoaded = false;
-          unawaited(YandexAppOpenFallback.loadAndShow());
         }
         _scheduleAppOpenRetry();
       }),
@@ -219,7 +212,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       onAdFailedToShowFullScreenContent: (_, error) {
         debugPrint('AdMob app-open ad failed to show: $error');
         finish();
-        if (!_gameplayActive) unawaited(YandexAppOpenFallback.loadAndShow());
+        if (!_gameplayActive)
       },
     );
 
@@ -331,61 +324,13 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     debugPrint('[AdMob] Interstitial disabled for AppGallery compliance.');
   }
 
-  Future<void> _requestInterstitialAd() async {
-    debugPrint('[AdMob] Automatic interstitial requests are disabled for AppGallery.');
-  }
 
-  void _loadInterstitialAd() {
-    debugPrint('[AdMob] Interstitial loading is disabled for AppGallery.');
-  }
 
-  void _scheduleInterstitialRetry() {
-    if (_interstitialRetryTimer?.isActive == true) return;
-    _interstitialRetryTimer = Timer(_retryDelay, _loadInterstitialAd);
-  }
 
-  Future<void> _presentInterstitialAd(InterstitialAd ad) async {
-    _isShowingFullscreenAd = true;
-    final dismissed = Completer<void>();
-    var disposed = false;
-    var wasShown = false;
-    void finish() {
-      if (disposed) return;
-      disposed = true;
-      _isShowingFullscreenAd = false;
-      if (wasShown) {
-        wasShown = false;
-        AdService.instance.notifyAdClosed();
-      }
-      unawaited(ad.dispose());
-      _loadInterstitialAd();
-      if (!dismissed.isCompleted) dismissed.complete();
-    }
 
-    ad.fullScreenContentCallback = FullScreenContentCallback<InterstitialAd>(
-      onAdShowedFullScreenContent: (_) {
-        wasShown = true;
-        AdService.instance.notifyAdOpened();
-      },
-      onAdDismissedFullScreenContent: (_) => finish(),
-      onAdFailedToShowFullScreenContent: (_, error) {
-        debugPrint('AdMob interstitial failed to show: $error');
-        finish();
-      },
-    );
 
-    try {
-      await ad.show();
-      // Keep gameplay paused until the full-screen ad is actually dismissed.
-      await dismissed.future.timeout(const Duration(minutes: 2));
-    } on TimeoutException {
-      debugPrint('AdMob interstitial dismissal timed out; releasing gameplay.');
-      finish();
-    } catch (error, stackTrace) {
-      debugPrint('AdMob interstitial show failed: $error\\n$stackTrace');
-      finish();
-    }
-  }
+
+
 
   @override
   Future<bool> showRewardedAd() async {
@@ -622,7 +567,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _appOpenRetryTimer?.cancel();
     _bannerRetryTimer?.cancel();
-    _interstitialRetryTimer?.cancel();
     _rewardedRetryTimer?.cancel();
     final banner = _bannerAd.value;
     _bannerAd.value = null;
@@ -630,9 +574,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     _bannerFallbackVersion.dispose();
     _yandexFallback.dispose();
     if (banner != null) unawaited(banner.dispose());
-    final interstitial = _interstitialAd;
-    _interstitialAd = null;
-    if (interstitial != null) unawaited(interstitial.dispose());
     final rewarded = _rewardedAd;
     _rewardedAd = null;
     if (rewarded != null) unawaited(rewarded.dispose());
