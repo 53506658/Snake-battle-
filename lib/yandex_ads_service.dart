@@ -167,9 +167,17 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showAppOpen() async {
-    if (AdService.instance.isAdFreeActive) return;
+    // Final safety gate: an App Open ad must never cover an active game,
+    // even if a lifecycle/load callback races with the gameplay transition.
+    if (_gameplayActive ||
+        !_appIsForeground ||
+        AdService.instance.isAdFreeActive ||
+        _showingAppOpen ||
+        _showingFullscreenAd) {
+      return;
+    }
     final ad = _appOpenAd;
-    if (ad == null || _gameplayActive || _showingAppOpen || _showingFullscreenAd) return;
+    if (ad == null) return;
     _appOpenAd = null;
     _showingAppOpen = true;
     _showingFullscreenAd = true;
