@@ -20,7 +20,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _showTimeout = Duration(minutes: 2);
   static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
-  static const Duration _minimumAppOpenInterval = Duration(minutes: 2);
+  static const Duration _minimumAppOpenInterval = Duration(minutes: 4);
   static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
 
   Future<void>? _initialization;
