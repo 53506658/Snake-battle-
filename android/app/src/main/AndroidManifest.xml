@@ -36,7 +36,7 @@
             </intent-filter>
         </activity>
 
-        <!-- AdMob Activity for Interstitial/Rewarded Ads -->
+        <!-- AdMob fullscreen activity required for rewarded ads. -->
         <activity
             android:name="com.google.android.gms.ads.AdActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"
