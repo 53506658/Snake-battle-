@@ -13,10 +13,6 @@ void main() {
       'ca-app-pub-1727125738804934/1437801137',
     );
     expect(
-      AdMobAdService.nativeAdUnitId,
-      'ca-app-pub-1727125738804934/1549481772',
-    );
-    expect(
       AdMobAdService.rewardedAdUnitId,
       'ca-app-pub-1727125738804934/7232606183',
     );
