@@ -64,7 +64,6 @@ class AdService {
   bool _gameplayActive = false;
   Future<void>? _initialization;
   final ValueNotifier<int> _providerVersion = ValueNotifier<int>(0);
-  final ValueNotifier<int> _adFreeVersion = ValueNotifier<int>(0);
   static const String _adFreeUntilKey = 'snake_battle_ad_free_until_ms';
   DateTime? _adFreeUntil;
   bool _adFreeStateLoaded = false;
@@ -116,7 +115,6 @@ class AdService {
       return false;
     }
     _adFreeUntil = until;
-    _adFreeVersion.value++;
     _scheduleAdFreeExpiry();
     debugPrint('[Ads] One-hour ad-free session activated until $_adFreeUntil');
     return true;
@@ -141,7 +139,6 @@ class AdService {
     }
     _adFreeUntil = null;
     _adFreeExpiryTimer?.cancel();
-    _adFreeVersion.value++;
     unawaited(SharedPreferences.getInstance().then((preferences) => preferences.remove(_adFreeUntilKey)));
     debugPrint('[Ads] One-hour ad-free session expired.');
     final bannerContext = _bannerContext;
