@@ -12,7 +12,6 @@ abstract class BaseAdService {
   Future<void> initialize();
   void showBannerAd(BuildContext context);
   Widget buildBannerAd(BuildContext context) => const SizedBox.shrink();
-  Future<void> showInterstitialAd();
   Future<bool> showRewardedAd();
   Future<bool> showNoAdsRewardedAd();
   Future<void> waitForAppOpenToFinish();
@@ -38,9 +37,7 @@ class NoAdService extends BaseAdService {
   }
 
   @override
-  Future<void> showInterstitialAd() async {
-    debugPrint('Interstitial ad not shown: no provider selected.');
-  }
+
 
   @override
   Future<bool> showRewardedAd() async {
@@ -297,11 +294,7 @@ class AdService {
     );
   }
 
-  Future<void> showInterstitialAd() async {
-    // AppGallery release policy: no automatic full-screen interstitials.
-    // Revenue is limited to persistent in-game banner and user-requested rewards.
-    debugPrint('[Ads] Mobile interstitial disabled for AppGallery compliance.');
-  }
+
 
   Future<bool> showRewardedAd() async {
     if (!await _ensureProviderReady()) return false;
