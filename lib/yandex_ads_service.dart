@@ -88,55 +88,11 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _appIsForeground = true;
-      // A fullscreen ad itself causes Android lifecycle transitions. Never
-      // treat returning from that ad as a new app-open opportunity.
-      if (_gameplayActive || AdService.instance.isAdFreeActive) {
-        _backgroundedAt = null;
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
-      if (_showingFullscreenAd || _showingAppOpen) {
-        _backgroundedAt = null;
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
-
-      final backgroundedAt = _backgroundedAt;
-      _backgroundedAt = null;
-      final now = DateTime.now();
-      final wasAwayLongEnough = backgroundedAt != null &&
-          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
-      final impressionCooldownPassed = _lastAppOpenShownAt == null ||
-          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
-      if (!wasAwayLongEnough || !impressionCooldownPassed) {
-        _shouldShowAppOpenWhenLoaded = false;
-        debugPrint('[YandexAds] App-open skipped: background/frequency limit.');
-        return;
-      }
-
-      if (_appOpenAd != null) {
-        _shouldShowAppOpenWhenLoaded = false;
-        unawaited(_showAppOpen());
-      } else {
-        _shouldShowAppOpenWhenLoaded = true;
-        unawaited(_loadAppOpen());
-      }
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _appIsForeground = false;
-      _backgroundedAt ??= DateTime.now();
-    } else if (state == AppLifecycleState.inactive) {
-      _appIsForeground = false;
-    }
+    // AppGallery build: app foreground/background transitions never show ads.
   }
 
-  Future<void> _loadAppOpen() {
-    if (kIsWeb || _appOpenAd != null) return Future<void>.value();
-    return _appOpenLoadFuture ??= _performAppOpenLoad().whenComplete(() {
-      _appOpenLoadFuture = null;
-    });
+  Future<void> _loadAppOpen() async {
+    debugPrint('[YandexAds] App-open ads are disabled for AppGallery.');
   }
 
   Future<void> _performAppOpenLoad() async {
@@ -166,51 +122,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showAppOpen() async {
-    if (AdService.instance.isAdFreeActive) return;
-    final ad = _appOpenAd;
-    if (ad == null || _gameplayActive || _showingAppOpen || _showingFullscreenAd) return;
-    _appOpenAd = null;
-    _showingAppOpen = true;
-    _showingFullscreenAd = true;
-    final dismissed = Completer<void>();
-    var opened = false;
-    void finish() {
-      if (opened) {
-        opened = false;
-        AdService.instance.notifyAdClosed();
-      }
-      if (!dismissed.isCompleted) dismissed.complete();
-    }
-
-    ad.setAdEventListener(
-      eventListener: AppOpenAdEventListener(
-        onAdShown: () {
-          opened = true;
-          _lastAppOpenShownAt = DateTime.now();
-          AdService.instance.notifyAdOpened();
-        },
-        onAdFailedToShow: (error) {
-          debugPrint('[YandexAds] App-open show failed: ${error.description}');
-          finish();
-        },
-        onAdDismissed: finish,
-        onAdClicked: () => debugPrint('[YandexAds] App-open clicked'),
-        onAdImpression: (_) => debugPrint('[YandexAds] App-open impression'),
-      ),
-    );
-
-    try {
-      await ad.show();
-      await dismissed.future.timeout(_showTimeout);
-    } catch (error, stackTrace) {
-      debugPrint('[YandexAds] App-open flow failed: $error\n$stackTrace');
-    } finally {
-      finish();
-      _showingAppOpen = false;
-      _showingFullscreenAd = false;
-      ad.destroy();
-      unawaited(_loadAppOpen());
-    }
+    debugPrint('[YandexAds] App-open ads are disabled for AppGallery.');
   }
 
   @override
@@ -333,11 +245,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _loadInterstitial() {
-    if (kIsWeb || _interstitial != null) return Future<void>.value();
-    return _interstitialLoadFuture ??= _performInterstitialLoad().whenComplete(() {
-      _interstitialLoadFuture = null;
-    });
+  Future<void> _loadInterstitial() async {
+    debugPrint('[YandexAds] Interstitial loading is disabled for AppGallery.');
   }
 
   Future<void> _performInterstitialLoad() async {
@@ -372,89 +281,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _showInterstitial() async {
-    if (_showingFullscreenAd || _showingAppOpen) {
-      debugPrint('[YandexAds] Interstitial skipped: another fullscreen ad is active.');
-      return;
-    }
-    try {
-      if (AdService.instance.isAdFreeActive) return;
-      await initialize();
-      if (_interstitial == null) await _loadInterstitial();
-      final ad = _interstitial;
-      if (ad == null) {
-        debugPrint('[YandexAds] Interstitial unavailable; skipped');
-        return;
-      }
-      _interstitial = null;
-      _showingFullscreenAd = true;
-      final dismissed = Completer<void>();
-      var opened = false;
-      void finish() {
-        if (opened) {
-          opened = false;
-          AdService.instance.notifyAdClosed();
-        }
-        if (!dismissed.isCompleted) dismissed.complete();
-      }
-      ad.setAdEventListener(
-        eventListener: InterstitialAdEventListener(
-          onAdShown: () {
-            opened = true;
-            AdService.instance.notifyAdOpened();
-          },
-          onAdFailedToShow: (error) {
-            debugPrint('[YandexAds] Interstitial show failed: ${error.description}');
-            finish();
-          },
-          onAdDismissed: finish,
-          onAdClicked: () => debugPrint('[YandexAds] Interstitial clicked'),
-          onAdImpression: (_) => debugPrint('[YandexAds] Interstitial impression'),
-        ),
-      );
-      try {
-        await ad.show();
-        await dismissed.future.timeout(_showTimeout);
-      } finally {
-        finish();
-        ad.destroy();
-        _showingFullscreenAd = false;
-        unawaited(_loadInterstitial());
-      }
-    } catch (error, stackTrace) {
-      debugPrint('[YandexAds] Interstitial flow failed: $error\n$stackTrace');
-    }
-  }
-
-  Future<void> _loadRewarded() {
-    if (kIsWeb || _rewarded != null) return Future<void>.value();
-    return _rewardedLoadFuture ??= _performRewardedLoad().whenComplete(() {
-      _rewardedLoadFuture = null;
-    });
-  }
-
-  Future<void> _performRewardedLoad() async {
-    if (_loadingRewarded || _rewarded != null) return;
-    _loadingRewarded = true;
-    try {
-      _rewarded = await _rewardedLoader.loadAd(
-        adRequest: AdRequest(adUnitId: rewardedAdUnitId),
-      ).timeout(const Duration(seconds: 15));
-      _rewardedRetryTimer?.cancel();
-      debugPrint('[YandexAds] Rewarded loaded');
-    } on AdRequestError catch (error) {
-      debugPrint('[YandexAds] Rewarded load failed: ${error.code} ${error.description}');
-      _scheduleRewardedRetry();
-    } catch (error, stackTrace) {
-      debugPrint('[YandexAds] Rewarded error: $error\n$stackTrace');
-      _scheduleRewardedRetry();
-    } finally {
-      _loadingRewarded = false;
-    }
-  }
-
-  void _scheduleRewardedRetry() {
-    if (_rewardedRetryTimer?.isActive == true) return;
-    _rewardedRetryTimer = Timer(_retryDelay, () => unawaited(_loadRewarded()));
+    debugPrint('[YandexAds] Automatic interstitials are disabled for AppGallery.');
   }
 
   @override
@@ -549,22 +376,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> waitForAppOpenToFinish() async {
-    // A qualifying background return can start an asynchronous App Open load.
-    // Wait for either its presentation/dismissal or the bounded load window,
-    // so the optional rewarded offer can never race a late App Open callback.
-    final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while ((_showingAppOpen || _shouldShowAppOpenWhenLoaded) &&
-        DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    if (_shouldShowAppOpenWhenLoaded && !_showingAppOpen) {
-      // The load did not settle in time. Cancel this impression; a late load
-      // must not open over the start screen or a rewarded offer.
-      _shouldShowAppOpenWhenLoaded = false;
-    }
-    while (_showingAppOpen) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
+    // No automatic App Open ad is used in this release.
   }
 
   @override
