@@ -66,7 +66,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       await YandexAds.initialize();
       _appIsForeground =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      _shouldShowAppOpenWhenLoaded = _appIsForeground;
+      _shouldShowAppOpenWhenLoaded = _appIsForeground && !_gameplayActive;
       if (_shouldShowAppOpenWhenLoaded) {
         _appOpenDeadlineTimer?.cancel();
         _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () {
