@@ -94,67 +94,11 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _appIsForeground = true;
-      if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
-      if (_appOpenAd != null) {
-        _shouldShowAppOpenWhenLoaded = false;
-        _showAppOpenAd();
-      } else {
-        _shouldShowAppOpenWhenLoaded = true;
-        _loadAppOpenAd();
-      }
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      _appIsForeground = false;
-    }
+    // AppGallery build: returning to the foreground must never trigger an ad.
   }
 
   void _loadAppOpenAd() {
-    if (kIsWeb ||
-        _isLoadingAppOpen ||
-        _appOpenAd != null ||
-        _isShowingAppOpen) {
-      return;
-    }
-    _isLoadingAppOpen = true;
-    unawaited(
-      AppOpenAd.load(
-        adUnitId: appOpenAdUnitId,
-        request: const AdRequest(),
-        adLoadCallback: AppOpenAdLoadCallback(
-          onAdLoaded: (ad) {
-            _isLoadingAppOpen = false;
-            _appOpenRetryTimer?.cancel();
-            _appOpenAd = ad;
-            _appOpenLoadedAt = DateTime.now();
-            debugPrint('AdMob app-open ad loaded successfully.');
-            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
-              _shouldShowAppOpenWhenLoaded = false;
-              _showAppOpenAd();
-            }
-          },
-          onAdFailedToLoad: (error) {
-            _isLoadingAppOpen = false;
-            debugPrint('AdMob app-open ad failed to load: $error');
-            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
-              _shouldShowAppOpenWhenLoaded = false;
-              unawaited(YandexAppOpenFallback.loadAndShow());
-            }
-            _scheduleAppOpenRetry();
-          },
-        ),
-      ).catchError((Object error, StackTrace stackTrace) {
-        _isLoadingAppOpen = false;
-        debugPrint('AdMob app-open request failed: $error\n$stackTrace');
-        if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
-          _shouldShowAppOpenWhenLoaded = false;
-          unawaited(YandexAppOpenFallback.loadAndShow());
-        }
-        _scheduleAppOpenRetry();
-      }),
-    );
+    debugPrint('[AdMob] App-open ads are disabled for AppGallery.');
   }
 
   void _scheduleAppOpenRetry() {
@@ -163,58 +107,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
-      return;
-    }
-    final ad = _appOpenAd;
-    if (ad == null) {
-      _loadAppOpenAd();
-      return;
-    }
-    final loadedAt = _appOpenLoadedAt;
-    if (loadedAt == null ||
-        DateTime.now().difference(loadedAt) > _appOpenCacheDuration) {
-      _appOpenAd = null;
-      _appOpenLoadedAt = null;
-      unawaited(ad.dispose());
-      _loadAppOpenAd();
-      return;
-    }
-
-    _appOpenAd = null;
-    _appOpenLoadedAt = null;
-    _isShowingAppOpen = true;
-    _isShowingFullscreenAd = true;
-    var wasShown = false;
-
-    void finish() {
-      if (!_isShowingAppOpen) return;
-      _isShowingAppOpen = false;
-      _isShowingFullscreenAd = false;
-      if (wasShown) AdService.instance.notifyAdClosed();
-      unawaited(ad.dispose());
-      _loadAppOpenAd();
-    }
-
-    ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
-      onAdShowedFullScreenContent: (_) {
-        wasShown = true;
-        AdService.instance.notifyAdOpened();
-      },
-      onAdDismissedFullScreenContent: (_) => finish(),
-      onAdFailedToShowFullScreenContent: (_, error) {
-        debugPrint('AdMob app-open ad failed to show: $error');
-        finish();
-        if (!_gameplayActive) unawaited(YandexAppOpenFallback.loadAndShow());
-      },
-    );
-
-    unawaited(
-      ad.show().catchError((Object error, StackTrace stackTrace) {
-        debugPrint('AdMob app-open show failed: $error\n$stackTrace');
-        finish();
-      }),
-    );
+    debugPrint('[AdMob] App-open ads are disabled for AppGallery.');
   }
 
   @override
@@ -318,53 +211,11 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   Future<void> _requestInterstitialAd() async {
-    if (AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd) return;
-    try {
-      await initialize();
-    } catch (error, stackTrace) {
-      debugPrint('Interstitial initialization failed: $error\n$stackTrace');
-      return;
-    }
-
-    final ad = _interstitialAd;
-    if (ad == null) {
-      // Never show an interstitial unexpectedly after the game-over dialog
-      // has already been dismissed. Preload it for the next natural break.
-      _loadInterstitialAd();
-      debugPrint('Interstitial skipped: no loaded ad was ready.');
-      return;
-    }
-
-    _interstitialAd = null;
-    await _presentInterstitialAd(ad);
+    debugPrint('[AdMob] Automatic interstitial requests are disabled for AppGallery.');
   }
 
   void _loadInterstitialAd() {
-    if (kIsWeb || _isLoadingInterstitial || _interstitialAd != null) return;
-    _isLoadingInterstitial = true;
-    unawaited(
-      InterstitialAd.load(
-        adUnitId: interstitialAdUnitId,
-        request: const AdRequest(),
-        adLoadCallback: InterstitialAdLoadCallback(
-          onAdLoaded: (ad) {
-            _isLoadingInterstitial = false;
-            _interstitialRetryTimer?.cancel();
-            _interstitialAd = ad;
-            debugPrint('AdMob interstitial loaded successfully.');
-          },
-          onAdFailedToLoad: (error) {
-            _isLoadingInterstitial = false;
-            debugPrint('AdMob interstitial failed to load: $error');
-            _scheduleInterstitialRetry();
-          },
-        ),
-      ).catchError((Object error, StackTrace stackTrace) {
-        _isLoadingInterstitial = false;
-        debugPrint('AdMob interstitial request failed: $error\n$stackTrace');
-        _scheduleInterstitialRetry();
-      }),
-    );
+    debugPrint('[AdMob] Interstitial loading is disabled for AppGallery.');
   }
 
   void _scheduleInterstitialRetry() {
@@ -502,21 +353,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> waitForAppOpenToFinish() async {
-    // On cold start AdMob may load and display App Open asynchronously.
-    // Do not put the optional rewarded offer on top of that fullscreen ad.
-    final deadline = DateTime.now().add(const Duration(seconds: 30));
-    while ((_isShowingAppOpen || _shouldShowAppOpenWhenLoaded || _isLoadingAppOpen) &&
-        DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
-    if (!_isShowingAppOpen && DateTime.now().isAfter(deadline)) {
-      // If the app-open request did not settle in time, skip this cold-start
-      // impression rather than allowing it to appear over the reward offer.
-      _shouldShowAppOpenWhenLoaded = false;
-    }
-    while (_isShowingAppOpen) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    }
+    // No automatic App Open ad is used in this release.
   }
 
   @override
