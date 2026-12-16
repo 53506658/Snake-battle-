@@ -68,14 +68,9 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   Future<void> _initialize() async {
     try {
       await YandexAds.initialize();
-      WidgetsBinding.instance.addObserver(this);
-      _appIsForeground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      // Do not show a late cold-start ad over the menu or active gameplay.
-      // App-open impressions are reserved for deliberate returns from background.
-      _shouldShowAppOpenWhenLoaded = false;
+      // App-open and interstitial formats are intentionally disabled for the
+      // AppGallery release. Only opt-in rewarded ads are preloaded.
       debugPrint('[YandexAds] SDK initialized; app=$yandexAppId');
-      unawaited(_loadAppOpen());
-      unawaited(_loadInterstitial());
       unawaited(_loadRewarded());
       unawaited(_loadNoAdsRewarded());
     } catch (error, stackTrace) {
@@ -372,7 +367,8 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   @override
   Future<void> showInterstitialAd() async {
-    if (!kIsWeb && !AdService.instance.isAdFreeActive) await _showInterstitial();
+    // Intentionally disabled: no automatic fullscreen ads in AppGallery builds.
+    debugPrint('[YandexAds] Interstitial disabled for AppGallery compliance.');
   }
 
   Future<void> _showInterstitial() async {
