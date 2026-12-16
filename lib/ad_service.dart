@@ -61,6 +61,7 @@ class AdService {
   AdAudioCallback? _onAdOpened;
   AdAudioCallback? _onAdClosed;
   bool _isAdOpen = false;
+  bool _gameplayActive = false;
   Future<void>? _initialization;
   final ValueNotifier<int> _providerVersion = ValueNotifier<int>(0);
   final ValueNotifier<int> _adFreeVersion = ValueNotifier<int>(0);
@@ -202,7 +203,11 @@ class AdService {
     } else {
       _adService = NoAdService();
     }
+    // Preserve the current screen state even when ad SDK initialization
+    // finishes after gameplay has already started.
+    _adService.setGameplayActive(_gameplayActive);
     await _adService.initialize();
+    _adService.setGameplayActive(_gameplayActive);
     _providerVersion.value++;
   }
 
@@ -307,6 +312,7 @@ class AdService {
   }
 
   void setGameplayActive(bool active) {
+    _gameplayActive = active;
     _adService.setGameplayActive(active);
   }
 
