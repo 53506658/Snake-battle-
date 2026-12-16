@@ -1282,40 +1282,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   Future<void> _showGameDistributionLevelBreak() async {
+    // Interstitial ads are removed. Resume the game without an ad break.
     gameTimer?.cancel();
     _movementTicker?.stop();
-
-    try {
-      if (kIsWeb) {
-        AdService.instance.notifyAdOpened();
-        await _gameDistributionAdsInitialization;
-        await game_distribution_ads.showInterstitialAd();
-      } else {
-        // Pause gameplay until the selected mobile interstitial is dismissed.
-        await AdService.instance.showInterstitialAd();
-      }
-    } catch (error, stackTrace) {
-      debugPrint('Level-break interstitial failed: $error\n$stackTrace');
-    } finally {
-      if (kIsWeb) AdService.instance.notifyAdClosed();
-      if (mounted && _gameInitialized) _startGameLoop();
-    }
+    if (mounted && _gameInitialized) _startGameLoop();
   }
 
   Future<void> _showGameDistributionGameOverAd() async {
-    try {
-      if (kIsWeb) {
-        AdService.instance.notifyAdOpened();
-        await _gameDistributionAdsInitialization;
-        await game_distribution_ads.showInterstitialAd();
-      } else {
-        await AdService.instance.showInterstitialAd();
-      }
-    } catch (error, stackTrace) {
-      debugPrint('Game-over interstitial failed: $error\n$stackTrace');
-    } finally {
-      if (kIsWeb) AdService.instance.notifyAdClosed();
-    }
+    // Interstitial ads are removed; game-over flow continues without an ad.
   }
 
   void _setDirection(double requestedAngle) {
