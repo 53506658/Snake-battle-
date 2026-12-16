@@ -76,7 +76,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       _shouldShowAppOpenWhenLoaded = _appIsForeground;
       if (_shouldShowAppOpenWhenLoaded) {
         _appOpenDeadlineTimer?.cancel();
-        _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () => {
+        _appOpenDeadlineTimer = Timer(_appOpenStartupDeadline, () {
           _shouldShowAppOpenWhenLoaded = false;
           debugPrint('[AdMob] App-open skipped: startup load deadline expired.');
         });
