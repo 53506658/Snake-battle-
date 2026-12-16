@@ -447,6 +447,35 @@ class StartScreen extends StatefulWidget {
 
 class _StartScreenState extends State<StartScreen> {
   bool _startingGame = false;
+  bool _oneHourAdFreeInProgress = false;
+
+  Future<void> _watchAdForOneHourNoAds() async {
+    if (_oneHourAdFreeInProgress || AdService.instance.isAdFreeActive) return;
+    setState(() => _oneHourAdFreeInProgress = true);
+    var rewardEarned = false;
+    var activated = false;
+    try {
+      rewardEarned = await AdService.instance.showNoAdsRewardedAd();
+      if (rewardEarned) {
+        activated = await AdService.instance.activateAdFreeForOneHour();
+      }
+    } catch (error, stackTrace) {
+      debugPrint('One-hour ad-free reward failed: $error\\n$stackTrace');
+    }
+    if (!mounted) return;
+    setState(() => _oneHourAdFreeInProgress = false);
+    final message = activated
+        ? 'Ads disabled for 1 hour!'
+        : rewardEarned
+            ? 'Reward received, but the one-hour benefit could not be saved. Please try again.'
+            : 'Ad unavailable. Please try again later.';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: activated ? Colors.green : Colors.blueGrey,
+      ),
+    );
+  }
 
   Future<void> _startGame() async {
     if (_startingGame) return;
@@ -532,6 +561,18 @@ class _StartScreenState extends State<StartScreen> {
                   Colors.green,
                   Icons.play_arrow,
                   () => unawaited(_startGame()),
+                ),
+                const SizedBox(height: 15),
+                _btn(
+                  context,
+                  AdService.instance.isAdFreeActive
+                      ? 'AD-FREE ACTIVE'
+                      : 'WATCH AD • 1 HOUR NO ADS',
+                  Colors.purple,
+                  Icons.play_circle_fill,
+                  _oneHourAdFreeInProgress
+                      ? () {}
+                      : () => unawaited(_watchAdForOneHourNoAds()),
                 ),
                 const SizedBox(height: 15),
                 _btn(
