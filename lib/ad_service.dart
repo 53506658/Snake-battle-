@@ -77,6 +77,8 @@ class AdService {
   bool get isAdFreeActive =>
       _adFreeUntil != null && _adFreeUntil!.isAfter(DateTime.now());
 
+  Future<bool> get canRequestAds async => _ensureProviderReady();
+
   Future<void> _loadAdFreeState() async {
     if (_adFreeStateLoaded) return;
     _adFreeStateLoaded = true;
