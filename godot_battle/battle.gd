@@ -27,7 +27,9 @@ var camera: Camera3D
 var arena_material: StandardMaterial3D
 var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
+var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
+var flame_visual: MeshInstance3D
 
 func _ready() -> void:
     rng.randomize()
@@ -97,29 +99,46 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
 
-    var head := _make_sphere(0.72, selected_skin_color)
-    head.name = "DragonHead"
-    head.scale = Vector3(1.25, 0.9, 1.35)
-    player.add_child(head)
+    var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
+    if dragon_scene:
+        var imported_dragon := dragon_scene.instantiate()
+        var head_pivot := Node3D.new()
+        head_pivot.position.y = -0.45
+        player.add_child(head_pivot)
+        var head_parts := [
+            "Dragon_Head", "Dragon_Snout", "Dragon_Mouth",
+            "Left_Eye", "Right_Eye", "Left_Pupil", "Right_Pupil",
+            "Left_Horn", "Right_Horn", "Left_Nostril", "Right_Nostril"
+        ]
+        for part_name in head_parts:
+            var part := imported_dragon.get_node_or_null(part_name)
+            if part:
+                imported_dragon.remove_child(part)
+                head_pivot.add_child(part)
+        imported_dragon.queue_free()
+    else:
+        var fallback_head := _make_sphere(0.72, selected_skin_color)
+        fallback_head.scale = Vector3(1.25, 0.9, 1.35)
+        player.add_child(fallback_head)
 
-    for side in [-1.0, 1.0]:
-        var eye := _make_sphere(0.13, Color.WHITE)
-        eye.position = Vector3(side * 0.43, 0.22, -0.30)
-        player.add_child(eye)
-        var pupil := _make_sphere(0.065, Color(0.025, 0.01, 0.04))
-        pupil.position = Vector3(side * 0.46, 0.24, -0.40)
-        player.add_child(pupil)
-        var horn := _make_sphere(0.18, Color(1.0, 0.72, 0.18))
-        horn.scale = Vector3(0.55, 1.8, 0.55)
-        horn.position = Vector3(side * 0.34, 0.66, 0.22)
-        player.add_child(horn)
+    flame_visual = _make_sphere(0.1, Color(1.0, 0.25, 0.025))
+    flame_visual.scale = Vector3(0.55, 0.45, 3.2)
+    flame_visual.position = Vector3(0, 0.1, -3.2)
+    flame_visual.visible = false
+    var flame_material := StandardMaterial3D.new()
+    flame_material.albedo_color = Color(1.0, 0.23, 0.015, 0.72)
+    flame_material.emission_enabled = true
+    flame_material.emission = Color(1.0, 0.12, 0.01)
+    flame_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    flame_visual.material_override = flame_material
+    player.add_child(flame_visual)
 
     for i in range(10):
         _add_player_segment()
 
     player_path.clear()
     for i in range(180):
-        player_path.append(player.position + Vector3(0, 0, float(i) * 0.12))
+        player_path.append(Vector3(0, 0.48, float(i) * 0.12))
 
 func _add_player_segment() -> void:
     var index := player_segments.size()
@@ -137,6 +156,7 @@ func _build_enemies() -> void:
         root.position = _random_world_position()
         var color := Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95)
         var head := _make_sphere(0.62, color)
+        head.position.y = 0.48
         head.scale = Vector3(1.2, 0.9, 1.25)
         root.add_child(head)
         var segments: Array[MeshInstance3D] = []
@@ -147,7 +167,7 @@ func _build_enemies() -> void:
         enemies.append({
             "root": root,
             "segments": segments,
-            "path": [root.position],
+            "path": [root.position + Vector3(0, 0.48, 0)],
             "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
             "roasted": false,
             "size": segments.size()
@@ -267,7 +287,7 @@ func _update_player(delta: float) -> void:
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.look_at(player.position + direction, Vector3.UP)
 
-    player_path.push_front(player.position)
+    player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
@@ -278,6 +298,8 @@ func _update_player(delta: float) -> void:
         var scale_factor := 1.0 - minf(0.24, float(i) * 0.008)
         player_segments[i].scale = Vector3.ONE * scale_factor
 
+    if flame_visual:
+        flame_visual.visible = flame_active
     if flame_active:
         _fire_flame()
 
@@ -295,7 +317,7 @@ func _update_enemies(delta: float) -> void:
         root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.look_at(root.position + bot_direction, Vector3.UP)
         var path: Array = enemy["path"]
-        path.push_front(root.position)
+        path.push_front(Vector3(root.position.x, 0.48, root.position.z))
         if path.size() > (enemy["segments"].size() + 5) * 5:
             path.pop_back()
         enemy["path"] = path
@@ -369,7 +391,7 @@ func _spawn_enemy() -> void:
     enemies.append({
         "root": root,
         "segments": parts,
-        "path": [root.position],
+        "path": [root.position + Vector3(0, 0.48, 0)],
         "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
         "roasted": false,
         "size": count
@@ -387,6 +409,8 @@ func _read_launch_options() -> void:
             selected_skin_color = Color.from_string(argument.trim_prefix("skin_color="), selected_skin_color)
         elif argument.begins_with("background="):
             selected_background_id = argument.trim_prefix("background=")
+        elif argument.begins_with("sound_enabled="):
+            battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
 
 func _background_file_for_id(background_id: String) -> String:
     var files := {
@@ -402,6 +426,8 @@ func _background_file_for_id(background_id: String) -> String:
     return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
 
 func _start_battle_music() -> void:
+    if not battle_sound_enabled:
+        return
     music_player = AudioStreamPlayer.new()
     var generator := AudioStreamGenerator.new()
     generator.mix_rate = 22050
@@ -422,7 +448,8 @@ func _start_battle_music() -> void:
         for frame in range(frames):
             var t := float(sample_index) / sample_rate
             var beat := int(t * 2.0)
-            var note_index := pentatonic[(beat + (beat / 4) * 2) % pentatonic.size()]
+            var phrase_step := beat + floori(float(beat) / 4.0) * 2
+            var note_index := pentatonic[phrase_step % pentatonic.size()]
             var midi := notes[note_index % notes.size()] + (12 if (beat / 8) % 2 == 1 else 0)
             var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
             var phase := fmod(t * frequency, 1.0)
