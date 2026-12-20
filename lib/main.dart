@@ -3661,6 +3661,7 @@ class _BattleScreenState extends State<BattleScreen>
         'skinColor': GameSettings.currentSkin.color.value,
         'backgroundId': GameSettings.currentBackground,
         'soundEnabled': GameSettings.soundEnabled,
+        'adFree': AdService.instance.isAdFreeActive,
       });
     } on PlatformException catch (error) {
       _inBattle = false;
