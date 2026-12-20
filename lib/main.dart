@@ -3624,6 +3624,31 @@ class _BattleScreenState extends State<BattleScreen>
       MethodChannel('snake_battle/godot');
   bool _launching = false;
   bool _inBattle = false;
+  bool _rewardInProgress = false;
+  int _rewardedLives = 0;
+
+  Future<void> _watchLifeReward() async {
+    if (_rewardInProgress) return;
+    setState(() => _rewardInProgress = true);
+    var earned = false;
+    try {
+      earned = await AdService.instance.showRewardedAd();
+    } catch (error, stackTrace) {
+      debugPrint('BATTLE extra-life reward failed: $error\\n$stackTrace');
+    }
+    if (!mounted) return;
+    setState(() {
+      _rewardInProgress = false;
+      if (earned) _rewardedLives += 1;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(earned
+            ? 'Extra life added to BATTLE.'
+            : 'Rewarded ad unavailable. Try again later.'),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -3662,6 +3687,7 @@ class _BattleScreenState extends State<BattleScreen>
         'backgroundId': GameSettings.currentBackground,
         'soundEnabled': GameSettings.soundEnabled,
         'adFree': AdService.instance.isAdFreeActive,
+        'extraLives': _rewardedLives,
       });
     } on PlatformException catch (error) {
       _inBattle = false;
@@ -3770,6 +3796,29 @@ class _BattleScreenState extends State<BattleScreen>
                         foregroundColor: Colors.white,
                       ),
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _rewardInProgress ? null : _watchLifeReward,
+                  icon: _rewardInProgress
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.favorite, color: Colors.pinkAccent),
+                  label: Text(
+                    _rewardedLives > 0
+                        ? 'EXTRA LIFE READY • $_rewardedLives'
+                        : 'WATCH REWARDED AD • +1 LIFE',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.pinkAccent),
                   ),
                 ),
                 const SizedBox(height: 18),
