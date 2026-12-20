@@ -28,6 +28,11 @@ android {
         resValues = true
     }
 
+    androidResources {
+        // Godot's imported resources live in the hidden .godot directory.
+        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
         // Android API 23+ is required by the Yandex Mobile Ads SDK adapter.
