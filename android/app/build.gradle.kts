@@ -113,6 +113,13 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
+    // Godot 4.7.2 Android engine used by the BATTLE mode.
+    implementation("org.godotengine:godot:4.7.2.stable")
+    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.core:core-splashscreen:1.2.0")
+
+    // Package the Godot project as Android assets so GodotApp can load it.
+    sourceSets["main"].assets.srcDir("$projectDir/../../../godot_battle")
 
     // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
     // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
