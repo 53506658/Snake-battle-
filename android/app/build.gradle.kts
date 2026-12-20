@@ -119,7 +119,7 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
 
     // Package the Godot project as Android assets so GodotApp can load it.
-    sourceSets["main"].assets.srcDir("$projectDir/../../../godot_battle")
+    sourceSets["main"].assets.srcDir("$projectDir/../../godot_battle")
 
     // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
     // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
