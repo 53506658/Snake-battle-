@@ -23,6 +23,8 @@ class GodotApp : GodotActivity() {
         args.add("background=$background")
         val soundEnabled = intent.getBooleanExtra("battle_sound_enabled", true)
         args.add("sound_enabled=" + if (soundEnabled) "1" else "0")
+        val extraLives = intent.getIntExtra("battle_extra_lives", 0)
+        args.add("extra_lives=$extraLives")
         return args
     }
 
