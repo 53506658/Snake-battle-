@@ -23,7 +23,7 @@ No separate editor installation is requested. The Godot Android Maven library is
 - Left-side on-screen joystick and right-side flame button.
 - Original procedural Chinese-pentatonic zither-like melody, bass pulse, and drum accents; follows the Flutter sound setting.
 - The existing AdMob banner unit is displayed at 40dp over gameplay and is hidden when the one-hour ad-free entitlement is active.
-- A rewarded-ad button in the Flutter BATTLE lobby grants an extra life, which is passed into the Godot session and consumed on defeat.
+- One starting life plus any extra lives earned with the rewarded-ad button in the Flutter BATTLE lobby; lives are consumed on defeat and the game-over panel offers a retry.
 - App Open ads are suppressed while BATTLE is active.
 
 ## Still requiring device validation / polish
