@@ -339,7 +339,6 @@ func _check_food() -> void:
             foods.remove_at(i)
             _add_player_segment()
             score += 1
-            GameBridge.add_coins(1)
             _spawn_food()
 
 func _fire_flame() -> void:
@@ -473,9 +472,3 @@ func _start_battle_music() -> void:
 func _update_hud() -> void:
     if hud_label:
         hud_label.text = "BATTLE   SIZE %d   SCORE %d" % [player_segments.size(), score]
-
-class GameBridge:
-    static func add_coins(amount: int) -> void:
-        # Flutter sync is connected through the Android host bridge in the
-        # integration layer; the Godot game remains playable without it.
-        pass
