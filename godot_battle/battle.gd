@@ -204,7 +204,7 @@ func _build_hud() -> void:
     layer.add_child(panel)
 
     hud_label = Label.new()
-    hud_label.position = Vector2(22, 18)
+    hud_label.position = Vector2(22, 52)
     hud_label.add_theme_font_size_override("font_size", 23)
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
