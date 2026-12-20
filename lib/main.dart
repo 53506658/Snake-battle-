@@ -3661,6 +3661,7 @@ class _BattleScreenState extends State<BattleScreen>
     if (!_inBattle) return;
     if (state == AppLifecycleState.resumed) {
       _inBattle = false;
+      _rewardedLives = 0;
       AdService.instance.setGameplayActive(false);
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
