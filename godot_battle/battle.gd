@@ -115,6 +115,11 @@ func _build_player() -> void:
             if part:
                 imported_dragon.remove_child(part)
                 head_pivot.add_child(part)
+                if part_name == "Dragon_Head" or part_name == "Dragon_Snout":
+                    var skin_material := StandardMaterial3D.new()
+                    skin_material.albedo_color = selected_skin_color
+                    skin_material.roughness = 0.68
+                    part.material_override = skin_material
         imported_dragon.queue_free()
     else:
         var fallback_head := _make_sphere(0.72, selected_skin_color)
@@ -371,9 +376,10 @@ func _check_enemy_combat() -> void:
             _spawn_enemy()
         else:
             player.position = _random_world_position()
+            player.position.y = 0.0
             player_path.clear()
             for j in range(120):
-                player_path.append(player.position + Vector3(0, 0, float(j) * 0.12))
+                player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
             score = maxi(0, score - 10)
 
 func _spawn_enemy() -> void:
