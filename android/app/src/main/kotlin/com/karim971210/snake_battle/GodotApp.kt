@@ -30,7 +30,7 @@ class GodotApp : GodotActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!intent.getBooleanExtra("battle_ad_free", false) &&
+        if (intent.getBooleanExtra("battle_ad_allowed", false) &&
             BuildConfig.AD_TYPE.lowercase() != "none") {
             addBattleBanner()
         }
