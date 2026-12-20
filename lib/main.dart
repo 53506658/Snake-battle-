@@ -3682,12 +3682,13 @@ class _BattleScreenState extends State<BattleScreen>
     _inBattle = true;
     AdService.instance.setGameplayActive(true);
     try {
+      final adAllowed = await AdService.instance.canRequestAds;
       await _godotChannel.invokeMethod<void>('launchBattle', {
         'skinId': GameSettings.currentSkinId,
         'skinColor': GameSettings.currentSkin.color.value,
         'backgroundId': GameSettings.currentBackground,
         'soundEnabled': GameSettings.soundEnabled,
-        'adFree': AdService.instance.isAdFreeActive,
+        'adAllowed': adAllowed,
         'extraLives': _rewardedLives,
       });
     } on PlatformException catch (error) {
