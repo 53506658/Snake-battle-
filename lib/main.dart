@@ -3682,7 +3682,7 @@ class _BattleScreenState extends State<BattleScreen>
     _inBattle = true;
     AdService.instance.setGameplayActive(true);
     try {
-      final adAllowed = await AdService.instance.canRequestAds;
+      final adAllowed = AdService.instance.canRequestAds;
       await _godotChannel.invokeMethod<void>('launchBattle', {
         'skinId': GameSettings.currentSkinId,
         'skinColor': GameSettings.currentSkin.color.value,
