@@ -3652,10 +3652,12 @@ class _BattleScreenState extends State<BattleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final background = GameSettings.backgrounds.firstWhere(
+    final backgroundIndex = GameSettings.backgrounds.indexWhere(
       (item) => item.id == GameSettings.currentBackground,
-      orElse: () => GameSettings.backgrounds.first,
     );
+    final background = GameSettings.backgrounds[
+      backgroundIndex < 0 ? 0 : backgroundIndex
+    ];
     final skin = GameSettings.currentSkin;
     return Scaffold(
       body: Stack(
