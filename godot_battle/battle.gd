@@ -25,14 +25,19 @@ var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
 var camera: Camera3D
 var arena_material: StandardMaterial3D
+var selected_skin_color := Color(0.55, 0.16, 0.9)
+var selected_background_id := "forest"
+var music_player: AudioStreamPlayer
 
 func _ready() -> void:
     rng.randomize()
+    _read_launch_options()
     _build_world()
     _build_player()
     _build_enemies()
     _build_food()
     _build_hud()
+    _start_battle_music()
     _update_hud()
 
 func _build_world() -> void:
@@ -41,8 +46,11 @@ func _build_world() -> void:
     plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
     floor.mesh = plane
     arena_material = StandardMaterial3D.new()
-    arena_material.albedo_color = Color(0.055, 0.105, 0.13)
+    arena_material.albedo_color = Color.WHITE
     arena_material.roughness = 0.95
+    var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
+    if background_texture:
+        arena_material.albedo_texture = background_texture
     floor.material_override = arena_material
     floor.position.y = -0.15
     add_child(floor)
@@ -89,7 +97,7 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
 
-    var head := _make_sphere(0.72, Color(0.55, 0.16, 0.9))
+    var head := _make_sphere(0.72, selected_skin_color)
     head.name = "DragonHead"
     head.scale = Vector3(1.25, 0.9, 1.35)
     player.add_child(head)
@@ -116,7 +124,7 @@ func _build_player() -> void:
 func _add_player_segment() -> void:
     var index := player_segments.size()
     var radius := maxf(0.30, 0.48 - float(index) * 0.004)
-    var color := Color(0.43, 0.10, 0.78) if index % 2 == 0 else Color(0.68, 0.28, 0.95)
+    var color := selected_skin_color.lightened(0.10) if index % 2 == 0 else selected_skin_color.darkened(0.10)
     var segment := _make_sphere(radius, color)
     segment.name = "BodySegment_%03d" % index
     add_child(segment)
@@ -330,16 +338,16 @@ func _check_enemy_combat() -> void:
         if player.position.distance_to(root.position) > 1.35:
             continue
         var enemy_size: int = enemy["size"]
-        if enemy["roasted"] and player_segments.size() >= enemy_size:
+        if player_segments.size() >= enemy_size:
             root.queue_free()
             for part in enemy["segments"]:
                 part.queue_free()
-            score += enemy_size * 5
+            score += enemy_size * (7 if enemy["roasted"] else 5)
             for j in range(enemy_size):
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
-        elif player_segments.size() + 1 < enemy_size:
+        else:
             player.position = _random_world_position()
             player_path.clear()
             for j in range(120):
@@ -371,6 +379,63 @@ func _update_camera(delta: float) -> void:
     var target := player.position + Vector3(0, 24, 11)
     camera.position = camera.position.lerp(target, minf(1.0, delta * 3.5))
     camera.look_at(player.position, Vector3.UP)
+
+
+func _read_launch_options() -> void:
+    for argument in OS.get_cmdline_user_args():
+        if argument.begins_with("skin_color="):
+            selected_skin_color = Color.from_string(argument.trim_prefix("skin_color="), selected_skin_color)
+        elif argument.begins_with("background="):
+            selected_background_id = argument.trim_prefix("background=")
+
+func _background_file_for_id(background_id: String) -> String:
+    var files := {
+        "forest": "1.jpg",
+        "desert": "2.jpg",
+        "city": "3.jpg",
+        "night": "4.jpg",
+        "space": "5.jpg",
+        "ocean": "6.jpg",
+        "volcano": "6.jpg",
+        "iceworld": "5.jpg"
+    }
+    return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
+
+func _start_battle_music() -> void:
+    music_player = AudioStreamPlayer.new()
+    var generator := AudioStreamGenerator.new()
+    generator.mix_rate = 22050
+    generator.buffer_length = 2.0
+    music_player.stream = generator
+    music_player.volume_db = -15.0
+    add_child(music_player)
+    music_player.play()
+    var playback := music_player.get_stream_playback() as AudioStreamGeneratorPlayback
+    if playback == null:
+        return
+    var sample_rate := 22050.0
+    var pentatonic := [0, 2, 4, 7, 9]
+    var notes := [57, 64, 69, 71, 76, 81, 83, 88]
+    var sample_index := 0
+    while music_player.playing:
+        var frames := playback.get_frames_available()
+        for frame in range(frames):
+            var t := float(sample_index) / sample_rate
+            var beat := int(t * 2.0)
+            var note_index := pentatonic[(beat + (beat / 4) * 2) % pentatonic.size()]
+            var midi := notes[note_index % notes.size()] + (12 if (beat / 8) % 2 == 1 else 0)
+            var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
+            var phase := fmod(t * frequency, 1.0)
+            var pluck := exp(-fmod(t * 2.0, 1.0) * 5.0)
+            var zither := (sin(TAU * phase) + 0.32 * sin(TAU * phase * 2.0) + 0.12 * sin(TAU * phase * 3.0)) * pluck
+            var bass_frequency := 110.0 if beat % 4 == 0 else 82.4
+            var bass := sin(TAU * fmod(t * bass_frequency, 1.0)) * 0.18
+            var drum_phase := fmod(t * 2.0, 1.0)
+            var drum := sin(TAU * (55.0 + 90.0 * exp(-drum_phase * 18.0)) * t) * exp(-drum_phase * 13.0) if beat % 4 == 0 else 0.0
+            var sample := clampf(zither * 0.22 + bass + drum * 0.32, -0.85, 0.85)
+            playback.push_frame(Vector2(sample, sample))
+            sample_index += 1
+        await get_tree().process_frame
 
 func _update_hud() -> void:
     if hud_label:
