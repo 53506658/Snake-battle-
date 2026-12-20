@@ -113,16 +113,45 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
-    // Godot 4.7.2 Android engine used by the BATTLE mode.
+    // Godot Android library and its runtime dependencies.
     implementation("org.godotengine:godot:4.7.2.stable")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("androidx.core:core-splashscreen:1.2.0")
-
-    // Package the Godot project as Android assets so GodotApp can load it.
-    sourceSets["main"].assets.srcDir("$projectDir/../../godot_battle")
 
     // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
     // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
     add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
     add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
+}
+
+// Import Godot resources and copy only the Godot project + shared game assets
+// into the Android APK assets. No second APK and no manual editor export.
+val godotProjectDir = rootProject.projectDir.parentFile
+val godotEditor = file("/home/karim/Tools/Godot-4.7.2-32/Godot_v4.7.2-stable_linux.x86_32")
+
+tasks.register<Exec>("importGodotBattleResources") {
+    workingDir(godotProjectDir)
+    executable(godotEditor.absolutePath)
+    args("--headless", "--editor", "--path", godotProjectDir.absolutePath, "--quit")
+    doFirst {
+        if (!godotEditor.exists()) {
+            throw GradleException("Godot 4.7.2 executable not found: $godotEditor")
+        }
+    }
+}
+
+tasks.register<Sync>("syncGodotBattleAssets") {
+    dependsOn("importGodotBattleResources")
+    from(godotProjectDir) {
+        include("project.godot")
+        include("godot_battle/**")
+        include("assets/background/**")
+        include("assets/dragons/snake_dragon.glb")
+        include(".godot/**")
+    }
+    into(layout.projectDirectory.dir("src/main/assets"))
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("syncGodotBattleAssets")
 }
