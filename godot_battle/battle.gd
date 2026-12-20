@@ -30,6 +30,9 @@ var selected_background_id := "forest"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
 var flame_visual: MeshInstance3D
+var joystick_base: Panel
+var joystick_knob: Panel
+var extra_lives := 0
 
 func _ready() -> void:
     rng.randomize()
@@ -209,12 +212,44 @@ func _build_hud() -> void:
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
 
+    joystick_base = Panel.new()
+    joystick_base.anchor_left = 0.0
+    joystick_base.anchor_right = 0.0
+    joystick_base.anchor_top = 1.0
+    joystick_base.anchor_bottom = 1.0
+    joystick_base.offset_left = 24
+    joystick_base.offset_right = 144
+    joystick_base.offset_top = -152
+    joystick_base.offset_bottom = -32
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.03, 0.05, 0.08, 0.42)
+    base_style.border_color = Color(1, 1, 1, 0.42)
+    base_style.set_border_width_all(2)
+    base_style.set_corner_radius_all(60)
+    joystick_base.add_theme_stylebox_override("panel", base_style)
+    panel.add_child(joystick_base)
+
+    joystick_knob = Panel.new()
+    joystick_knob.position = Vector2(38, 38)
+    joystick_knob.size = Vector2(44, 44)
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.9, 0.94, 1.0, 0.82)
+    knob_style.set_corner_radius_all(24)
+    joystick_knob.add_theme_stylebox_override("panel", knob_style)
+    joystick_base.add_child(joystick_knob)
+
     var move_hint := Label.new()
     move_hint.text = "MOVE"
-    move_hint.position = Vector2(42, 0)
-    move_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    move_hint.position = Vector2(38, -118)
-    move_hint.add_theme_font_size_override("font_size", 17)
+    move_hint.anchor_left = 0.0
+    move_hint.anchor_right = 0.0
+    move_hint.anchor_top = 1.0
+    move_hint.anchor_bottom = 1.0
+    move_hint.offset_left = 44
+    move_hint.offset_right = 124
+    move_hint.offset_top = -28
+    move_hint.offset_bottom = -6
+    move_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    move_hint.add_theme_font_size_override("font_size", 13)
     move_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
     panel.add_child(move_hint)
 
@@ -259,9 +294,13 @@ func _input(event: InputEvent) -> void:
         elif not event.pressed and event.index == joystick_touch:
             joystick_touch = -1
             joystick_vector = Vector2.ZERO
+            if joystick_knob:
+                joystick_knob.position = Vector2(38, 38)
     elif event is InputEventScreenDrag and event.index == joystick_touch:
         var delta := event.position - joystick_origin
         joystick_vector = delta.limit_length(90.0) / 90.0
+        if joystick_knob:
+            joystick_knob.position = Vector2(38, 38) + joystick_vector * 34.0
     elif event is InputEventKey and event.pressed:
         if event.keycode == KEY_SPACE:
             flame_active = true
@@ -373,6 +412,13 @@ func _check_enemy_combat() -> void:
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
+        elif extra_lives > 0:
+            extra_lives -= 1
+            player.position = _random_world_position()
+            player.position.y = 0.0
+            player_path.clear()
+            for j in range(120):
+                player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
         else:
             player.position = _random_world_position()
             player.position.y = 0.0
@@ -416,6 +462,8 @@ func _read_launch_options() -> void:
             selected_background_id = argument.trim_prefix("background=")
         elif argument.begins_with("sound_enabled="):
             battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
+        elif argument.begins_with("extra_lives="):
+            extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
 
 func _background_file_for_id(background_id: String) -> String:
     var files := {
@@ -471,4 +519,4 @@ func _start_battle_music() -> void:
 
 func _update_hud() -> void:
     if hud_label:
-        hud_label.text = "BATTLE   SIZE %d   SCORE %d" % [player_segments.size(), score]
+        hud_label.text = "BATTLE   SIZE %d   SCORE %d   LIVES %d" % [player_segments.size(), score, extra_lives]
