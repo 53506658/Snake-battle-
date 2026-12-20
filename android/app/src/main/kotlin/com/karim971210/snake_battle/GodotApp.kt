@@ -11,6 +11,8 @@ class GodotApp : GodotActivity() {
         args.add("--")
         args.add("skin_color=#%06X".format(rgb))
         args.add("background=$background")
+        val soundEnabled = intent.getBooleanExtra("battle_sound_enabled", true)
+        args.add("sound_enabled=" + if (soundEnabled) "1" else "0")
         return args
     }
 }
