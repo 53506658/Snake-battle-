@@ -565,6 +565,17 @@ class _StartScreenState extends State<StartScreen> {
                 const SizedBox(height: 15),
                 _btn(
                   context,
+                  'BATTLE',
+                  Colors.deepOrange,
+                  Icons.local_fire_department,
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const BattleScreen()),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                _btn(
+                  context,
                   AdService.instance.isAdFreeActive
                       ? 'AD-FREE ACTIVE'
                       : 'WATCH AD • 1 HOUR NO ADS',
@@ -3594,6 +3605,153 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class BattleScreen extends StatefulWidget {
+  const BattleScreen({super.key});
+
+  @override
+  State<BattleScreen> createState() => _BattleScreenState();
+}
+
+class _BattleScreenState extends State<BattleScreen> {
+  static const MethodChannel _godotChannel =
+      MethodChannel('snake_battle/godot');
+  bool _launching = false;
+
+  Future<void> _launchBattle() async {
+    if (_launching) return;
+    setState(() => _launching = true);
+    try {
+      await _godotChannel.invokeMethod<void>('launchBattle', {
+        'skinId': GameSettings.currentSkinId,
+        'skinColor': GameSettings.currentSkin.color.value,
+        'backgroundId': GameSettings.currentBackground,
+        'soundEnabled': GameSettings.soundEnabled,
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not start BATTLE: ${error.message ?? error.code}')),
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Godot Android bridge is not available in this build.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _launching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background = GameSettings.backgrounds.firstWhere(
+      (item) => item.id == GameSettings.currentBackground,
+      orElse: () => GameSettings.backgrounds.first,
+    );
+    final skin = GameSettings.currentSkin;
+    return Scaffold(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            background.asset,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF10232E)),
+          ),
+          const ColoredBox(color: Color(0xB9000710)),
+          SafeArea(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'BATTLE ARENA',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const Spacer(),
+                const Icon(Icons.local_fire_department,
+                    color: Colors.deepOrangeAccent, size: 74),
+                const SizedBox(height: 12),
+                const Text(
+                  'DRAGON BATTLE',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Your shared shop selection: ${skin.name} • ${background.name}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: skin.color, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 26),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 58,
+                    child: ElevatedButton.icon(
+                      onPressed: _launching ? null : _launchBattle,
+                      icon: _launching
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.play_arrow),
+                      label: const Text(
+                        'ENTER 3D BATTLE',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.deepOrange,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Eat food • Grow • Roast smaller dragons • Survive',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+                const Spacer(),
+                SizedBox(
+                  height: 40,
+                  width: double.infinity,
+                  child: AdService.instance.buildBannerAd(context),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
