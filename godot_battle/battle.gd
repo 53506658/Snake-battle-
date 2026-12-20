@@ -39,6 +39,10 @@ var game_over := false
 func _ready() -> void:
     rng.randomize()
     _read_launch_options()
+    if get_tree().root.has_meta("battle_extra_lives_remaining"):
+        extra_lives = maxi(0, int(get_tree().root.get_meta("battle_extra_lives_remaining")))
+    else:
+        get_tree().root.set_meta("battle_extra_lives_remaining", extra_lives)
     lives = 1 + extra_lives
     _build_world()
     _build_player()
@@ -424,6 +428,8 @@ func _check_enemy_combat() -> void:
                 player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
         elif lives > 1:
             lives -= 1
+            extra_lives = maxi(0, lives - 1)
+            get_tree().root.set_meta("battle_extra_lives_remaining", extra_lives)
             _respawn_player()
         else:
             lives = 0
