@@ -3618,14 +3618,43 @@ class BattleScreen extends StatefulWidget {
   State<BattleScreen> createState() => _BattleScreenState();
 }
 
-class _BattleScreenState extends State<BattleScreen> {
+class _BattleScreenState extends State<BattleScreen>
+    with WidgetsBindingObserver {
   static const MethodChannel _godotChannel =
       MethodChannel('snake_battle/godot');
   bool _launching = false;
+  bool _inBattle = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_inBattle) return;
+    if (state == AppLifecycleState.resumed) {
+      _inBattle = false;
+      AdService.instance.setGameplayActive(false);
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      AdService.instance.setGameplayActive(true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_inBattle) AdService.instance.setGameplayActive(false);
+    super.dispose();
+  }
 
   Future<void> _launchBattle() async {
     if (_launching) return;
     setState(() => _launching = true);
+    _inBattle = true;
+    AdService.instance.setGameplayActive(true);
     try {
       await _godotChannel.invokeMethod<void>('launchBattle', {
         'skinId': GameSettings.currentSkinId,
@@ -3634,12 +3663,16 @@ class _BattleScreenState extends State<BattleScreen> {
         'soundEnabled': GameSettings.soundEnabled,
       });
     } on PlatformException catch (error) {
+      _inBattle = false;
+      AdService.instance.setGameplayActive(false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not start BATTLE: ${error.message ?? error.code}')),
         );
       }
     } on MissingPluginException {
+      _inBattle = false;
+      AdService.instance.setGameplayActive(false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Godot Android bridge is not available in this build.')),
