@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_skin_color", call.argument<Long>("skinColor") ?: 0xFF4CAF50L)
                             putExtra("battle_background_id", call.argument<String>("backgroundId") ?: "forest")
                             putExtra("battle_sound_enabled", call.argument<Boolean>("soundEnabled") ?: true)
+                            putExtra("battle_ad_free", call.argument<Boolean>("adFree") ?: false)
                         }
                         startActivity(intent)
                         result.success(null)
