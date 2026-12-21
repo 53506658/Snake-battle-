@@ -304,7 +304,7 @@ func _input(event: InputEvent) -> void:
             if joystick_knob:
                 joystick_knob.position = Vector2(38, 38)
     elif event is InputEventScreenDrag and event.index == joystick_touch:
-        var delta := event.position - joystick_origin
+        var delta: Vector2 = event.position - joystick_origin
         joystick_vector = delta.limit_length(90.0) / 90.0
         if joystick_knob:
             joystick_knob.position = Vector2(38, 38) + joystick_vector * 34.0
@@ -551,17 +551,17 @@ func _start_battle_music() -> void:
     if playback == null:
         return
     var sample_rate := 22050.0
-    var pentatonic := [0, 2, 4, 7, 9]
-    var notes := [57, 64, 69, 71, 76, 81, 83, 88]
+    var pentatonic: Array[int] = [0, 2, 4, 7, 9]
+    var notes: Array[int] = [57, 64, 69, 71, 76, 81, 83, 88]
     var sample_index := 0
     while music_player.playing:
         var frames := playback.get_frames_available()
         for frame in range(frames):
             var t := float(sample_index) / sample_rate
             var beat := int(t * 2.0)
-            var phrase_step := beat + floori(float(beat) / 4.0) * 2
-            var note_index := pentatonic[phrase_step % pentatonic.size()]
-            var midi := notes[note_index % notes.size()] + (12 if (beat / 8) % 2 == 1 else 0)
+            var phrase_step: int = beat + floori(float(beat) / 4.0) * 2
+            var note_index: int = pentatonic[phrase_step % pentatonic.size()]
+            var midi: int = notes[note_index % notes.size()] + (12 if floori(float(beat) / 8.0) % 2 == 1 else 0]
             var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
             var phase := fmod(t * frequency, 1.0)
             var pluck := exp(-fmod(t * 2.0, 1.0) * 5.0)
