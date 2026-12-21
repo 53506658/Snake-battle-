@@ -155,6 +155,16 @@ tasks.register<Sync>("syncGodotBattleAssets") {
         include(".godot/**")
     }
     into(layout.projectDirectory.dir("src/main/assets"))
+    // Godot scans the Android project during import and may create .import
+    // sidecars beside Android launcher resources. Android's resource merger
+    // rejects those files, so remove only the generated sidecars after sync.
+    doLast {
+        fileTree(layout.projectDirectory.dir("src/main/res")) {
+            include("**/*.import")
+        }.files.forEach { generatedFile ->
+            generatedFile.delete()
+        }
+    }
 }
 
 tasks.named("preBuild").configure {
