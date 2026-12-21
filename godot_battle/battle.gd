@@ -561,7 +561,7 @@ func _start_battle_music() -> void:
             var beat := int(t * 2.0)
             var phrase_step: int = beat + floori(float(beat) / 4.0) * 2
             var note_index: int = pentatonic[phrase_step % pentatonic.size()]
-            var midi: int = notes[note_index % notes.size()] + (12 if floori(float(beat) / 8.0) % 2 == 1 else 0]
+            var midi: int = notes[note_index % notes.size()] + (12 if floori(float(beat) / 8.0) % 2 == 1 else 0)
             var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
             var phase := fmod(t * frequency, 1.0)
             var pluck := exp(-fmod(t * 2.0, 1.0) * 5.0)
