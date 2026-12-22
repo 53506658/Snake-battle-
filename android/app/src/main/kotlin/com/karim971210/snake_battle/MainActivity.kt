@@ -28,6 +28,8 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_skin_id", call.argument<String>("skinId") ?: "default")
                             putExtra("battle_skin_color", call.argument<Long>("skinColor") ?: 0xFF4CAF50L)
                             putExtra("battle_background_id", call.argument<String>("backgroundId") ?: "forest")
+                            putExtra("battle_dragon_id", call.argument<String>("dragonId") ?: "wyvern")
+                            putExtra("battle_music_id", call.argument<String>("musicId") ?: "dragon_dance")
                             putExtra("battle_sound_enabled", call.argument<Boolean>("soundEnabled") ?: true)
                             putExtra("battle_ad_allowed", call.argument<Boolean>("adAllowed") ?: false)
                             putExtra("battle_extra_lives", call.argument<Int>("extraLives") ?: 0)
