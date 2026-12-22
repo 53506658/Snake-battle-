@@ -51,11 +51,15 @@ func _ready() -> void:
 func _build_world() -> void:
     var floor := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(WORLD_SIZE, WORLD_SIZE)
+    # Extend the arena floor beyond the playable limits so the camera
+    # never reveals the empty world background at the screen edges.
+    plane.size = Vector2(WORLD_SIZE * 2.0, WORLD_SIZE * 2.0)
     floor.mesh = plane
     arena_material = StandardMaterial3D.new()
     arena_material.albedo_color = Color.WHITE
     arena_material.roughness = 0.95
+    arena_material.texture_repeat = BaseMaterial3D.TEXTURE_REPEAT_ENABLED
+    arena_material.uv1_scale = Vector3(2.0, 2.0, 1.0)
     var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
     if background_texture:
         arena_material.albedo_texture = background_texture
