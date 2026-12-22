@@ -10,7 +10,8 @@ const FLAME_COOLDOWN := 2.0
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
-var player_segments: Array[MeshInstance3D] = []
+var player_segments: Array[int] = []
+var player_body_mesh: MeshInstance3D
 var player_path: Array[Vector3] = []
 var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
@@ -27,6 +28,7 @@ var score := 0
 var hud_label: Label
 var camera: Camera3D
 var arena_material: StandardMaterial3D
+var dragon_body_material: StandardMaterial3D
 var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
 var battle_sound_enabled := true
@@ -117,6 +119,7 @@ func _build_player() -> void:
         dragon_visual.scale = Vector3.ONE * 0.85
         player.add_child(dragon_visual)
         _tint_dragon_head(dragon_visual, selected_skin_color)
+        _hide_embedded_dragon_body(dragon_visual)
     else:
         var fallback_head := _make_sphere(0.72, selected_skin_color)
         fallback_head.scale = Vector3(1.25, 0.9, 1.35)
@@ -125,21 +128,16 @@ func _build_player() -> void:
 
     for i in range(10):
         _add_player_segment()
-        if dragon_scene:
-            player_segments[i].visible = false
 
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
+    player_body_mesh = _create_dragon_body_mesh(selected_skin_color)
+    _update_dragon_body(player_body_mesh, player_path, 5.2, 0.48)
 
 func _add_player_segment() -> void:
-    var index := player_segments.size()
-    var radius := maxf(0.30, 0.48 - float(index) * 0.004)
-    var color := selected_skin_color.lightened(0.10) if index % 2 == 0 else selected_skin_color.darkened(0.10)
-    var segment := _make_sphere(radius, color)
-    segment.name = "BodySegment_%03d" % index
-    add_child(segment)
-    player_segments.append(segment)
+    # Logical growth only. The visible body is one continuous procedural mesh.
+    player_segments.append(player_segments.size())
 
 func _build_enemies() -> void:
     for i in range(BOT_COUNT):
@@ -155,11 +153,9 @@ func _build_enemies() -> void:
             dragon_visual.scale = Vector3.ONE * 0.78
             root.add_child(dragon_visual)
             _tint_dragon_head(dragon_visual, color)
+            _hide_embedded_dragon_body(dragon_visual)
             for j in range(5 + i % 4):
-                var part := _make_sphere(0.38, color.darkened(float(j) * 0.025))
-                part.visible = false
-                add_child(part)
-                segments.append(part)
+                segments.append(j)
         else:
             var head := _make_sphere(0.62, color)
             head.position.y = 0.48
@@ -172,6 +168,7 @@ func _build_enemies() -> void:
         enemies.append({
             "root": root,
             "segments": segments,
+            "body_mesh": _create_dragon_body_mesh(color),
             "path": [root.position + Vector3(0, 0.48, 0)],
             "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
             "roasted": false,
@@ -246,6 +243,88 @@ func _make_flame_button(parent: Control) -> void:
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
+
+func _hide_embedded_dragon_body(node: Node) -> void:
+    # The source GLB contains decorative spherical body pieces. Hide them:
+    # the runtime replaces them with a single smooth, connected tube mesh.
+    for child in node.get_children():
+        if child is GeometryInstance3D:
+            var part_name := String(child.name)
+            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
+                child.visible = false
+        _hide_embedded_dragon_body(child)
+
+func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
+    var body := MeshInstance3D.new()
+    body.name = "ContinuousDragonBody"
+    body.mesh = ArrayMesh.new()
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color.lightened(0.08)
+    material.roughness = 0.48
+    material.metallic = 0.08
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    body.material_override = material
+    add_child(body)
+    return body
+
+func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, base_radius: float) -> void:
+    if not is_instance_valid(body) or path.size() < 2:
+        return
+    var samples: Array[Vector3] = []
+    var spacing := 0.20
+    var target_distance := 0.92
+    var travelled := 0.0
+    for i in range(1, path.size()):
+        var from_point: Vector3 = path[i - 1]
+        var to_point: Vector3 = path[i]
+        var segment_length := from_point.distance_to(to_point)
+        if segment_length < 0.0001:
+            continue
+        while target_distance <= travelled + segment_length and target_distance <= body_length + 0.92:
+            var blend := (target_distance - travelled) / segment_length
+            samples.append(from_point.lerp(to_point, blend))
+            target_distance += spacing
+        travelled += segment_length
+    if samples.size() < 2:
+        return
+
+    const SIDES := 10
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var indices := PackedInt32Array()
+    for ring in range(samples.size()):
+        var previous := samples[maxi(0, ring - 1)]
+        var following := samples[mini(samples.size() - 1, ring + 1)]
+        var tangent := (previous - following).normalized()
+        if tangent.length_squared() < 0.001:
+            tangent = Vector3.FORWARD
+        var side := tangent.cross(Vector3.UP).normalized()
+        if side.length_squared() < 0.001:
+            side = Vector3.RIGHT
+        var up := side.cross(tangent).normalized()
+        var progress := float(ring) / float(maxi(1, samples.size() - 1))
+        var radius := base_radius * (1.0 - 0.68 * progress)
+        for side_index in range(SIDES):
+            var angle := TAU * float(side_index) / float(SIDES)
+            var radial := (side * cos(angle) + up * sin(angle)).normalized()
+            vertices.append(samples[ring] + radial * radius)
+            normals.append(radial)
+    for ring in range(samples.size() - 1):
+        for side_index in range(SIDES):
+            var next_side := (side_index + 1) % SIDES
+            var a := ring * SIDES + side_index
+            var b := ring * SIDES + next_side
+            var c := (ring + 1) * SIDES + side_index
+            var d := (ring + 1) * SIDES + next_side
+            indices.append_array(PackedInt32Array([a, b, c, b, d, c]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var mesh := body.mesh as ArrayMesh
+    mesh.clear_surfaces()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 func _tint_dragon_head(root: Node, color: Color) -> void:
     var head_material := StandardMaterial3D.new()
@@ -333,8 +412,9 @@ func _fire_flame() -> void:
         var enemy: Dictionary = enemies[roasted_indices[i]]
         var root: Node3D = enemy["root"]
         root.queue_free()
-        for part in enemy["segments"]:
-            part.queue_free()
+        var body_mesh: MeshInstance3D = enemy["body_mesh"]
+        if is_instance_valid(body_mesh):
+            body_mesh.queue_free()
         score += int(enemy["size"]) * 7
         for j in range(int(enemy["size"])):
             _add_player_segment()
@@ -466,12 +546,7 @@ func _update_player(delta: float) -> void:
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
-    for i in range(player_segments.size()):
-        var path_index := mini((i + 1) * 5, player_path.size() - 1)
-        var target: Vector3 = player_path[path_index]
-        player_segments[i].position = player_segments[i].position.lerp(target, minf(1.0, delta * 14.0))
-        var scale_factor := 1.0 - minf(0.24, float(i) * 0.008)
-        player_segments[i].scale = Vector3.ONE * scale_factor
+    _update_dragon_body(player_body_mesh, player_path, maxf(5.2, float(player_segments.size()) * 0.43), 0.48)
 
 
 func _update_enemies(delta: float) -> void:
@@ -493,9 +568,8 @@ func _update_enemies(delta: float) -> void:
             path.pop_back()
         enemy["path"] = path
         var parts: Array = enemy["segments"]
-        for i in range(parts.size()):
-            var pindex := mini((i + 1) * 5, path.size() - 1)
-            parts[i].position = parts[i].position.lerp(path[pindex], minf(1.0, delta * 12.0))
+        var body_mesh: MeshInstance3D = enemy["body_mesh"]
+        _update_dragon_body(body_mesh, path, maxf(3.4, float(parts.size()) * 0.43), 0.43)
 
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
@@ -516,8 +590,9 @@ func _check_enemy_combat() -> void:
         var enemy_size: int = enemy["size"]
         if player_segments.size() >= enemy_size:
             root.queue_free()
-            for part in enemy["segments"]:
-                part.queue_free()
+            var body_mesh: MeshInstance3D = enemy["body_mesh"]
+            if is_instance_valid(body_mesh):
+                body_mesh.queue_free()
             score += enemy_size * (7 if enemy["roasted"] else 5)
             for j in range(enemy_size):
                 _add_player_segment()
@@ -537,7 +612,7 @@ func _spawn_enemy() -> void:
     root.position = _random_world_position()
     var color := Color.from_hsv(rng.randf(), 0.78, 0.95)
     var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
-    var parts: Array[MeshInstance3D] = []
+    var parts: Array[int] = []
     var count := rng.randi_range(5, 14)
     if dragon_scene:
         var dragon_visual := dragon_scene.instantiate() as Node3D
@@ -545,11 +620,9 @@ func _spawn_enemy() -> void:
         dragon_visual.scale = Vector3.ONE * 0.78
         root.add_child(dragon_visual)
         _tint_dragon_head(dragon_visual, color)
+        _hide_embedded_dragon_body(dragon_visual)
         for i in range(count):
-            var part := _make_sphere(0.38, color.darkened(float(i) * 0.02))
-            part.visible = false
-            add_child(part)
-            parts.append(part)
+            parts.append(i)
     else:
         root.add_child(_make_sphere(0.62, color))
         for i in range(count):
@@ -559,6 +632,7 @@ func _spawn_enemy() -> void:
     enemies.append({
         "root": root,
         "segments": parts,
+        "body_mesh": _create_dragon_body_mesh(color),
         "path": [root.position + Vector3(0, 0.48, 0)],
         "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
         "roasted": false,
