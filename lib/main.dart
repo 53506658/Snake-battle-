@@ -3582,7 +3582,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _showSkins ? GameSettings.skins : GameSettings.backgrounds;
+    final List<dynamic> items = switch (_storeTab) { 0 => GameSettings.skins, 1 => GameSettings.backgrounds, 2 => GameSettings.battleDragons, _ => GameSettings.battleMusic };
 
     return Scaffold(
       appBar: AppBar(
@@ -3613,46 +3613,17 @@ class _StoreScreenState extends State<StoreScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor:
-                            _showSkins ? Colors.white : Colors.white70,
-                        backgroundColor: _showSkins
-                            ? Colors.green.shade700
-                            : Colors.transparent,
-                        side: const BorderSide(color: Colors.white24),
-                      ),
-                      onPressed: () => setState(() => _showSkins = true),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Skins'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor:
-                            !_showSkins ? Colors.white : Colors.white70,
-                        backgroundColor: !_showSkins
-                            ? Colors.green.shade700
-                            : Colors.transparent,
-                        side: const BorderSide(color: Colors.white24),
-                      ),
-                      onPressed: () => setState(() => _showSkins = false),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Backgrounds'),
-                      ),
-                    ),
-                  ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Row(children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(width: 5),
+                  Expanded(child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10), foregroundColor: _storeTab == i ? Colors.white : Colors.white70, backgroundColor: _storeTab == i ? Colors.green.shade700 : Colors.transparent, side: const BorderSide(color: Colors.white24)),
+                    onPressed: () => setState(() => _storeTab = i),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(['COLORS', 'WORLDS', 'DRAGONS', 'MUSIC'][i])),
+                  )),
                 ],
-              ),
+              ]),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -3678,7 +3649,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
-                        _showSkins ? 'Skins' : 'Backgrounds',
+                        ['Colors', 'Backgrounds', 'Dragons', 'Music'][_storeTab],
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 16,
@@ -3698,10 +3669,12 @@ class _StoreScreenState extends State<StoreScreen> {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 children: items.map((item) {
-                  if (_showSkins) {
-                    return _buildSkinCard(item as SnakeSkin);
+                  switch (_storeTab) {
+                    case 0: return _buildSkinCard(item as SnakeSkin);
+                    case 1: return _buildBackgroundCard(item as BackgroundPack);
+                    case 2: return _buildDragonCard(item as BattleDragonPack);
+                    default: return _buildMusicCard(item as BattleMusicPack);
                   }
-                  return _buildBackgroundCard(item as BackgroundPack);
                 }).toList(),
               ),
             ),
