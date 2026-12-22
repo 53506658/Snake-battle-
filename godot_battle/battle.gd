@@ -788,8 +788,9 @@ func _fire_flame() -> void:
     _update_hud()
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
-    const PAD_SIZE := 120.0
-    const KNOB_SIZE := 52.0
+    # Larger, thumb-friendly Battle controls matching the original game's feel.
+    const PAD_SIZE := 160.0
+    const KNOB_SIZE := 70.0
     var pad := Control.new()
     pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
     pad.anchor_top = 1.0
@@ -797,15 +798,15 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     if turbo_pad:
         pad.anchor_left = 0.0
         pad.anchor_right = 0.0
-        pad.offset_left = 25
-        pad.offset_right = 25 + PAD_SIZE
+        pad.offset_left = 22
+        pad.offset_right = 22 + PAD_SIZE
     else:
         pad.anchor_left = 1.0
         pad.anchor_right = 1.0
-        pad.offset_left = -25 - PAD_SIZE
-        pad.offset_right = -25
-    pad.offset_top = -150
-    pad.offset_bottom = -30
+        pad.offset_left = -22 - PAD_SIZE
+        pad.offset_right = -22
+    pad.offset_top = -184
+    pad.offset_bottom = -24
     pad.mouse_filter = Control.MOUSE_FILTER_STOP
     parent.add_child(pad)
 
@@ -816,7 +817,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     base_style.bg_color = Color(0.02, 0.025, 0.035, 0.42)
     base_style.border_color = Color(1, 1, 1, 0.48)
     base_style.set_border_width_all(2)
-    base_style.set_corner_radius_all(60)
+    base_style.set_corner_radius_all(PAD_SIZE * 0.5)
     base.add_theme_stylebox_override("panel", base_style)
     pad.add_child(base)
 
@@ -828,7 +829,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     knob_style.bg_color = Color(0.82, 0.9, 0.95, 0.96)
     knob_style.border_color = Color.WHITE
     knob_style.set_border_width_all(2)
-    knob_style.set_corner_radius_all(26)
+    knob_style.set_corner_radius_all(KNOB_SIZE * 0.5)
     knob.add_theme_stylebox_override("panel", knob_style)
     pad.add_child(knob)
 
@@ -856,7 +857,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
             if displacement.length() > travel:
                 displacement = displacement.normalized() * travel
             knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5) + displacement
-            if displacement.length() > 5.0:
+            if displacement.length() > 4.0:
                 var heading := Vector3(displacement.x, 0, displacement.y).normalized()
                 if turbo_pad:
                     turbo_joystick_direction = heading
@@ -896,13 +897,14 @@ func _update_player(delta: float) -> void:
     )
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    direction = direction.lerp(desired_direction, minf(1.0, delta * 5.0)).normalized()
+    var steering_blend := 1.0 - exp(-14.0 * delta)
+    direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.5 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     var target_yaw := atan2(-direction.x, -direction.z)
-    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, minf(1.0, delta * 9.0))
+    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-12.0 * delta))
     if player_dragon_visual:
         var grown_length := 0.90 + maxf(0.0, float(player_segments.size() - 10)) * 0.016
         player_dragon_visual.scale = Vector3(0.90, 0.90, grown_length)
