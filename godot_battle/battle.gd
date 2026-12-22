@@ -70,36 +70,44 @@ func _ready() -> void:
     _update_hud()
 
 func _build_world() -> void:
+    # A gently rolling, fully 3D terrain replaces the single flat background card.
     var floor := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    # Extend the arena floor beyond the playable limits so the camera
-    # never reveals the empty world background at the screen edges.
-    plane.size = Vector2(WORLD_SIZE * 2.0, WORLD_SIZE * 2.0)
-    floor.mesh = plane
+    floor.name = "Procedural3DTerrain"
+    floor.mesh = _create_terrain_mesh()
     arena_material = StandardMaterial3D.new()
-    arena_material.albedo_color = Color.WHITE
-    arena_material.roughness = 0.95
+    arena_material.albedo_color = Color(0.82, 0.88, 0.78)
+    arena_material.roughness = 0.98
     arena_material.texture_repeat = true
-    arena_material.uv1_scale = Vector3(2.0, 2.0, 1.0)
+    arena_material.uv1_scale = Vector3(5.0, 5.0, 1.0)
     var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
     if background_texture:
         arena_material.albedo_texture = background_texture
     floor.material_override = arena_material
     floor.position.y = -0.15
     add_child(floor)
+    _build_3d_environment_props()
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
     sun.light_energy = 1.35
+    sun.shadow_enabled = true
     add_child(sun)
 
     var world_env := WorldEnvironment.new()
     var environment := Environment.new()
-    environment.background_mode = Environment.BG_COLOR
-    environment.background_color = Color(0.025, 0.045, 0.09)
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.12, 0.24, 0.38)
+    sky_material.sky_horizon_color = Color(0.62, 0.72, 0.78)
+    sky_material.ground_bottom_color = Color(0.07, 0.09, 0.08)
+    sky_material.ground_horizon_color = Color(0.35, 0.40, 0.36)
+    sky.sky_material = sky_material
+    environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.52, 0.62, 0.82)
-    environment.ambient_light_energy = 0.8
+    environment.ambient_light_color = Color(0.62, 0.68, 0.76)
+    environment.ambient_light_energy = 0.85
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
 
@@ -107,7 +115,147 @@ func _build_world() -> void:
     camera.position = Vector3(0, 25, 12)
     camera.rotation_degrees = Vector3(-64, 0, 0)
     camera.current = true
+    camera.far = 260.0
     add_child(camera)
+
+func _terrain_height(x: float, z: float) -> float:
+    var edge := maxf(absf(x), absf(z))
+    var ridge := pow(clampf((edge - 112.0) / 68.0, 0.0, 1.0), 2.0) * 5.5
+    var rolling := sin(x * 0.035) * cos(z * 0.028) * 0.20
+    return ridge + rolling
+
+func _create_terrain_mesh() -> ArrayMesh:
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    const GRID := 84
+    const HALF := 180.0
+    const STEP := (HALF * 2.0) / float(GRID)
+    for z_index in range(GRID):
+        for x_index in range(GRID):
+            var x0 := -HALF + float(x_index) * STEP
+            var x1 := x0 + STEP
+            var z0 := -HALF + float(z_index) * STEP
+            var z1 := z0 + STEP
+            var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
+            var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
+            var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
+            var p11 := Vector3(x1, _terrain_height(x1, z1), z1)
+            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index) / 8.0))
+            surface.add_vertex(p00)
+            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index) / 8.0))
+            surface.add_vertex(p10)
+            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index + 1) / 8.0))
+            surface.add_vertex(p01)
+            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index) / 8.0))
+            surface.add_vertex(p10)
+            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index + 1) / 8.0))
+            surface.add_vertex(p11)
+            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index + 1) / 8.0))
+            surface.add_vertex(p01)
+    surface.generate_normals()
+    return surface.commit()
+
+func _add_multimesh_props(mesh: Mesh, material: Material, transforms: Array[Transform3D], node_name: String) -> void:
+    if transforms.is_empty():
+        return
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.mesh = mesh
+    multi.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        multi.set_instance_transform(i, transforms[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = node_name
+    instance.multimesh = multi
+    instance.material_override = material
+    add_child(instance)
+
+func _build_3d_environment_props() -> void:
+    var trunks: Array[Transform3D] = []
+    var crowns: Array[Transform3D] = []
+    var rocks: Array[Transform3D] = []
+    var structures: Array[Transform3D] = []
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.16
+    trunk_mesh.bottom_radius = 0.25
+    trunk_mesh.height = 2.8
+    trunk_mesh.radial_segments = 7
+    var crown_mesh := ConeMesh.new()
+    crown_mesh.bottom_radius = 1.25
+    crown_mesh.height = 3.4
+    crown_mesh.radial_segments = 7
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radial_segments = 7
+    rock_mesh.rings = 5
+    var building_mesh := BoxMesh.new()
+    var crystal_mesh := ConeMesh.new()
+    crystal_mesh.bottom_radius = 0.9
+    crystal_mesh.height = 3.8
+    crystal_mesh.radial_segments = 6
+
+    var trunk_material := StandardMaterial3D.new()
+    trunk_material.albedo_color = Color(0.24, 0.12, 0.055)
+    trunk_material.roughness = 1.0
+    var crown_material := StandardMaterial3D.new()
+    crown_material.albedo_color = Color(0.10, 0.32, 0.12)
+    crown_material.roughness = 0.92
+    var rock_material := StandardMaterial3D.new()
+    rock_material.albedo_color = Color(0.34, 0.37, 0.36)
+    rock_material.roughness = 1.0
+    var structure_material := StandardMaterial3D.new()
+    structure_material.albedo_color = Color(0.36, 0.43, 0.49)
+    structure_material.roughness = 0.88
+    var crystal_material := StandardMaterial3D.new()
+    crystal_material.albedo_color = Color(0.25, 0.62, 0.78)
+    crystal_material.metallic = 0.22
+    crystal_material.roughness = 0.28
+    crystal_material.emission_enabled = selected_background_id in ["night", "space", "iceworld"]
+    crystal_material.emission = Color(0.08, 0.28, 0.55)
+    crystal_material.emission_energy_multiplier = 0.65
+
+    var forest_theme := selected_background_id == "forest"
+    var city_theme := selected_background_id == "city"
+    var crystal_theme := selected_background_id in ["night", "space", "iceworld"]
+    var prop_count := 76
+    if city_theme:
+        prop_count = 38
+    for i in range(prop_count):
+        var x := rng.randf_range(-166.0, 166.0)
+        var z := rng.randf_range(-166.0, 166.0)
+        if Vector2(x, z).length() < 19.0:
+            x += 27.0 if x >= 0.0 else -27.0
+            z += 27.0 if z >= 0.0 else -27.0
+        var ground_y := _terrain_height(x, z) - 0.12
+        var position := Vector3(x, ground_y, z)
+        if forest_theme:
+            var trunk_height := rng.randf_range(0.82, 1.2)
+            trunks.append(Transform3D(Basis().scaled(Vector3.ONE * trunk_height), position + Vector3.UP * 1.35))
+            crowns.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6)))
+        elif city_theme:
+            var height := rng.randf_range(2.2, 7.5)
+            structures.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(1.3, 2.7), height, rng.randf_range(1.3, 2.7))), position + Vector3.UP * height * 0.5))
+        elif crystal_theme:
+            var height_scale := rng.randf_range(0.65, 1.5)
+            structures.append(Transform3D(Basis().scaled(Vector3.ONE * height_scale), position + Vector3.UP * 1.6))
+        else:
+            var rock_scale := Vector3(rng.randf_range(0.9, 2.3), rng.randf_range(0.55, 1.5), rng.randf_range(0.8, 2.0))
+            rocks.append(Transform3D(Basis().scaled(rock_scale), position + Vector3.UP * 0.45))
+            if selected_background_id == "desert" and i % 5 == 0:
+                trunks.append(Transform3D(Basis().scaled(Vector3(0.42, 1.6, 0.42)), position + Vector3.UP * 1.0))
+
+    if forest_theme:
+        _add_multimesh_props(trunk_mesh, trunk_material, trunks, "ForestTreeTrunks")
+        _add_multimesh_props(crown_mesh, crown_material, crowns, "ForestTreeCanopies")
+    elif city_theme:
+        _add_multimesh_props(building_mesh, structure_material, structures, "DistantCityBuildings")
+    elif crystal_theme:
+        _add_multimesh_props(crystal_mesh, crystal_material, structures, "CrystalRockFormations")
+    else:
+        _add_multimesh_props(rock_mesh, rock_material, rocks, "ScatteredRockFormations")
+        if selected_background_id == "desert":
+            var cactus_material := StandardMaterial3D.new()
+            cactus_material.albedo_color = Color(0.16, 0.40, 0.18)
+            _add_multimesh_props(trunk_mesh, cactus_material, trunks, "DesertCacti")
 
 func _make_sphere(radius: float, color: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
