@@ -125,6 +125,10 @@ echo "[4/4] Validation"
 find "$BASE" -type f -printf '%p %s bytes\n' | sort
 echo "Download stage finished. Music and Flame FX ZIPs still require itch.io's free checkout."
 echo "Uploading downloaded Battle assets to GitHub..."
+if ! git diff --cached --quiet; then
+  echo "ERROR: the Git index already contains staged changes. Commit or unstage them first; nothing will be uploaded."
+  exit 1
+fi
 git add "$BASE"
 if ! git diff --cached --quiet; then
   git commit -m "Add downloaded Battle dragon models and audio assets"
