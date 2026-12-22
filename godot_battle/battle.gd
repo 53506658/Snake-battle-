@@ -35,7 +35,7 @@ var selected_background_id := "forest"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
 var fire_player: AudioStreamPlayer
-const PLAYER_DRAGON_MODEL := "res://godot_battle/assets/external/dragons/pack1/dragons/eastern-dragon.glb"
+const PLAYER_DRAGON_MODEL := "res://godot_battle/assets/external/dragons/pack1/dragons/wyvern.glb"
 const ENEMY_DRAGON_MODELS := [
     "res://godot_battle/assets/external/dragons/pack1/dragons/fire-dragon.glb",
     "res://godot_battle/assets/external/dragons/pack1/dragons/ice-dragon.glb",
