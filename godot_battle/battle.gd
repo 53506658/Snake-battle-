@@ -146,7 +146,7 @@ func _build_enemies() -> void:
         root.position = _random_world_position()
         var color := Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95)
         var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
-        var segments: Array[MeshInstance3D] = []
+        var segments: Array[int] = []
         if dragon_scene:
             var dragon_visual := dragon_scene.instantiate() as Node3D
             dragon_visual.name = "EnemyChineseDragon"
@@ -157,14 +157,12 @@ func _build_enemies() -> void:
             for j in range(5 + i % 4):
                 segments.append(j)
         else:
-            var head := _make_sphere(0.62, color)
-            head.position.y = 0.48
-            head.scale = Vector3(1.2, 0.9, 1.25)
-            root.add_child(head)
+            var fallback_head := _make_sphere(0.62, color)
+            fallback_head.position.y = 0.48
+            fallback_head.scale = Vector3(1.2, 0.9, 1.25)
+            root.add_child(fallback_head)
             for j in range(5 + i % 4):
-                var part := _make_sphere(0.38, color.darkened(float(j) * 0.025))
-                add_child(part)
-                segments.append(part)
+                segments.append(j)
         enemies.append({
             "root": root,
             "segments": segments,
@@ -624,11 +622,11 @@ func _spawn_enemy() -> void:
         for i in range(count):
             parts.append(i)
     else:
-        root.add_child(_make_sphere(0.62, color))
+        var fallback_head := _make_sphere(0.62, color)
+        fallback_head.position.y = 0.48
+        root.add_child(fallback_head)
         for i in range(count):
-            var part := _make_sphere(0.38, color.darkened(float(i) * 0.02))
-            add_child(part)
-            parts.append(part)
+            parts.append(i)
     enemies.append({
         "root": root,
         "segments": parts,
