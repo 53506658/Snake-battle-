@@ -206,15 +206,90 @@ func _build_food() -> void:
     for i in range(FOOD_LIMIT):
         _spawn_food()
 
+func _fruit_piece(parent: Node3D, mesh: Mesh, color: Color, piece_name: String) -> MeshInstance3D:
+    var piece := MeshInstance3D.new()
+    piece.name = piece_name
+    piece.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.68
+    material.metallic = 0.0
+    piece.material_override = material
+    parent.add_child(piece)
+    return piece
+
+func _make_fruit() -> Node3D:
+    var fruit := Node3D.new()
+    fruit.name = "LargeFruit"
+    var kind := rng.randi_range(0, 3)
+    var body_mesh := SphereMesh.new()
+    body_mesh.radial_segments = 20
+    body_mesh.rings = 14
+    var body: MeshInstance3D
+    if kind == 0:
+        # Red apple: broad, slightly flattened, with a visible green leaf.
+        body_mesh.radius = 0.72
+        body_mesh.height = 1.22
+        body = _fruit_piece(fruit, body_mesh, Color(0.88, 0.055, 0.035), "RedApple")
+        body.scale = Vector3(1.0, 0.88, 1.0)
+        var stem_mesh := CylinderMesh.new()
+        stem_mesh.top_radius = 0.045
+        stem_mesh.bottom_radius = 0.055
+        stem_mesh.height = 0.24
+        var stem := _fruit_piece(fruit, stem_mesh, Color(0.25, 0.12, 0.045), "AppleStem")
+        stem.position.y = 0.65
+        var leaf_mesh := SphereMesh.new()
+        leaf_mesh.radius = 0.23
+        leaf_mesh.height = 0.10
+        var leaf := _fruit_piece(fruit, leaf_mesh, Color(0.12, 0.48, 0.08), "AppleLeaf")
+        leaf.position = Vector3(0.20, 0.72, 0.0)
+        leaf.rotation.z = -0.45
+        leaf.scale = Vector3(1.35, 0.55, 0.65)
+    elif kind == 1:
+        # Orange: large round citrus fruit with a small green crown.
+        body_mesh.radius = 0.68
+        body_mesh.height = 1.30
+        body = _fruit_piece(fruit, body_mesh, Color(1.0, 0.38, 0.025), "Orange")
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 0.13
+        crown_mesh.height = 0.08
+        var crown := _fruit_piece(fruit, crown_mesh, Color(0.18, 0.43, 0.06), "OrangeCrown")
+        crown.position.y = 0.67
+    elif kind == 2:
+        # Strawberry: tapered red berry with green leaves at the top.
+        body_mesh.radius = 0.58
+        body_mesh.height = 1.30
+        body = _fruit_piece(fruit, body_mesh, Color(0.91, 0.035, 0.075), "Strawberry")
+        body.scale = Vector3(0.86, 1.0, 0.86)
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 0.25
+        crown_mesh.height = 0.12
+        var crown := _fruit_piece(fruit, crown_mesh, Color(0.12, 0.48, 0.055), "StrawberryLeaves")
+        crown.position.y = 0.62
+        crown.scale = Vector3(1.4, 0.42, 1.4)
+    else:
+        # Banana: a chunky curved yellow fruit built from overlapping segments.
+        for i in range(5):
+            var t := float(i) / 4.0
+            var segment_mesh := CapsuleMesh.new()
+            segment_mesh.radius = 0.25
+            segment_mesh.height = 0.48
+            var segment := _fruit_piece(fruit, segment_mesh, Color(1.0, 0.78, 0.08), "BananaSegment_%d" % i)
+            segment.position = Vector3((t - 0.5) * 1.45, 0.18 + sin(t * PI) * 0.38, 0.0)
+            segment.rotation.z = -0.55 + t * 1.1
+            segment.scale = Vector3(0.9, 1.0, 0.9)
+        var tip_mesh := SphereMesh.new()
+        tip_mesh.radius = 0.12
+        tip_mesh.height = 0.18
+        var tip := _fruit_piece(fruit, tip_mesh, Color(0.30, 0.18, 0.06), "BananaTip")
+        tip.position = Vector3(-0.82, 0.18, 0.0)
+    fruit.position = _random_world_position()
+    fruit.position.y = 0.82
+    fruit.rotation.y = rng.randf_range(0.0, TAU)
+    return fruit
+
 func _spawn_food() -> void:
-    var color := Color.from_hsv(rng.randf(), 0.88, 1.0)
-    var food := _make_sphere(rng.randf_range(0.32, 0.44), color)
-    food.scale = Vector3(1.0, 1.25, 1.0)
-    var food_material := food.material_override as StandardMaterial3D
-    food_material.emission_enabled = true
-    food_material.emission = color
-    food_material.emission_energy_multiplier = 1.35
-    food.position = _random_world_position()
+    var food := _make_fruit()
     add_child(food)
     foods.append(food)
 
