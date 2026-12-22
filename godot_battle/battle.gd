@@ -203,7 +203,8 @@ func _build_enemies() -> void:
             "path": [root.position + Vector3(0, 0.48, 0)],
             "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
             "roasted": false,
-            "size": count
+            "size": count,
+            "fire_cooldown": rng.randf_range(0.4, 1.8)
         })
 
 func _build_food() -> void:
@@ -522,10 +523,52 @@ func _roast_enemy(enemy: Dictionary) -> void:
     score += enemy_size * 7
     for j in range(enemy_size):
         _add_player_segment()
+    _play_battle_sfx(ENEMY_HIT_AUDIO, -3.0, rng.randf_range(0.9, 1.1))
     get_tree().create_timer(0.85).timeout.connect(func():
         if is_instance_valid(root):
             root.queue_free()
     )
+
+func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_player: bool) -> void:
+    var attacker_root: Node3D = attacker["root"]
+    if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
+        return
+    var forward: Vector3 = attacker["direction"].normalized()
+    var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var flame := Node3D.new()
+    flame.name = "EnemyDragonFireBreath"
+    add_child(flame)
+    flame.global_position = origin
+    flame.look_at(origin + forward, Vector3.UP)
+    _create_fire_particles(flame, Vector3.ZERO, Vector3(1.35, 1.15, 2.2), 100)
+    get_tree().create_timer(0.8).timeout.connect(func():
+        if is_instance_valid(flame):
+            flame.queue_free()
+    )
+    _play_battle_sfx(DRAGON_ROAR_AUDIO, -5.0, rng.randf_range(0.9, 1.08))
+    if target_is_player:
+        if lives > 1:
+            lives -= 1
+            extra_lives = lives - 1
+            _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
+            _respawn_player()
+        else:
+            lives = 0
+            _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
+            _show_game_over()
+        return
+    for index in range(enemies.size()):
+        var target: Dictionary = enemies[index]
+        if target["root"] != target_root or bool(target["roasted"]):
+            continue
+        _roast_enemy(target)
+        var attacker_size := int(attacker["size"])
+        attacker_size += int(target["size"])
+        attacker["size"] = attacker_size
+        attacker["segments"] = range(attacker_size)
+        enemies.remove_at(index)
+        _spawn_enemy()
+        break
 func _play_battle_sfx(path: String, volume_db: float = -5.0, pitch: float = 1.0) -> void:
     if not battle_sound_enabled:
         return
@@ -719,15 +762,34 @@ func _update_player(delta: float) -> void:
         player_path.pop_back()
 
 func _update_enemies(delta: float) -> void:
-    for enemy in enemies:
+    for i in range(enemies.size() - 1, -1, -1):
+        var enemy: Dictionary = enemies[i]
+        if bool(enemy["roasted"]):
+            continue
         var root: Node3D = enemy["root"]
-        var bot_direction: Vector3 = enemy["direction"]
-        if root.position.distance_to(player.position) < 14.0:
-            bot_direction = (root.position - player.position).normalized()
+        var target_root: Node3D = player
+        var target_is_player := true
+        var nearest_distance := root.global_position.distance_to(player.global_position)
+        for j in range(enemies.size()):
+            if i == j:
+                continue
+            var candidate: Dictionary = enemies[j]
+            if bool(candidate["roasted"]):
+                continue
+            var candidate_root: Node3D = candidate["root"]
+            var candidate_distance := root.global_position.distance_to(candidate_root.global_position)
+            if candidate_distance < nearest_distance:
+                nearest_distance = candidate_distance
+                target_root = candidate_root
+                target_is_player = false
+        var to_target := target_root.global_position - root.global_position
+        var bot_direction := enemy["direction"] as Vector3
+        if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
+            bot_direction = to_target.normalized()
         elif rng.randf() < 0.012:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * (4.0 if enemy["roasted"] else 5.4) * delta
+        root.position += bot_direction * 5.4 * delta
         root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
@@ -736,6 +798,11 @@ func _update_enemies(delta: float) -> void:
         if is_instance_valid(visual):
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
+        enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
+        var forward := bot_direction.normalized()
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and forward.dot(to_target.normalized()) > 0.55:
+            enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
+            _enemy_breathe_fire(enemy, target_root, target_is_player)
 
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
@@ -792,7 +859,8 @@ func _spawn_enemy() -> void:
         "path": [root.position + Vector3(0, 0.48, 0)],
         "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
         "roasted": false,
-        "size": count
+        "size": count,
+        "fire_cooldown": rng.randf_range(0.4, 1.8)
     })
 
 func _respawn_player() -> void:
