@@ -9,7 +9,7 @@ boot_splash/bg_color=Color(0.0156863, 0.027451, 0.0470588, 1)
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540
-window/handheld/orientation=1
+window/handheld/orientation=6
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
