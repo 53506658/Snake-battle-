@@ -125,7 +125,7 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3.ZERO
-    player_dragon_visual = _create_dragon_visual(player, PLAYER_DRAGON_MODEL, 0.45)
+    player_dragon_visual = _create_dragon_visual(player, PLAYER_DRAGON_MODEL, 0.90)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -176,7 +176,7 @@ func _build_enemies() -> void:
         add_child(root)
         root.position = _random_world_position()
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
-        var visual := _create_dragon_visual(root, model_path, 0.38)
+        var visual := _create_dragon_visual(root, model_path, 0.76)
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
@@ -553,8 +553,8 @@ func _update_player(delta: float) -> void:
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.look_at(player.position + direction, Vector3.UP)
     if player_dragon_visual:
-        var grown_length := 0.45 + maxf(0.0, float(player_segments.size() - 10)) * 0.008
-        player_dragon_visual.scale = Vector3(0.45, 0.45, grown_length)
+        var grown_length := 0.90 + maxf(0.0, float(player_segments.size() - 10)) * 0.016
+        player_dragon_visual.scale = Vector3(0.90, 0.90, grown_length)
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
@@ -576,7 +576,7 @@ func _update_enemies(delta: float) -> void:
         var visual: Node3D = enemy["visual"]
         if is_instance_valid(visual):
             var count := int(enemy["size"])
-            visual.scale = Vector3(0.38, 0.38, 0.38 + maxf(0.0, float(count - 5)) * 0.012)
+            visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
 
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
@@ -616,7 +616,7 @@ func _spawn_enemy() -> void:
     add_child(root)
     root.position = _random_world_position()
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
-    var visual := _create_dragon_visual(root, model_path, 0.38)
+    var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
