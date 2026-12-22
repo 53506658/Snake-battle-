@@ -281,6 +281,8 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
+    if player_dragon_visual != null:
+        _apply_skin_tint_recursive(player_dragon_visual)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -305,7 +307,6 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     # Vinish GLBs face +Z; the gameplay root faces -Z toward its direction.
     visual.rotation.y = PI
     parent.add_child(visual)
-    _apply_skin_tint_recursive(visual)
     _play_dragon_animation(visual)
     return visual
 
