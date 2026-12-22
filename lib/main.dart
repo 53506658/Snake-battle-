@@ -3823,6 +3823,8 @@ class _BattleScreenState extends State<BattleScreen>
         'skinId': GameSettings.currentSkinId,
         'skinColor': GameSettings.currentSkin.color.value,
         'backgroundId': GameSettings.currentBackground,
+        'dragonId': GameSettings.selectedBattleDragonId,
+        'musicId': GameSettings.selectedBattleMusicId,
         'soundEnabled': GameSettings.soundEnabled,
         'adAllowed': adAllowed,
         'extraLives': extraLives,
@@ -3911,11 +3913,28 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Your shared shop selection: ${skin.name} • ${background.name}',
+                  'Dragon: ' + GameSettings.battleDragons.firstWhere((d) => d.id == GameSettings.selectedBattleDragonId).name + ' • ' + skin.name + ' • ' + background.name,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: skin.color, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 26),
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(children: [
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())); if (mounted) setState(() {}); },
+                      icon: const Icon(Icons.storefront), label: const Text('SHOP'),
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.amber)),
+                    )),
+                    const SizedBox(width: 12),
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())); if (mounted) setState(() {}); },
+                      icon: const Icon(Icons.settings), label: const Text('SETTINGS'),
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                    )),
+                  ]),
+                ),
+                const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 28),
                   child: SizedBox(
