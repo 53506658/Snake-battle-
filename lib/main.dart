@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:vibration/vibration.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_service.dart';
 import 'ad_consent_manager.dart';
@@ -26,8 +27,9 @@ class GameAssets {
   static const snakeSprites = [snakeHead, snakeBody1, snakeBody2, snakeTail];
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await GameSettings.load();
   unawaited(_initializeAdService());
   if (kIsWeb) {
     _gameDistributionAdsInitialization = _initializeGameDistributionAds();
@@ -316,6 +318,8 @@ class BackgroundPack {
   });
 }
 
+class BattleDragonPack { final String id, name, model, preview; final int price; const BattleDragonPack({required this.id, required this.name, required this.model, required this.preview, required this.price}); }
+class BattleMusicPack { final String id, name, asset; final int price; const BattleMusicPack({required this.id, required this.name, required this.asset, required this.price}); }
 class GameSettings {
   static int totalPoints = 0;
   static int coins = 0;
