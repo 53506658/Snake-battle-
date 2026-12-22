@@ -238,7 +238,7 @@ func _build_hud() -> void:
     # The battle ability keeps the original game's large circular turbo-button
     # placement and pressed-state treatment, while activating the dragon flame.
     fire_button = Button.new()
-    fire_button.text = "🔥\\nFLAME"
+    fire_button.text = "🔥\nFLAME"
     fire_button.custom_minimum_size = Vector2(84, 84)
     fire_button.anchor_left = 1.0
     fire_button.anchor_right = 1.0
