@@ -123,5 +123,13 @@ EOF
 
 echo "[4/4] Validation"
 find "$BASE" -type f -printf '%p %s bytes\n' | sort
-echo "Download stage finished. Music and Flame FX source/terms are recorded; their ZIPs require itch.io's free checkout."
-echo "No git commit or push was run by this script."
+echo "Download stage finished. Music and Flame FX ZIPs still require itch.io's free checkout."
+echo "Uploading downloaded Battle assets to GitHub..."
+git add "$BASE"
+if ! git diff --cached --quiet; then
+  git commit -m "Add downloaded Battle dragon models and audio assets"
+  git push origin "$BRANCH"
+else
+  echo "No new downloaded files to upload."
+fi
+echo "Upload step finished. Original Snake Battle files were not staged."
