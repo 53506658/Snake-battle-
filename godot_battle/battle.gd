@@ -75,7 +75,7 @@ func _build_world() -> void:
     arena_material = StandardMaterial3D.new()
     arena_material.albedo_color = Color.WHITE
     arena_material.roughness = 0.95
-    arena_material.texture_repeat = BaseMaterial3D.TEXTURE_REPEAT_ENABLED
+    arena_material.texture_repeat = true
     arena_material.uv1_scale = Vector3(2.0, 2.0, 1.0)
     var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
     if background_texture:
