@@ -31,6 +31,7 @@ var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
+var fire_player: AudioStreamPlayer
 var extra_lives := 0
 var lives := 1
 var game_over := false
@@ -111,26 +112,11 @@ func _build_player() -> void:
 
     var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
     if dragon_scene:
-        var imported_dragon := dragon_scene.instantiate()
-        var head_pivot := Node3D.new()
-        head_pivot.position.y = -0.45
-        player.add_child(head_pivot)
-        var head_parts := [
-            "Dragon_Head", "Dragon_Snout", "Dragon_Mouth",
-            "Left_Eye", "Right_Eye", "Left_Pupil", "Right_Pupil",
-            "Left_Horn", "Right_Horn", "Left_Nostril", "Right_Nostril"
-        ]
-        for part_name in head_parts:
-            var part := imported_dragon.get_node_or_null(part_name)
-            if part:
-                imported_dragon.remove_child(part)
-                head_pivot.add_child(part)
-                if part_name == "Dragon_Head" or part_name == "Dragon_Snout":
-                    var skin_material := StandardMaterial3D.new()
-                    skin_material.albedo_color = selected_skin_color
-                    skin_material.roughness = 0.68
-                    part.material_override = skin_material
-        imported_dragon.queue_free()
+        var dragon_visual := dragon_scene.instantiate() as Node3D
+        dragon_visual.name = "Full3DChineseDragon"
+        dragon_visual.scale = Vector3.ONE * 0.85
+        player.add_child(dragon_visual)
+        _tint_dragon_head(dragon_visual, selected_skin_color)
     else:
         var fallback_head := _make_sphere(0.72, selected_skin_color)
         fallback_head.scale = Vector3(1.25, 0.9, 1.35)
@@ -139,6 +125,8 @@ func _build_player() -> void:
 
     for i in range(10):
         _add_player_segment()
+        if dragon_scene:
+            player_segments[i].visible = false
 
     player_path.clear()
     for i in range(180):
@@ -159,15 +147,28 @@ func _build_enemies() -> void:
         add_child(root)
         root.position = _random_world_position()
         var color := Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95)
-        var head := _make_sphere(0.62, color)
-        head.position.y = 0.48
-        head.scale = Vector3(1.2, 0.9, 1.25)
-        root.add_child(head)
+        var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
         var segments: Array[MeshInstance3D] = []
-        for j in range(5 + i % 4):
-            var part := _make_sphere(0.38, color.darkened(float(j) * 0.025))
-            add_child(part)
-            segments.append(part)
+        if dragon_scene:
+            var dragon_visual := dragon_scene.instantiate() as Node3D
+            dragon_visual.name = "EnemyChineseDragon"
+            dragon_visual.scale = Vector3.ONE * 0.78
+            root.add_child(dragon_visual)
+            _tint_dragon_head(dragon_visual, color)
+            for j in range(5 + i % 4):
+                var part := _make_sphere(0.38, color.darkened(float(j) * 0.025))
+                part.visible = false
+                add_child(part)
+                segments.append(part)
+        else:
+            var head := _make_sphere(0.62, color)
+            head.position.y = 0.48
+            head.scale = Vector3(1.2, 0.9, 1.25)
+            root.add_child(head)
+            for j in range(5 + i % 4):
+                var part := _make_sphere(0.38, color.darkened(float(j) * 0.025))
+                add_child(part)
+                segments.append(part)
         enemies.append({
             "root": root,
             "segments": segments,
@@ -182,8 +183,13 @@ func _build_food() -> void:
         _spawn_food()
 
 func _spawn_food() -> void:
-    var color := Color.from_hsv(rng.randf(), 0.78, 1.0)
-    var food := _make_sphere(rng.randf_range(0.13, 0.22), color)
+    var color := Color.from_hsv(rng.randf(), 0.88, 1.0)
+    var food := _make_sphere(rng.randf_range(0.32, 0.44), color)
+    food.scale = Vector3(1.0, 1.25, 1.0)
+    var food_material := food.material_override as StandardMaterial3D
+    food_material.emission_enabled = true
+    food_material.emission = color
+    food_material.emission_energy_multiplier = 1.35
     food.position = _random_world_position()
     add_child(food)
     foods.append(food)
@@ -241,28 +247,104 @@ func _make_flame_button(parent: Control) -> void:
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
 
+func _tint_dragon_head(root: Node, color: Color) -> void:
+    var head_material := StandardMaterial3D.new()
+    head_material.albedo_color = color
+    head_material.roughness = 0.55
+    head_material.metallic = 0.12
+    for part_name in ["Dragon_Head", "Dragon_Snout"]:
+        var part := root.find_child(part_name, true, false)
+        if part is GeometryInstance3D:
+            part.material_override = head_material
+
+func _spawn_fire_breath() -> void:
+    if player == null:
+        return
+    var flame := MeshInstance3D.new()
+    var cone := CylinderMesh.new()
+    cone.top_radius = 0.08
+    cone.bottom_radius = 0.92
+    cone.height = 5.2
+    cone.radial_segments = 16
+    flame.mesh = cone
+    var material := StandardMaterial3D.new()
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.albedo_color = Color(1.0, 0.20, 0.015, 0.82)
+    material.emission_enabled = true
+    material.emission = Color(1.0, 0.12, 0.005)
+    material.emission_energy_multiplier = 4.0
+    flame.material_override = material
+    flame.position = player.position + direction * 3.0 + Vector3.UP * 0.72
+    flame.look_at(flame.position + direction, Vector3.UP)
+    flame.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+    add_child(flame)
+    var tween := create_tween()
+    tween.tween_property(flame, "scale", Vector3(1.45, 1.0, 1.45), 0.42)
+    tween.parallel().tween_property(material, "albedo_color", Color(0.22, 0.015, 0.0, 0.0), 0.42)
+    tween.tween_callback(flame.queue_free)
+
+func _play_fire_breath_sound() -> void:
+    if fire_player and fire_player.playing:
+        fire_player.stop()
+    fire_player = AudioStreamPlayer.new()
+    var generator := AudioStreamGenerator.new()
+    generator.mix_rate = 22050
+    generator.buffer_length = 1.0
+    fire_player.stream = generator
+    fire_player.volume_db = -3.0
+    add_child(fire_player)
+    fire_player.play()
+    var playback := fire_player.get_stream_playback() as AudioStreamGeneratorPlayback
+    if playback == null:
+        return
+    var sample_rate := 22050.0
+    for i in range(11025):
+        var t := float(i) / sample_rate
+        var envelope := sin(PI * float(i) / 11025.0)
+        var noise := rng.randf_range(-1.0, 1.0)
+        var roar := sin(TAU * (72.0 + 38.0 * sin(t * 8.0)) * t)
+        var sample := (noise * 0.46 + roar * 0.54) * envelope * 0.62
+        playback.push_frame(Vector2(sample, sample))
+    get_tree().create_timer(0.75).timeout.connect(func():
+        if is_instance_valid(fire_player):
+            fire_player.stop()
+            fire_player.queue_free()
+            fire_player = null
+    )
+
 func _fire_flame() -> void:
     if game_over or flame_cooldown > 0.0 or player == null:
         return
     flame_cooldown = FLAME_COOLDOWN
     var hit_count := 0
-    for enemy in enemies:
+    var roasted_indices: Array[int] = []
+    for i in range(enemies.size()):
+        var enemy: Dictionary = enemies[i]
         var root: Node3D = enemy["root"]
         var offset: Vector3 = root.position - player.position
         var distance := offset.length()
         if distance > FLAME_RANGE or distance < 0.01:
             continue
-        var alignment := direction.dot(offset.normalized())
-        if alignment < 0.55:
+        if direction.dot(offset.normalized()) < 0.38:
             continue
-        enemy["roasted"] = true
+        roasted_indices.append(i)
+    for i in range(roasted_indices.size() - 1, -1, -1):
+        var enemy: Dictionary = enemies[roasted_indices[i]]
+        var root: Node3D = enemy["root"]
+        root.queue_free()
+        for part in enemy["segments"]:
+            part.queue_free()
+        score += int(enemy["size"]) * 7
+        for j in range(int(enemy["size"])):
+            _add_player_segment()
+        enemies.remove_at(roasted_indices[i])
+        _spawn_enemy()
         hit_count += 1
-    var burst := _make_sphere(0.85, Color(1.0, 0.22, 0.015, 0.9))
-    burst.scale = Vector3(1.0, 0.65, 1.0)
-    burst.position = player.position + direction * 2.0 + Vector3.UP * 0.65
-    add_child(burst)
-    var timer := get_tree().create_timer(0.22)
-    timer.timeout.connect(func(): burst.queue_free())
+    _play_fire_breath_sound()
+    _spawn_fire_breath()
+    if hit_count > 0:
+        _update_hud()
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     const PAD_SIZE := 120.0
@@ -564,8 +646,10 @@ func _start_battle_music() -> void:
     if playback == null:
         return
     var sample_rate := 22050.0
+    # A more cinematic Chinese-dragon motif: deep war-drum pulses,
+    # bright pentatonic phrases and a stronger low orchestral bed.
     var pentatonic: Array[int] = [0, 2, 4, 7, 9]
-    var notes: Array[int] = [57, 64, 69, 71, 76, 81, 83, 88]
+    var notes: Array[int] = [45, 52, 57, 59, 64, 69, 71, 76]
     var sample_index := 0
     while music_player.playing:
         var frames := playback.get_frames_available()
@@ -577,13 +661,14 @@ func _start_battle_music() -> void:
             var midi: int = notes[note_index % notes.size()] + (12 if floori(float(beat) / 8.0) % 2 == 1 else 0)
             var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
             var phase := fmod(t * frequency, 1.0)
-            var pluck := exp(-fmod(t * 2.0, 1.0) * 5.0)
-            var zither := (sin(TAU * phase) + 0.32 * sin(TAU * phase * 2.0) + 0.12 * sin(TAU * phase * 3.0)) * pluck
-            var bass_frequency := 110.0 if beat % 4 == 0 else 82.4
-            var bass := sin(TAU * fmod(t * bass_frequency, 1.0)) * 0.18
+            var pluck := exp(-fmod(t * 1.5, 1.0) * 3.2)
+            var zither := (sin(TAU * phase) + 0.42 * sin(TAU * phase * 2.0) + 0.18 * sin(TAU * phase * 3.0)) * pluck
+            var bass_frequency := 55.0 if beat % 4 == 0 else 41.2
+            var bass := sin(TAU * fmod(t * bass_frequency, 1.0)) * 0.34
             var drum_phase := fmod(t * 2.0, 1.0)
-            var drum := sin(TAU * (55.0 + 90.0 * exp(-drum_phase * 18.0)) * t) * exp(-drum_phase * 13.0) if beat % 4 == 0 else 0.0
-            var sample := clampf(zither * 0.22 + bass + drum * 0.32, -0.85, 0.85)
+            var drum := sin(TAU * (42.0 + 105.0 * exp(-drum_phase * 11.0)) * t) * exp(-drum_phase * 8.0) if beat % 4 == 0 else 0.0
+            var cymbal := sin(TAU * (740.0 + 120.0 * sin(t * 0.7)) * t) * exp(-fmod(t, 4.0) * 2.0) * 0.035
+            var sample := clampf(zither * 0.38 + bass + drum * 0.72 + cymbal, -0.95, 0.95)
             playback.push_frame(Vector2(sample, sample))
             sample_index += 1
         await get_tree().process_frame
