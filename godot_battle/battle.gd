@@ -668,7 +668,7 @@ func _update_enemies(delta: float) -> void:
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
         var food := foods[i]
-        if player.position.distance_to(food.position) < 1.15:
+        if player.position.distance_to(food.position) < 1.85:
             food.queue_free()
             foods.remove_at(i)
             _add_player_segment()
