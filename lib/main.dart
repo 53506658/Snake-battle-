@@ -3306,6 +3306,7 @@ class _StoreScreenState extends State<StoreScreen> {
     final unlocked = GameSettings.unlockedSkins[skin.id] ?? false;
     if (unlocked) {
       setState(() => GameSettings.currentSkinId = skin.id);
+      unawaited(GameSettings.save());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
@@ -3322,6 +3323,7 @@ class _StoreScreenState extends State<StoreScreen> {
         GameSettings.spendCoins(skin.price);
         GameSettings.unlockedSkins[skin.id] = true;
         GameSettings.currentSkinId = skin.id;
+      unawaited(GameSettings.save());
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -3347,6 +3349,7 @@ class _StoreScreenState extends State<StoreScreen> {
     final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
     if (unlocked) {
       setState(() => GameSettings.currentBackground = pack.id);
+      unawaited(GameSettings.save());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
@@ -3363,6 +3366,7 @@ class _StoreScreenState extends State<StoreScreen> {
         GameSettings.spendCoins(pack.price);
         GameSettings.unlockedBackgrounds[pack.id] = true;
         GameSettings.currentBackground = pack.id;
+      unawaited(GameSettings.save());
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
