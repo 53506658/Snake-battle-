@@ -5,7 +5,6 @@ const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 8.0
-const FLAME_RANGE := 8.0
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
@@ -15,23 +14,16 @@ var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
 var direction := Vector3.FORWARD
 var desired_direction := Vector3.FORWARD
-var flame_active := false
+var turbo_active := false
 var roasted_count := 0
 var score := 0
 var hud_label: Label
-var fire_button: Button
-var joystick_touch := -1
-var joystick_origin := Vector2.ZERO
-var joystick_vector := Vector2.ZERO
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
-var flame_visual: MeshInstance3D
-var joystick_base: Panel
-var joystick_knob: Panel
 var extra_lives := 0
 var lives := 1
 var game_over := false
@@ -136,17 +128,6 @@ func _build_player() -> void:
         fallback_head.scale = Vector3(1.25, 0.9, 1.35)
         player.add_child(fallback_head)
 
-    flame_visual = _make_sphere(0.1, Color(1.0, 0.25, 0.025))
-    flame_visual.scale = Vector3(0.55, 0.45, 3.2)
-    flame_visual.position = Vector3(0, 0.1, -3.2)
-    flame_visual.visible = false
-    var flame_material := StandardMaterial3D.new()
-    flame_material.albedo_color = Color(1.0, 0.23, 0.015, 0.72)
-    flame_material.emission_enabled = true
-    flame_material.emission = Color(1.0, 0.12, 0.01)
-    flame_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    flame_visual.material_override = flame_material
-    player.add_child(flame_visual)
 
     for i in range(10):
         _add_player_segment()
@@ -219,54 +200,54 @@ func _build_hud() -> void:
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
 
-    # Original Snake Battle layout: four directional buttons on the left.
+    # Match the original Snake Battle D-pad: centered up/down,
+    # left/right with the original 30px gap, anchored bottom-left.
     var dpad := Control.new()
     dpad.anchor_left = 0.0
     dpad.anchor_right = 0.0
     dpad.anchor_top = 1.0
     dpad.anchor_bottom = 1.0
     dpad.offset_left = 20
-    dpad.offset_right = 196
-    dpad.offset_top = -202
-    dpad.offset_bottom = -26
+    dpad.offset_right = 170
+    dpad.offset_top = -210
+    dpad.offset_bottom = -30
     panel.add_child(dpad)
-    _make_direction_button(dpad, "↑", Vector2(62, 0), Vector3(0, 0, -1))
-    _make_direction_button(dpad, "←", Vector2(4, 58), Vector3(-1, 0, 0))
-    _make_direction_button(dpad, "→", Vector2(120, 58), Vector3(1, 0, 0))
-    _make_direction_button(dpad, "↓", Vector2(62, 116), Vector3(0, 0, 1))
+    _make_direction_button(dpad, "↑", Vector2(45, 0), Vector3(0, 0, -1))
+    _make_direction_button(dpad, "←", Vector2(0, 60), Vector3(-1, 0, 0))
+    _make_direction_button(dpad, "→", Vector2(90, 60), Vector3(1, 0, 0))
+    _make_direction_button(dpad, "↓", Vector2(45, 120), Vector3(0, 0, 1))
 
-    # The battle ability keeps the original game's large circular turbo-button
-    # placement and pressed-state treatment, while activating the dragon flame.
-    fire_button = Button.new()
-    fire_button.text = "🔥\nFLAME"
-    fire_button.custom_minimum_size = Vector2(84, 84)
-    fire_button.anchor_left = 1.0
-    fire_button.anchor_right = 1.0
-    fire_button.anchor_top = 1.0
-    fire_button.anchor_bottom = 1.0
-    fire_button.offset_left = -104
-    fire_button.offset_right = -20
-    fire_button.offset_top = -144
-    fire_button.offset_bottom = -60
-    fire_button.add_theme_font_size_override("font_size", 15)
-    fire_button.add_theme_color_override("font_color", Color.WHITE)
-    fire_button.focus_mode = Control.FOCUS_NONE
-    var flame_normal := StyleBoxFlat.new()
-    flame_normal.bg_color = Color(1.0, 0.48, 0.04, 1.0)
-    flame_normal.set_corner_radius_all(48)
-    flame_normal.shadow_color = Color(1.0, 0.35, 0.02, 0.55)
-    flame_normal.shadow_size = 10
-    fire_button.add_theme_stylebox_override("normal", flame_normal)
-    var flame_pressed := StyleBoxFlat.new()
-    flame_pressed.bg_color = Color(0.86, 0.12, 0.04, 1.0)
-    flame_pressed.set_corner_radius_all(48)
-    flame_pressed.shadow_color = Color(1.0, 0.08, 0.01, 0.8)
-    flame_pressed.shadow_size = 15
-    fire_button.add_theme_stylebox_override("pressed", flame_pressed)
-    fire_button.add_theme_stylebox_override("hover", flame_normal)
-    panel.add_child(fire_button)
-    fire_button.button_down.connect(func(): flame_active = true)
-    fire_button.button_up.connect(func(): flame_active = false)
+    # Original single Turbo button: hold to boost, release to return to normal.
+    var turbo_button := Button.new()
+    turbo_button.text = "⚡\\nTURBO"
+    turbo_button.custom_minimum_size = Vector2(75, 75)
+    turbo_button.anchor_left = 1.0
+    turbo_button.anchor_right = 1.0
+    turbo_button.anchor_top = 1.0
+    turbo_button.anchor_bottom = 1.0
+    turbo_button.offset_left = -95
+    turbo_button.offset_right = -20
+    turbo_button.offset_top = -135
+    turbo_button.offset_bottom = -60
+    turbo_button.add_theme_font_size_override("font_size", 12)
+    turbo_button.add_theme_color_override("font_color", Color.WHITE)
+    turbo_button.focus_mode = Control.FOCUS_NONE
+    var turbo_normal := StyleBoxFlat.new()
+    turbo_normal.bg_color = Color(1.0, 0.48, 0.04, 1.0)
+    turbo_normal.set_corner_radius_all(40)
+    turbo_normal.shadow_color = Color(1.0, 0.35, 0.02, 0.55)
+    turbo_normal.shadow_size = 10
+    turbo_button.add_theme_stylebox_override("normal", turbo_normal)
+    turbo_button.add_theme_stylebox_override("hover", turbo_normal)
+    var turbo_pressed := StyleBoxFlat.new()
+    turbo_pressed.bg_color = Color(0.82, 0.08, 0.04, 1.0)
+    turbo_pressed.set_corner_radius_all(45)
+    turbo_pressed.shadow_color = Color(1.0, 0.08, 0.01, 0.8)
+    turbo_pressed.shadow_size = 15
+    turbo_button.add_theme_stylebox_override("pressed", turbo_pressed)
+    panel.add_child(turbo_button)
+    turbo_button.button_down.connect(func(): turbo_active = true)
+    turbo_button.button_up.connect(func(): turbo_active = false)
 
 func _make_direction_button(parent: Control, caption: String, button_position: Vector2, heading: Vector3) -> void:
     var button := Button.new()
@@ -293,11 +274,6 @@ func _make_direction_button(parent: Control, caption: String, button_position: V
     parent.add_child(button)
 
 func _input(event: InputEvent) -> void:
-    if event is InputEventKey and event.pressed:
-        if event.keycode == KEY_SPACE:
-            flame_active = true
-    elif event is InputEventKey and not event.pressed and event.keycode == KEY_SPACE:
-        flame_active = false
 
 func _process(delta: float) -> void:
     if player == null or game_over:
@@ -317,7 +293,8 @@ func _update_player(delta: float) -> void:
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
     direction = direction.lerp(desired_direction, minf(1.0, delta * 5.0)).normalized()
-    player.position += direction * PLAYER_SPEED * delta
+    var speed_multiplier := 2.5 if turbo_active else 1.0
+    player.position += direction * PLAYER_SPEED * speed_multiplier * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.look_at(player.position + direction, Vector3.UP)
@@ -333,10 +310,6 @@ func _update_player(delta: float) -> void:
         var scale_factor := 1.0 - minf(0.24, float(i) * 0.008)
         player_segments[i].scale = Vector3.ONE * scale_factor
 
-    if flame_visual:
-        flame_visual.visible = flame_active
-    if flame_active:
-        _fire_flame()
 
 func _update_enemies(delta: float) -> void:
     for enemy in enemies:
@@ -370,22 +343,6 @@ func _check_food() -> void:
             _add_player_segment()
             score += 1
             _spawn_food()
-
-func _fire_flame() -> void:
-    for enemy in enemies:
-        if enemy["roasted"]:
-            continue
-        var root: Node3D = enemy["root"]
-        var to_enemy := root.position - player.position
-        var forward := Vector3(direction.x, 0, direction.z)
-        if to_enemy.length() <= FLAME_RANGE and forward.dot(to_enemy.normalized()) > 0.62:
-            enemy["roasted"] = true
-            for part in enemy["segments"]:
-                var material := StandardMaterial3D.new()
-                material.albedo_color = Color(0.28, 0.12, 0.08)
-                material.emission_enabled = true
-                material.emission = Color(1.0, 0.18, 0.025)
-                part.material_override = material
 
 func _check_enemy_combat() -> void:
     for i in range(enemies.size() - 1, -1, -1):
@@ -450,7 +407,7 @@ func _respawn_player() -> void:
 
 func _show_game_over() -> void:
     game_over = true
-    flame_active = false
+    turbo_active = false
     var layer := CanvasLayer.new()
     add_child(layer)
     var shade := ColorRect.new()
