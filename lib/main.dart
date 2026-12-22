@@ -3625,7 +3625,7 @@ class _BattleScreenState extends State<BattleScreen>
   bool _launching = false;
   bool _inBattle = false;
   bool _rewardInProgress = false;
-  int _rewardedLives = 0;
+  bool _gameOverDialogOpen = false;
 
   Future<void> _watchLifeReward() async {
     if (_rewardInProgress) return;
@@ -3637,17 +3637,78 @@ class _BattleScreenState extends State<BattleScreen>
       debugPrint('BATTLE extra-life reward failed: $error\\n$stackTrace');
     }
     if (!mounted) return;
-    setState(() {
-      _rewardInProgress = false;
-      if (earned) _rewardedLives += 1;
-    });
+    setState(() => _rewardInProgress = false);
+    if (earned) {
+      await _launchBattle(extraLives: 1);
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(earned
-            ? 'Extra life added to BATTLE.'
-            : 'Rewarded ad unavailable. Try again later.'),
+      const SnackBar(
+        content: Text('No reward was earned. The extra life was not added.'),
       ),
     );
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (mounted) _showGameOverDialog();
+  }
+
+  Future<void> _showGameOverDialog() async {
+    if (!mounted || _gameOverDialogOpen) return;
+    _gameOverDialogOpen = true;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF101A2A),
+        title: const Text(
+          'YOU LOST',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.deepOrangeAccent,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        content: const Text(
+          'Choose what you want to do next.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
+        ),
+        actionsAlignment: MainAxisAlignment.spaceEvenly,
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('HOME'),
+          ),
+          TextButton.icon(
+            onPressed: _launching
+                ? null
+                : () {
+                    Navigator.of(dialogContext).pop();
+                    _launchBattle();
+                  },
+            icon: const Icon(Icons.refresh),
+            label: const Text('RETRY'),
+          ),
+          ElevatedButton.icon(
+            onPressed: _rewardInProgress
+                ? null
+                : () {
+                    Navigator.of(dialogContext).pop();
+                    _watchLifeReward();
+                  },
+            icon: const Icon(Icons.favorite),
+            label: const Text('WATCH AD +1 LIFE'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepOrange,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+    _gameOverDialogOpen = false;
   }
 
   @override
@@ -3661,8 +3722,8 @@ class _BattleScreenState extends State<BattleScreen>
     if (!_inBattle) return;
     if (state == AppLifecycleState.resumed) {
       _inBattle = false;
-      _rewardedLives = 0;
       AdService.instance.setGameplayActive(false);
+      _showGameOverDialog();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       AdService.instance.setGameplayActive(true);
@@ -3676,7 +3737,7 @@ class _BattleScreenState extends State<BattleScreen>
     super.dispose();
   }
 
-  Future<void> _launchBattle() async {
+  Future<void> _launchBattle({int extraLives = 0}) async {
     if (_launching) return;
     setState(() => _launching = true);
     _inBattle = true;
@@ -3689,7 +3750,7 @@ class _BattleScreenState extends State<BattleScreen>
         'backgroundId': GameSettings.currentBackground,
         'soundEnabled': GameSettings.soundEnabled,
         'adAllowed': adAllowed,
-        'extraLives': _rewardedLives,
+        'extraLives': extraLives,
       });
     } on PlatformException catch (error) {
       _inBattle = false;
@@ -3798,29 +3859,6 @@ class _BattleScreenState extends State<BattleScreen>
                         foregroundColor: Colors.white,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: _rewardInProgress ? null : _watchLifeReward,
-                  icon: _rewardInProgress
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.favorite, color: Colors.pinkAccent),
-                  label: Text(
-                    _rewardedLives > 0
-                        ? 'EXTRA LIFE READY • $_rewardedLives'
-                        : 'WATCH REWARDED AD • +1 LIFE',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.pinkAccent),
                   ),
                 ),
                 const SizedBox(height: 18),
