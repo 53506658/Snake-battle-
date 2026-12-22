@@ -408,6 +408,35 @@ func _play_fire_breath_sound() -> void:
     )
     fire_player.play()
 
+func _fire_flame() -> void:
+    if game_over or flame_cooldown > 0.0 or player == null:
+        return
+    flame_cooldown = FLAME_COOLDOWN
+    var roasted_indices: Array[int] = []
+    for i in range(enemies.size()):
+        var enemy: Dictionary = enemies[i]
+        var root: Node3D = enemy["root"]
+        var offset: Vector3 = root.position - player.position
+        var distance := offset.length()
+        if distance > FLAME_RANGE or distance < 0.01:
+            continue
+        if direction.dot(offset.normalized()) < 0.28:
+            continue
+        roasted_indices.append(i)
+    for i in range(roasted_indices.size() - 1, -1, -1):
+        var enemy: Dictionary = enemies[roasted_indices[i]]
+        var root: Node3D = enemy["root"]
+        root.queue_free()
+        var enemy_size := int(enemy["size"])
+        score += enemy_size * 7
+        for j in range(enemy_size):
+            _add_player_segment()
+        enemies.remove_at(roasted_indices[i])
+        _spawn_enemy()
+    _play_fire_breath_sound()
+    _spawn_fire_breath()
+    _update_hud()
+
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     const PAD_SIZE := 120.0
     const KNOB_SIZE := 52.0
@@ -568,9 +597,6 @@ func _check_enemy_combat() -> void:
         var enemy_size: int = enemy["size"]
         if player_segments.size() >= enemy_size:
             root.queue_free()
-            var body_mesh: MeshInstance3D = enemy["body_mesh"]
-            if is_instance_valid(body_mesh):
-                body_mesh.queue_free()
             score += enemy_size * (7 if enemy["roasted"] else 5)
             for j in range(enemy_size):
                 _add_player_segment()
@@ -687,44 +713,16 @@ func _background_file_for_id(background_id: String) -> String:
 func _start_battle_music() -> void:
     if not battle_sound_enabled:
         return
+    var music_stream := load(BATTLE_MUSIC_AUDIO) as AudioStreamWAV
+    if music_stream == null:
+        push_error("BATTLE_MUSIC_LOAD_FAILED: " + BATTLE_MUSIC_AUDIO)
+        return
+    music_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
     music_player = AudioStreamPlayer.new()
-    var generator := AudioStreamGenerator.new()
-    generator.mix_rate = 22050
-    generator.buffer_length = 2.0
-    music_player.stream = generator
-    music_player.volume_db = -15.0
+    music_player.stream = music_stream
+    music_player.volume_db = -11.0
     add_child(music_player)
     music_player.play()
-    var playback := music_player.get_stream_playback() as AudioStreamGeneratorPlayback
-    if playback == null:
-        return
-    var sample_rate := 22050.0
-    # A more cinematic Chinese-dragon motif: deep war-drum pulses,
-    # bright pentatonic phrases and a stronger low orchestral bed.
-    var pentatonic: Array[int] = [0, 2, 4, 7, 9]
-    var notes: Array[int] = [45, 52, 57, 59, 64, 69, 71, 76]
-    var sample_index := 0
-    while music_player.playing:
-        var frames := playback.get_frames_available()
-        for frame in range(frames):
-            var t := float(sample_index) / sample_rate
-            var beat := int(t * 2.0)
-            var phrase_step: int = beat + floori(float(beat) / 4.0) * 2
-            var note_index: int = pentatonic[phrase_step % pentatonic.size()]
-            var midi: int = notes[note_index % notes.size()] + (12 if floori(float(beat) / 8.0) % 2 == 1 else 0)
-            var frequency := 440.0 * pow(2.0, float(midi - 69) / 12.0)
-            var phase := fmod(t * frequency, 1.0)
-            var pluck := exp(-fmod(t * 1.5, 1.0) * 3.2)
-            var zither := (sin(TAU * phase) + 0.42 * sin(TAU * phase * 2.0) + 0.18 * sin(TAU * phase * 3.0)) * pluck
-            var bass_frequency := 55.0 if beat % 4 == 0 else 41.2
-            var bass := sin(TAU * fmod(t * bass_frequency, 1.0)) * 0.34
-            var drum_phase := fmod(t * 2.0, 1.0)
-            var drum := sin(TAU * (42.0 + 105.0 * exp(-drum_phase * 11.0)) * t) * exp(-drum_phase * 8.0) if beat % 4 == 0 else 0.0
-            var cymbal := sin(TAU * (740.0 + 120.0 * sin(t * 0.7)) * t) * exp(-fmod(t, 4.0) * 2.0) * 0.035
-            var sample := clampf(zither * 0.38 + bass + drum * 0.72 + cymbal, -0.95, 0.95)
-            playback.push_frame(Vector2(sample, sample))
-            sample_index += 1
-        await get_tree().process_frame
 
 func _update_hud() -> void:
     if hud_label:
