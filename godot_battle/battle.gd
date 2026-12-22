@@ -78,7 +78,7 @@ func _build_world() -> void:
     arena_material.albedo_color = Color(0.82, 0.88, 0.78)
     arena_material.roughness = 0.98
     arena_material.texture_repeat = true
-    arena_material.uv1_scale = Vector3(5.0, 5.0, 1.0)
+    arena_material.uv1_scale = Vector3(2.0, 2.0, 1.0)
     var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
     if background_texture:
         arena_material.albedo_texture = background_texture
@@ -140,18 +140,18 @@ func _create_terrain_mesh() -> ArrayMesh:
             var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
             var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
             var p11 := Vector3(x1, _terrain_height(x1, z1), z1)
-            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index) / 8.0))
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index) / float(GRID)))
             surface.add_vertex(p00)
-            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index) / 8.0))
-            surface.add_vertex(p10)
-            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index + 1) / 8.0))
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index + 1) / float(GRID)))
             surface.add_vertex(p01)
-            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index) / 8.0))
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index) / float(GRID)))
             surface.add_vertex(p10)
-            surface.set_uv(Vector2(float(x_index + 1) / 8.0, float(z_index + 1) / 8.0))
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index) / float(GRID)))
+            surface.add_vertex(p10)
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index + 1) / float(GRID)))
+            surface.add_vertex(p01)
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index + 1) / float(GRID)))
             surface.add_vertex(p11)
-            surface.set_uv(Vector2(float(x_index) / 8.0, float(z_index + 1) / 8.0))
-            surface.add_vertex(p01)
     surface.generate_normals()
     return surface.commit()
 
