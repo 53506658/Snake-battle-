@@ -219,7 +219,7 @@ func _build_hud() -> void:
 
     # Original single Turbo button: hold to boost, release to return to normal.
     var turbo_button := Button.new()
-    turbo_button.text = "⚡\\nTURBO"
+    turbo_button.text = "⚡\nTURBO"
     turbo_button.custom_minimum_size = Vector2(75, 75)
     turbo_button.anchor_left = 1.0
     turbo_button.anchor_right = 1.0
@@ -246,34 +246,40 @@ func _build_hud() -> void:
     turbo_pressed.shadow_size = 15
     turbo_button.add_theme_stylebox_override("pressed", turbo_pressed)
     panel.add_child(turbo_button)
-    turbo_button.button_down.connect(func(): turbo_active = true)
-    turbo_button.button_up.connect(func(): turbo_active = false)
+    var turbo_hold_timer := Timer.new()
+    turbo_hold_timer.one_shot = true
+    turbo_hold_timer.wait_time = 0.45
+    panel.add_child(turbo_hold_timer)
+    turbo_button.button_down.connect(func(): turbo_hold_timer.start())
+    turbo_button.button_up.connect(func():
+        turbo_hold_timer.stop()
+        turbo_active = false
+    )
+    turbo_hold_timer.timeout.connect(func(): turbo_active = turbo_button.is_pressed())
 
 func _make_direction_button(parent: Control, caption: String, button_position: Vector2, heading: Vector3) -> void:
     var button := Button.new()
     button.text = caption
     button.position = button_position
-    button.custom_minimum_size = Vector2(52, 52)
+    button.custom_minimum_size = Vector2(60, 60)
     button.add_theme_font_size_override("font_size", 29)
     button.add_theme_color_override("font_color", Color.WHITE)
     button.focus_mode = Control.FOCUS_NONE
     var normal := StyleBoxFlat.new()
-    normal.bg_color = Color(0.035, 0.055, 0.09, 0.72)
+    normal.bg_color = Color(0.025, 0.025, 0.025, 0.78)
     normal.border_color = Color(1, 1, 1, 0.62)
     normal.set_border_width_all(2)
-    normal.set_corner_radius_all(12)
+    normal.set_corner_radius_all(15)
     button.add_theme_stylebox_override("normal", normal)
     var pressed := StyleBoxFlat.new()
     pressed.bg_color = Color(0.12, 0.48, 0.72, 0.95)
     pressed.border_color = Color.WHITE
     pressed.set_border_width_all(2)
-    pressed.set_corner_radius_all(12)
+    pressed.set_corner_radius_all(15)
     button.add_theme_stylebox_override("pressed", pressed)
     button.add_theme_stylebox_override("hover", normal)
     button.pressed.connect(func(): desired_direction = heading)
     parent.add_child(button)
-
-func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
     if player == null or game_over:
