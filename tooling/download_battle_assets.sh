@@ -21,25 +21,30 @@ mkdir -p "$CACHE"
 fetch() {
   local url="$1" file="$2"
   [[ -s "$file" ]] && { echo "Already downloaded: $file"; return; }
-  echo "Downloading $file (resumable; up to 8 attempts)"
+  echo "Downloading $file (resume enabled; short timeout per attempt)"
   mkdir -p "$(dirname "$file")"
   touch "$file.part"
   local attempt=1
-  while (( attempt <= 8 )); do
-    echo "  Attempt $attempt/8"
-    if curl -fL --fail --location --connect-timeout 30 --retry 3 --retry-all-errors --retry-delay 4 --retry-max-time 180 -C - "$url" -o "$file.part"; then
+  while (( attempt <= 4 )); do
+    echo "  Attempt $attempt/4"
+    # HTTP/1.1 avoids the stalled HTTP/2 path seen on some networks.
+    # Abort quickly if the server sends no data; keep .part for the next resume.
+    if curl --http1.1 -fL --connect-timeout 15 --max-time 100 \
+      --speed-time 20 --speed-limit 1024 \
+      --retry 1 --retry-all-errors --retry-delay 3 --retry-max-time 35 \
+      -C - "$url" -o "$file.part"; then
       if [[ -s "$file.part" ]] && unzip -tq "$file.part" >/dev/null 2>&1; then
         mv "$file.part" "$file"
         return 0
       fi
-      echo "  Download completed but ZIP validation failed."
+      echo "  Download ended but ZIP is incomplete; retaining partial data."
     else
-      echo "  Connection interrupted; keeping partial data for resume."
+      echo "  No usable transfer; preserving partial data for resume."
     fi
     attempt=$((attempt + 1))
-    (( attempt <= 8 )) && sleep 5
+    (( attempt <= 4 )) && sleep 3
   done
-  echo "ERROR: Could not download a valid archive after 8 attempts: $url"
+  echo "ERROR: Could not download a valid archive after 4 short attempts: $url"
   echo "Partial file preserved at: $file.part"
   return 1
 }
