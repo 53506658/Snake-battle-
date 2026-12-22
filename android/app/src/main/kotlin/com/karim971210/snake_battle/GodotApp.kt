@@ -13,7 +13,7 @@ import org.godotengine.godot.GodotActivity
 class GodotApp : GodotActivity() {
     private var battleBanner: AdView? = null
 
-    override fun getCommandLine(): List<String> {
+    override fun getCommandLine(): MutableList<String> {
         val args = super.getCommandLine().toMutableList()
         val color = intent.getLongExtra("battle_skin_color", 0xFF4CAF50L)
         val rgb = color.toInt() and 0x00FFFFFF
