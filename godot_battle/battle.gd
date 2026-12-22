@@ -38,10 +38,7 @@ var game_over := false
 func _ready() -> void:
     rng.randomize()
     _read_launch_options()
-    if get_tree().root.has_meta("battle_extra_lives_remaining"):
-        extra_lives = maxi(0, int(get_tree().root.get_meta("battle_extra_lives_remaining")))
-    else:
-        get_tree().root.set_meta("battle_extra_lives_remaining", extra_lives)
+    extra_lives = maxi(0, extra_lives)
     lives = 1 + extra_lives
     _build_world()
     _build_player()
@@ -440,17 +437,9 @@ func _check_enemy_combat() -> void:
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
-        elif extra_lives > 0:
-            extra_lives -= 1
-            player.position = _random_world_position()
-            player.position.y = 0.0
-            player_path.clear()
-            for j in range(120):
-                player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
         elif lives > 1:
             lives -= 1
-            extra_lives = maxi(0, lives - 1)
-            get_tree().root.set_meta("battle_extra_lives_remaining", extra_lives)
+            extra_lives = lives - 1
             _respawn_player()
         else:
             lives = 0
@@ -488,44 +477,43 @@ func _respawn_player() -> void:
 func _show_game_over() -> void:
     game_over = true
     turbo_active = false
+    movement_joystick_active = false
+    turbo_joystick_active = false
+
     var layer := CanvasLayer.new()
     add_child(layer)
     var shade := ColorRect.new()
-    shade.color = Color(0.01, 0.015, 0.035, 0.82)
+    shade.color = Color(0.01, 0.015, 0.035, 0.86)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(shade)
 
-    var panel := VBoxContainer.new()
-    panel.anchor_left = 0.5
-    panel.anchor_right = 0.5
-    panel.anchor_top = 0.5
-    panel.anchor_bottom = 0.5
-    panel.offset_left = -150
-    panel.offset_right = 150
-    panel.offset_top = -110
-    panel.offset_bottom = 110
-    panel.add_theme_constant_override("separation", 18)
-    layer.add_child(panel)
-
     var title := Label.new()
-    title.text = "DRAGON DEFEATED"
+    title.text = "YOU LOST"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 27)
-    title.add_theme_color_override("font_color", Color(1.0, 0.58, 0.24))
-    panel.add_child(title)
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.offset_left = -150
+    title.offset_right = 150
+    title.offset_top = -45
+    title.offset_bottom = 15
+    title.add_theme_font_size_override("font_size", 34)
+    title.add_theme_color_override("font_color", Color(1.0, 0.48, 0.22))
+    layer.add_child(title)
 
-    var result := Label.new()
-    result.text = "FINAL SCORE  %d" % score
-    result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    result.add_theme_font_size_override("font_size", 20)
-    result.add_theme_color_override("font_color", Color.WHITE)
-    panel.add_child(result)
+    var subtitle := Label.new()
+    subtitle.text = "FINAL SCORE  %d" % score
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    subtitle.offset_left = -150
+    subtitle.offset_right = 150
+    subtitle.offset_top = 18
+    subtitle.offset_bottom = 55
+    subtitle.add_theme_font_size_override("font_size", 19)
+    subtitle.add_theme_color_override("font_color", Color.WHITE)
+    layer.add_child(subtitle)
 
-    var retry := Button.new()
-    retry.text = "PLAY AGAIN"
-    retry.custom_minimum_size = Vector2(0, 54)
-    retry.pressed.connect(func(): get_tree().reload_current_scene())
-    panel.add_child(retry)
+    # Return to Flutter, where HOME / RETRY / WATCH AD are shown.
+    get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
 
 func _update_camera(delta: float) -> void:
     var target := player.position + Vector3(0, 24, 11)
