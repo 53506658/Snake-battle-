@@ -574,10 +574,14 @@ class _StartScreenState extends State<StartScreen> {
                 const SizedBox(height: 40),
                 _btn(
                   context,
-                  'START GAME',
-                  Colors.green,
-                  Icons.play_arrow,
-                  () => unawaited(_startGame()),
+                  AdService.instance.isAdFreeActive
+                      ? 'AD-FREE ACTIVE'
+                      : 'WATCH AD • 1 HOUR NO ADS',
+                  Colors.purple,
+                  Icons.play_circle_fill,
+                  _oneHourAdFreeInProgress
+                      ? () {}
+                      : () => unawaited(_watchAdForOneHourNoAds()),
                 ),
                 const SizedBox(height: 15),
                 _btn(
@@ -593,14 +597,10 @@ class _StartScreenState extends State<StartScreen> {
                 const SizedBox(height: 15),
                 _btn(
                   context,
-                  AdService.instance.isAdFreeActive
-                      ? 'AD-FREE ACTIVE'
-                      : 'WATCH AD • 1 HOUR NO ADS',
-                  Colors.purple,
-                  Icons.play_circle_fill,
-                  _oneHourAdFreeInProgress
-                      ? () {}
-                      : () => unawaited(_watchAdForOneHourNoAds()),
+                  'START GAME',
+                  Colors.green,
+                  Icons.play_arrow,
+                  () => unawaited(_startGame()),
                 ),
                 const SizedBox(height: 15),
                 _btn(
