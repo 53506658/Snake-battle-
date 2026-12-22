@@ -12,6 +12,7 @@ var rng := RandomNumberGenerator.new()
 var player: Node3D
 var player_segments: Array[int] = []
 var player_body_mesh: MeshInstance3D
+var player_dragon_visual: Node3D
 var player_path: Array[Vector3] = []
 var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
@@ -34,6 +35,19 @@ var selected_background_id := "forest"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
 var fire_player: AudioStreamPlayer
+const PLAYER_DRAGON_MODEL := "res://godot_battle/assets/external/dragons/pack1/dragons/eastern-dragon.glb"
+const ENEMY_DRAGON_MODELS := [
+    "res://godot_battle/assets/external/dragons/pack1/dragons/fire-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack1/dragons/ice-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack1/dragons/wyvern.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/forest-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/sea-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/shadow-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/bone-dragon.glb"
+]
+const FIRE_VFX_SCENE := "res://godot_battle/assets/external/vfx/flame/extracted/FlameFXFree/assets/BinbunVFX_Vol2/FlameFX/effects/fire/vfx_basic_fire_01.tscn"
+const DRAGON_ROAR_AUDIO := "res://godot_battle/assets/external/audio/dragons/dragon-studio-epic-dragon-roar-364481.mp3"
+const BATTLE_MUSIC_AUDIO := "res://godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav"
 var extra_lives := 0
 var lives := 1
 var game_over := false
@@ -111,29 +125,45 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3.ZERO
-
-    var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
-    if dragon_scene:
-        var dragon_visual := dragon_scene.instantiate() as Node3D
-        dragon_visual.name = "Full3DChineseDragon"
-        dragon_visual.scale = Vector3.ONE * 0.85
-        player.add_child(dragon_visual)
-        _tint_dragon_head(dragon_visual, selected_skin_color)
-        _hide_embedded_dragon_body(dragon_visual)
-    else:
-        var fallback_head := _make_sphere(0.72, selected_skin_color)
-        fallback_head.scale = Vector3(1.25, 0.9, 1.35)
-        player.add_child(fallback_head)
-
-
+    player_dragon_visual = _create_dragon_visual(player, PLAYER_DRAGON_MODEL, 0.45)
+    if player_dragon_visual == null:
+        var fallback := _make_sphere(0.72, selected_skin_color)
+        fallback.position.y = 0.7
+        player.add_child(fallback)
     for i in range(10):
         _add_player_segment()
-
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
-    player_body_mesh = _create_dragon_body_mesh(selected_skin_color)
-    _update_dragon_body(player_body_mesh, player_path, 5.2, 0.48)
+
+func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
+    var packed := load(model_path) as PackedScene
+    if packed == null:
+        push_error("DRAGON_MODEL_LOAD_FAILED: " + model_path)
+        return null
+    var visual := packed.instantiate() as Node3D
+    if visual == null:
+        push_error("DRAGON_MODEL_ROOT_INVALID: " + model_path)
+        return null
+    visual.name = "AnimatedFullBodyDragon"
+    visual.scale = Vector3.ONE * model_scale
+    # Vinish GLBs face +Z; the gameplay root faces -Z toward its direction.
+    visual.rotation.y = PI
+    parent.add_child(visual)
+    _play_dragon_animation(visual)
+    return visual
+
+func _play_dragon_animation(visual: Node3D) -> void:
+    var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+    if animation_player == null:
+        return
+    for clip in ["Walk", "Run", "Idle", "Swim"]:
+        if animation_player.has_animation(clip):
+            animation_player.play(clip)
+            return
+    var clips := animation_player.get_animation_list()
+    if not clips.is_empty():
+        animation_player.play(clips[0])
 
 func _add_player_segment() -> void:
     # Logical growth only. The visible body is one continuous procedural mesh.
@@ -142,35 +172,24 @@ func _add_player_segment() -> void:
 func _build_enemies() -> void:
     for i in range(BOT_COUNT):
         var root := Node3D.new()
+        root.name = "EnemyDragon_%d" % i
         add_child(root)
         root.position = _random_world_position()
-        var color := Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95)
-        var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
-        var segments: Array[int] = []
-        if dragon_scene:
-            var dragon_visual := dragon_scene.instantiate() as Node3D
-            dragon_visual.name = "EnemyChineseDragon"
-            dragon_visual.scale = Vector3.ONE * 0.78
-            root.add_child(dragon_visual)
-            _tint_dragon_head(dragon_visual, color)
-            _hide_embedded_dragon_body(dragon_visual)
-            for j in range(5 + i % 4):
-                segments.append(j)
-        else:
-            var fallback_head := _make_sphere(0.62, color)
-            fallback_head.position.y = 0.48
-            fallback_head.scale = Vector3(1.2, 0.9, 1.25)
-            root.add_child(fallback_head)
-            for j in range(5 + i % 4):
-                segments.append(j)
+        var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
+        var visual := _create_dragon_visual(root, model_path, 0.38)
+        if visual == null:
+            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
+            fallback.position.y = 0.65
+            root.add_child(fallback)
+        var count := 5 + i % 4
         enemies.append({
             "root": root,
-            "segments": segments,
-            "body_mesh": _create_dragon_body_mesh(color),
+            "visual": visual,
+            "segments": range(count),
             "path": [root.position + Vector3(0, 0.48, 0)],
             "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
             "roasted": false,
-            "size": segments.size()
+            "size": count
         })
 
 func _build_food() -> void:
@@ -337,92 +356,57 @@ func _tint_dragon_head(root: Node, color: Color) -> void:
 func _spawn_fire_breath() -> void:
     if player == null:
         return
-    var flame := MeshInstance3D.new()
-    var cone := CylinderMesh.new()
-    cone.top_radius = 0.08
-    cone.bottom_radius = 0.92
-    cone.height = 5.2
-    cone.radial_segments = 16
-    flame.mesh = cone
-    var material := StandardMaterial3D.new()
-    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    material.albedo_color = Color(1.0, 0.20, 0.015, 0.82)
-    material.emission_enabled = true
-    material.emission = Color(1.0, 0.12, 0.005)
-    material.emission_energy_multiplier = 4.0
-    flame.material_override = material
-    flame.position = player.position + direction * 3.0 + Vector3.UP * 0.72
-    flame.look_at(flame.position + direction, Vector3.UP)
-    flame.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+    var packed := load(FIRE_VFX_SCENE) as PackedScene
+    if packed == null:
+        push_error("FLAME_VFX_LOAD_FAILED: " + FIRE_VFX_SCENE)
+        return
+    var flame := packed.instantiate() as Node3D
+    if flame == null:
+        return
+    flame.name = "DragonFireBreath"
+    var forward := direction.normalized()
+    var right := Vector3.UP.cross(forward).normalized()
+    if right.length_squared() < 0.001:
+        right = Vector3.RIGHT
+    flame.global_position = player.global_position + forward * 2.0 + Vector3.UP * 0.85
+    flame.global_basis = Basis(right, forward, right.cross(forward)).orthonormalized()
     add_child(flame)
-    var tween := create_tween()
-    tween.tween_property(flame, "scale", Vector3(1.45, 1.0, 1.45), 0.42)
-    tween.parallel().tween_property(material, "albedo_color", Color(0.22, 0.015, 0.0, 0.0), 0.42)
-    tween.tween_callback(flame.queue_free)
+    flame.scale = Vector3(1.25, 1.65, 1.25)
+    flame.set("emitting", true)
+    var animation_player := flame.get_node_or_null("AnimationPlayer") as AnimationPlayer
+    if animation_player and animation_player.has_animation("open"):
+        animation_player.play("open")
+    get_tree().create_timer(0.8).timeout.connect(func():
+        if is_instance_valid(flame):
+            flame.set("emitting", false)
+            get_tree().create_timer(0.55).timeout.connect(func():
+                if is_instance_valid(flame):
+                    flame.queue_free()
+            )
+    )
 
 func _play_fire_breath_sound() -> void:
-    if fire_player and fire_player.playing:
-        fire_player.stop()
-    fire_player = AudioStreamPlayer.new()
-    var generator := AudioStreamGenerator.new()
-    generator.mix_rate = 22050
-    generator.buffer_length = 1.0
-    fire_player.stream = generator
-    fire_player.volume_db = -3.0
-    add_child(fire_player)
-    fire_player.play()
-    var playback := fire_player.get_stream_playback() as AudioStreamGeneratorPlayback
-    if playback == null:
+    if not battle_sound_enabled:
         return
-    var sample_rate := 22050.0
-    for i in range(11025):
-        var t := float(i) / sample_rate
-        var envelope := sin(PI * float(i) / 11025.0)
-        var noise := rng.randf_range(-1.0, 1.0)
-        var roar := sin(TAU * (72.0 + 38.0 * sin(t * 8.0)) * t)
-        var sample := (noise * 0.46 + roar * 0.54) * envelope * 0.62
-        playback.push_frame(Vector2(sample, sample))
-    get_tree().create_timer(0.75).timeout.connect(func():
+    if fire_player and is_instance_valid(fire_player):
+        fire_player.stop()
+        fire_player.queue_free()
+    fire_player = AudioStreamPlayer.new()
+    fire_player.stream = load(DRAGON_ROAR_AUDIO) as AudioStream
+    if fire_player.stream == null:
+        push_error("DRAGON_ROAR_AUDIO_LOAD_FAILED")
+        fire_player.queue_free()
+        fire_player = null
+        return
+    fire_player.volume_db = -4.0
+    fire_player.pitch_scale = rng.randf_range(0.96, 1.04)
+    add_child(fire_player)
+    fire_player.finished.connect(func():
         if is_instance_valid(fire_player):
-            fire_player.stop()
             fire_player.queue_free()
             fire_player = null
     )
-
-func _fire_flame() -> void:
-    if game_over or flame_cooldown > 0.0 or player == null:
-        return
-    flame_cooldown = FLAME_COOLDOWN
-    var hit_count := 0
-    var roasted_indices: Array[int] = []
-    for i in range(enemies.size()):
-        var enemy: Dictionary = enemies[i]
-        var root: Node3D = enemy["root"]
-        var offset: Vector3 = root.position - player.position
-        var distance := offset.length()
-        if distance > FLAME_RANGE or distance < 0.01:
-            continue
-        if direction.dot(offset.normalized()) < 0.38:
-            continue
-        roasted_indices.append(i)
-    for i in range(roasted_indices.size() - 1, -1, -1):
-        var enemy: Dictionary = enemies[roasted_indices[i]]
-        var root: Node3D = enemy["root"]
-        root.queue_free()
-        var body_mesh: MeshInstance3D = enemy["body_mesh"]
-        if is_instance_valid(body_mesh):
-            body_mesh.queue_free()
-        score += int(enemy["size"]) * 7
-        for j in range(int(enemy["size"])):
-            _add_player_segment()
-        enemies.remove_at(roasted_indices[i])
-        _spawn_enemy()
-        hit_count += 1
-    _play_fire_breath_sound()
-    _spawn_fire_breath()
-    if hit_count > 0:
-        _update_hud()
+    fire_player.play()
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     const PAD_SIZE := 120.0
@@ -539,13 +523,13 @@ func _update_player(delta: float) -> void:
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.look_at(player.position + direction, Vector3.UP)
-
+    if player_dragon_visual:
+        var grown_length := 0.45 + maxf(0.0, float(player_segments.size() - 10)) * 0.008
+        player_dragon_visual.scale = Vector3(0.45, 0.45, grown_length)
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
-    _update_dragon_body(player_body_mesh, player_path, maxf(5.2, float(player_segments.size()) * 0.43), 0.48)
-
 
 func _update_enemies(delta: float) -> void:
     for enemy in enemies:
@@ -560,14 +544,10 @@ func _update_enemies(delta: float) -> void:
         root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.look_at(root.position + bot_direction, Vector3.UP)
-        var path: Array = enemy["path"]
-        path.push_front(Vector3(root.position.x, 0.48, root.position.z))
-        if path.size() > (enemy["segments"].size() + 5) * 5:
-            path.pop_back()
-        enemy["path"] = path
-        var parts: Array = enemy["segments"]
-        var body_mesh: MeshInstance3D = enemy["body_mesh"]
-        _update_dragon_body(body_mesh, path, maxf(3.4, float(parts.size()) * 0.43), 0.43)
+        var visual: Node3D = enemy["visual"]
+        if is_instance_valid(visual):
+            var count := int(enemy["size"])
+            visual.scale = Vector3(0.38, 0.38, 0.38 + maxf(0.0, float(count - 5)) * 0.012)
 
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
@@ -606,37 +586,25 @@ func _check_enemy_combat() -> void:
 
 func _spawn_enemy() -> void:
     var root := Node3D.new()
+    root.name = "EnemyDragon"
     add_child(root)
     root.position = _random_world_position()
-    var color := Color.from_hsv(rng.randf(), 0.78, 0.95)
-    var dragon_scene := load("res://assets/dragons/snake_dragon.glb") as PackedScene
-    var parts: Array[int] = []
+    var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
+    var visual := _create_dragon_visual(root, model_path, 0.38)
+    if visual == null:
+        var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
+        fallback.position.y = 0.65
+        root.add_child(fallback)
     var count := rng.randi_range(5, 14)
-    if dragon_scene:
-        var dragon_visual := dragon_scene.instantiate() as Node3D
-        dragon_visual.name = "EnemyChineseDragon"
-        dragon_visual.scale = Vector3.ONE * 0.78
-        root.add_child(dragon_visual)
-        _tint_dragon_head(dragon_visual, color)
-        _hide_embedded_dragon_body(dragon_visual)
-        for i in range(count):
-            parts.append(i)
-    else:
-        var fallback_head := _make_sphere(0.62, color)
-        fallback_head.position.y = 0.48
-        root.add_child(fallback_head)
-        for i in range(count):
-            parts.append(i)
     enemies.append({
         "root": root,
-        "segments": parts,
-        "body_mesh": _create_dragon_body_mesh(color),
+        "visual": visual,
+        "segments": range(count),
         "path": [root.position + Vector3(0, 0.48, 0)],
         "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
         "roasted": false,
         "size": count
     })
-
 
 func _respawn_player() -> void:
     player.position = _random_world_position()
