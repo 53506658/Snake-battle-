@@ -510,7 +510,7 @@ func _set_enemy_burning_visual(node: Node) -> void:
     for child in node.get_children():
         _set_enemy_burning_visual(child)
 
-func _roast_enemy(enemy: Dictionary) -> void:
+func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
     var root: Node3D = enemy["root"]
     if not is_instance_valid(root) or bool(enemy["roasted"]):
         return
@@ -520,9 +520,10 @@ func _roast_enemy(enemy: Dictionary) -> void:
         _set_enemy_burning_visual(visual)
     _create_fire_particles(root, Vector3.UP * 1.0, Vector3(1.35, 1.5, 1.35), 110)
     var enemy_size := int(enemy["size"])
-    score += enemy_size * 7
-    for j in range(enemy_size):
-        _add_player_segment()
+    if award_player:
+        score += enemy_size * 7
+        for j in range(enemy_size):
+            _add_player_segment()
     _play_battle_sfx(ENEMY_HIT_AUDIO, -3.0, rng.randf_range(0.9, 1.1))
     get_tree().create_timer(0.85).timeout.connect(func():
         if is_instance_valid(root):
@@ -561,7 +562,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         var target: Dictionary = enemies[index]
         if target["root"] != target_root or bool(target["roasted"]):
             continue
-        _roast_enemy(target)
+        _roast_enemy(target, false)
         var attacker_size := int(attacker["size"])
         attacker_size += int(target["size"])
         attacker["size"] = attacker_size
@@ -783,7 +784,7 @@ func _update_enemies(delta: float) -> void:
                 target_root = candidate_root
                 target_is_player = false
         var to_target := target_root.global_position - root.global_position
-        var bot_direction := enemy["direction"] as Vector3
+        var bot_direction: Vector3 = enemy["direction"]
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
             bot_direction = to_target.normalized()
         elif rng.randf() < 0.012:
