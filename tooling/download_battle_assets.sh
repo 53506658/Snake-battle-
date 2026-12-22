@@ -15,21 +15,38 @@ BASE="godot_battle/assets/external"
 DRAGONS="$BASE/dragons"
 SOUNDS="$BASE/audio/dragon"
 mkdir -p "$DRAGONS" "$SOUNDS" "$BASE/vfx"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/snake-battle-assets"
+mkdir -p "$CACHE"
 
 fetch() {
   local url="$1" file="$2"
   [[ -s "$file" ]] && { echo "Already downloaded: $file"; return; }
-  echo "Downloading $file"
-  curl -fL --retry 3 --connect-timeout 20 "$url" -o "$file.part"
-  test -s "$file.part"
-  mv "$file.part" "$file"
+  echo "Downloading $file (resumable; up to 8 attempts)"
+  mkdir -p "$(dirname "$file")"
+  touch "$file.part"
+  local attempt=1
+  while (( attempt <= 8 )); do
+    echo "  Attempt $attempt/8"
+    if curl -fL --fail --location --connect-timeout 30 --retry 3 --retry-all-errors --retry-delay 4 --retry-max-time 180 -C - "$url" -o "$file.part"; then
+      if [[ -s "$file.part" ]] && unzip -tq "$file.part" >/dev/null 2>&1; then
+        mv "$file.part" "$file"
+        return 0
+      fi
+      echo "  Download completed but ZIP validation failed."
+    else
+      echo "  Connection interrupted; keeping partial data for resume."
+    fi
+    attempt=$((attempt + 1))
+    (( attempt <= 8 )) && sleep 5
+  done
+  echo "ERROR: Could not download a valid archive after 8 attempts: $url"
+  echo "Partial file preserved at: $file.part"
+  return 1
 }
 
 echo "[1/4] Downloading 12 rigged dragon models (CC BY 4.0)"
-fetch "https://vinish-models.pages.dev/dragons/dragons-part-1.zip" "$TMP/dragons-part-1.zip"
-fetch "https://vinish-models.pages.dev/dragons/dragons-part-2.zip" "$TMP/dragons-part-2.zip"
+fetch "https://vinish-models.pages.dev/dragons/dragons-part-1.zip" "$CACHE/dragons-part-1.zip"
+fetch "https://vinish-models.pages.dev/dragons/dragons-part-2.zip" "$CACHE/dragons-part-2.zip"
 unzip -oq "$TMP/dragons-part-1.zip" -d "$DRAGONS"
 unzip -oq "$TMP/dragons-part-2.zip" -d "$DRAGONS"
 
