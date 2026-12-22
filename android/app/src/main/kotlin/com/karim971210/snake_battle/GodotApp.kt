@@ -23,6 +23,8 @@ class GodotApp : GodotActivity() {
         args.add("--")
         args.add("skin_color=#%06X".format(rgb))
         args.add("background=$background")
+        val worldId = intent.getStringExtra("battle_world_id") ?: "tropical_forest"
+        args.add("world_id=$worldId")
         val dragonId = intent.getStringExtra("battle_dragon_id") ?: "wyvern"
         args.add("dragon_id=$dragonId")
         val musicId = intent.getStringExtra("battle_music_id") ?: "dragon_dance"
