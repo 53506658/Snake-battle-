@@ -278,10 +278,12 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
                 var heading := Vector3(displacement.x, 0, displacement.y).normalized()
                 if turbo_pad:
                     turbo_joystick_direction = heading
+                    desired_direction = heading
                     turbo_joystick_active = true
                     turbo_active = true
                 else:
                     movement_joystick_direction = heading
+                    desired_direction = heading
                     movement_joystick_active = true
         elif event is InputEventScreenTouch and not event.pressed:
             active_touch = -1
@@ -311,10 +313,6 @@ func _update_player(delta: float) -> void:
     )
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    if movement_joystick_active:
-        desired_direction = movement_joystick_direction
-    elif turbo_joystick_active:
-        desired_direction = turbo_joystick_direction
     direction = direction.lerp(desired_direction, minf(1.0, delta * 5.0)).normalized()
     var speed_multiplier := 2.5 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
