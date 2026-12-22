@@ -45,10 +45,10 @@ fetch() {
 }
 
 echo "[1/4] Downloading 12 rigged dragon models (CC BY 4.0)"
-fetch "https://vinish-models.pages.dev/dragons/dragons-part-1.zip" "$CACHE/dragons-part-1.zip"
-fetch "https://vinish-models.pages.dev/dragons/dragons-part-2.zip" "$CACHE/dragons-part-2.zip"
-unzip -oq "$TMP/dragons-part-1.zip" -d "$DRAGONS"
-unzip -oq "$TMP/dragons-part-2.zip" -d "$DRAGONS"
+fetch "https://models.vinish.dev/dragons/dragons-part-1.zip" "$CACHE/dragons-part-1.zip"
+fetch "https://models.vinish.dev/dragons/dragons-part-2.zip" "$CACHE/dragons-part-2.zip"
+unzip -oq "$CACHE/dragons-part-1.zip" -d "$DRAGONS"
+unzip -oq "$CACHE/dragons-part-2.zip" -d "$DRAGONS"
 
 echo "[2/4] Downloading publicly exposed CC0 dragon audio previews"
 python3 - "$SOUNDS" <<'PY'
@@ -107,8 +107,8 @@ cat > "$BASE/ASSET_SOURCES_AND_LICENSES.md" <<'EOF'
 
 ## 12 rigged dragon models
 Source: https://vinish.dev/free-3d-models/dragons
-Direct archives: https://vinish-models.pages.dev/dragons/dragons-part-1.zip
-and https://vinish-models.pages.dev/dragons/dragons-part-2.zip
+Direct archives: https://models.vinish.dev/dragons/dragons-part-1.zip
+and https://models.vinish.dev/dragons/dragons-part-2.zip
 GLB models with rigging and model-dependent Idle, Walk, Fly, Roar and Attack clips.
 License: CC BY 4.0. Required credit:
 "Dragon models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0".
