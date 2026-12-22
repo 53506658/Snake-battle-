@@ -32,6 +32,8 @@ var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
 var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
+var selected_world_id := "tropical_forest"
+var nature_scenes: Dictionary = {}
 var selected_dragon_id := "wyvern"
 var selected_music_id := "dragon_dance"
 var battle_sound_enabled := true
@@ -77,17 +79,20 @@ func _build_world() -> void:
     floor.name = "Procedural3DTerrain"
     floor.mesh = _create_terrain_mesh()
     arena_material = StandardMaterial3D.new()
-    arena_material.albedo_color = Color(0.82, 0.88, 0.78)
+    match selected_world_id:
+        "tropical_forest": arena_material.albedo_color = Color(0.20, 0.36, 0.16)
+        "farm_village": arena_material.albedo_color = Color(0.40, 0.34, 0.22)
+        "snowy_mountains": arena_material.albedo_color = Color(0.68, 0.76, 0.82)
+        "river_waterfall": arena_material.albedo_color = Color(0.22, 0.38, 0.25)
+        "bridges_dam": arena_material.albedo_color = Color(0.34, 0.36, 0.32)
+        "railway_tunnel": arena_material.albedo_color = Color(0.34, 0.30, 0.23)
+        "brazilian_wetlands": arena_material.albedo_color = Color(0.23, 0.36, 0.18)
+        _: arena_material.albedo_color = Color(0.20, 0.36, 0.16)
     arena_material.roughness = 0.98
-    arena_material.texture_repeat = true
-    arena_material.uv1_scale = Vector3(2.0, 2.0, 1.0)
-    var background_texture := load(_background_file_for_id(selected_background_id)) as Texture2D
-    if background_texture:
-        arena_material.albedo_texture = background_texture
     floor.material_override = arena_material
     floor.position.y = -0.15
     add_child(floor)
-    _build_3d_environment_props()
+    _build_nature_world()
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
@@ -259,6 +264,109 @@ func _build_3d_environment_props() -> void:
             var cactus_material := StandardMaterial3D.new()
             cactus_material.albedo_color = Color(0.16, 0.40, 0.18)
             _add_multimesh_props(trunk_mesh, cactus_material, trunks, "DesertCacti")
+
+const NATURE_MODELS_ROOT := "res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/"
+
+func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
+    var packed := nature_scenes.get(model_name) as PackedScene
+    if packed == null:
+        packed = load(NATURE_MODELS_ROOT + model_name + ".glb") as PackedScene
+        if packed == null:
+            push_warning("[BATTLE_WORLD] Model missing: " + model_name)
+            return
+        nature_scenes[model_name] = packed
+    var instance := packed.instantiate()
+    if not instance is Node3D:
+        instance.queue_free()
+        push_warning("[BATTLE_WORLD] Model root is not Node3D: " + model_name)
+        return
+    var model := instance as Node3D
+    model.position = Vector3(x, _terrain_height(x, z) - 0.15, z)
+    model.rotation.y = yaw
+    model.scale = Vector3.ONE * scale_factor
+    add_child(model)
+
+func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
+    for index in range(count):
+        var angle := rng.randf_range(0.0, TAU)
+        var radius := rng.randf_range(min_radius, 158.0)
+        var x := cos(angle) * radius
+        var z := sin(angle) * radius
+        _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
+
+func _build_nature_world() -> void:
+    print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
+    match selected_world_id:
+        "tropical_forest":
+            _scatter_nature_model("tropical_tree", 13, 0.82, 1.08)
+            _scatter_nature_model("palm_tree", 7, 0.88, 1.12)
+            _scatter_nature_model("banana_plant", 7, 0.90, 1.15)
+            _scatter_nature_model("cecropia_tree", 5, 0.90, 1.12)
+            _scatter_nature_model("bush_green", 12, 0.85, 1.20)
+            _scatter_nature_model("grass_tuft_green", 18, 0.85, 1.25)
+            _scatter_nature_model("rock_large", 7, 0.72, 1.0)
+            _scatter_nature_model("reeds", 7, 0.90, 1.15)
+            _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
+            _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
+        "farm_village":
+            _place_nature_model("small_farmhouse", -48.0, -58.0, 1.25)
+            _place_nature_model("small_farmhouse_blue", 48.0, -66.0, 1.20, PI)
+            _place_nature_model("barn", -72.0, 52.0, 1.15)
+            _place_nature_model("weathered_barn", 72.0, 54.0, 1.1, PI)
+            _place_nature_model("farm_windmill", 0.0, -104.0, 1.1)
+            _place_nature_model("water_tank_tower", 98.0, -30.0, 1.0)
+            _place_nature_model("farm_gate", -8.0, 62.0, 1.0)
+            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+            _scatter_nature_model("grass_tuft_green", 18, 0.90, 1.20)
+            _scatter_nature_model("wire_fence", 12, 0.85, 1.05)
+        "snowy_mountains":
+            _scatter_nature_model("pine_tree_snowy", 22, 0.88, 1.18)
+            _scatter_nature_model("rock_snowy", 13, 0.85, 1.25)
+            _scatter_nature_model("bush_snowy", 10, 0.85, 1.15)
+            _place_nature_model("mountain_cabin_snowy", 54.0, -70.0, 1.15)
+            _place_nature_model("stone_shelter_snowy", -68.0, 48.0, 1.0)
+            _place_nature_model("stone_shelter_snowy", 72.0, 52.0, 0.92, PI * 0.5)
+        "river_waterfall":
+            _place_nature_model("pond_with_pier", -52.0, -72.0, 1.2, 0.25)
+            _place_nature_model("waterfall", 48.0, -100.0, 1.15, PI)
+            _place_nature_model("wooden_bridge", 0.0, 72.0, 1.2)
+            _scatter_nature_model("reeds", 18, 0.90, 1.25)
+            _scatter_nature_model("rock_large", 10, 0.80, 1.20)
+            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+        "bridges_dam":
+            _place_nature_model("concrete_dam", 0.0, -105.0, 1.15)
+            _place_nature_model("concrete_bridge", -62.0, 54.0, 1.15, PI * 0.5)
+            _place_nature_model("stone_arch_bridge", 62.0, 58.0, 1.0, PI * 0.5)
+            _place_nature_model("stone_retaining_wall", -104.0, -20.0, 1.0)
+            _place_nature_model("stone_retaining_wall", 104.0, 20.0, 1.0, PI)
+            _scatter_nature_model("rock_large", 16, 0.85, 1.25)
+            _scatter_nature_model("pine_tree", 10, 0.90, 1.10)
+            _scatter_nature_model("grass_tuft_green", 16, 0.90, 1.20)
+        "railway_tunnel":
+            _place_nature_model("tunnel_portal", 0.0, -112.0, 1.15)
+            _place_nature_model("railway_track_wooden_sleepers", 0.0, -58.0, 1.0)
+            _place_nature_model("railway_track_concrete_sleepers", 0.0, 36.0, 1.0)
+            _place_nature_model("level_crossing_signal", 10.0, 24.0, 1.0)
+            _place_nature_model("telegraph_pole", -18.0, -62.0, 1.0)
+            _place_nature_model("wooden_utility_pole", 18.0, 72.0, 1.0)
+            _scatter_nature_model("pine_tree", 13, 0.85, 1.15)
+            _scatter_nature_model("bush_green", 10, 0.90, 1.15)
+            _scatter_nature_model("rock", 12, 0.90, 1.25)
+        "brazilian_wetlands":
+            _scatter_nature_model("buriti_palm", 14, 0.85, 1.15)
+            _scatter_nature_model("cecropia_tree", 10, 0.90, 1.15)
+            _scatter_nature_model("banana_plant", 8, 0.90, 1.15)
+            _scatter_nature_model("bush_dark", 14, 0.90, 1.20)
+            _scatter_nature_model("reeds", 14, 0.90, 1.20)
+            _scatter_nature_model("rock", 12, 0.85, 1.20)
+            _place_nature_model("thatched_hut", -56.0, -72.0, 1.15)
+            _place_nature_model("pond_with_pier", 54.0, -84.0, 1.0, PI)
+            _place_nature_model("termite_mound", 74.0, 56.0, 1.1)
+        _:
+            selected_world_id = "tropical_forest"
+            _build_nature_world()
 
 func _make_sphere(radius: float, color: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
@@ -1109,6 +1217,8 @@ func _read_launch_options() -> void:
             selected_skin_color = Color.from_string(argument.trim_prefix("skin_color="), selected_skin_color)
         elif argument.begins_with("background="):
             selected_background_id = argument.trim_prefix("background=")
+        elif argument.begins_with("world_id="):
+            selected_world_id = argument.trim_prefix("world_id=")
         elif argument.begins_with("dragon_id="):
             selected_dragon_id = argument.trim_prefix("dragon_id=")
         elif argument.begins_with("music_id="):
