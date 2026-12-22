@@ -3300,7 +3300,7 @@ class StoreScreen extends StatefulWidget {
 }
 
 class _StoreScreenState extends State<StoreScreen> {
-  bool _showSkins = true;
+  int _storeTab = 0;
 
   void _buySkin(SnakeSkin skin) {
     final unlocked = GameSettings.unlockedSkins[skin.id] ?? false;
