@@ -3795,6 +3795,11 @@ class _BattleScreenState extends State<BattleScreen>
           SafeArea(
             child: Column(
               children: [
+                SizedBox(
+                  height: 40,
+                  width: double.infinity,
+                  child: AdService.instance.buildBannerAd(context),
+                ),
                 Row(
                   children: [
                     IconButton(
@@ -3868,11 +3873,6 @@ class _BattleScreenState extends State<BattleScreen>
                   style: TextStyle(color: Colors.white70),
                 ),
                 const Spacer(),
-                SizedBox(
-                  height: 40,
-                  width: double.infinity,
-                  child: AdService.instance.buildBannerAd(context),
-                ),
               ],
             ),
           ),
