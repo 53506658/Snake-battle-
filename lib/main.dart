@@ -3152,7 +3152,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       GameSettings.unlockedBackgrounds
         ..clear()
         ..addAll({'forest': true});
+      GameSettings.selectedBattleDragonId = 'wyvern';
+      GameSettings.selectedBattleMusicId = 'dragon_dance';
+      GameSettings.unlockedBattleDragons..clear()..addAll({'wyvern': true});
+      GameSettings.unlockedBattleMusic..clear()..addAll({'dragon_dance': true});
     });
+    unawaited(GameSettings.save());
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: FittedBox(
@@ -3224,7 +3229,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text('Sound'),
               ),
               value: GameSettings.soundEnabled,
-              onChanged: (v) => setState(() => GameSettings.soundEnabled = v),
+              onChanged: (v) { setState(() => GameSettings.soundEnabled = v); unawaited(GameSettings.save()); },
             ),
             SwitchListTile(
               secondary: const Icon(Icons.vibration),
@@ -3233,8 +3238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Text('Vibration'),
               ),
               value: GameSettings.vibrationEnabled,
-              onChanged: (v) =>
-                  setState(() => GameSettings.vibrationEnabled = v),
+              onChanged: (v) { setState(() => GameSettings.vibrationEnabled = v); unawaited(GameSettings.save()); },
             ),
             if (_privacyOptionsRequired)
               ListTile(
@@ -3323,8 +3327,8 @@ class _StoreScreenState extends State<StoreScreen> {
         GameSettings.spendCoins(skin.price);
         GameSettings.unlockedSkins[skin.id] = true;
         GameSettings.currentSkinId = skin.id;
-      unawaited(GameSettings.save());
       });
+      unawaited(GameSettings.save());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
@@ -3366,8 +3370,8 @@ class _StoreScreenState extends State<StoreScreen> {
         GameSettings.spendCoins(pack.price);
         GameSettings.unlockedBackgrounds[pack.id] = true;
         GameSettings.currentBackground = pack.id;
-      unawaited(GameSettings.save());
       });
+      unawaited(GameSettings.save());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: FittedBox(
