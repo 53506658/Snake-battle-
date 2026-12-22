@@ -449,6 +449,15 @@ class _StartScreenState extends State<StartScreen> {
   bool _startingGame = false;
   bool _oneHourAdFreeInProgress = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AdService.instance.showBannerAd(context);
+    });
+  }
+
   Future<void> _watchAdForOneHourNoAds() async {
     if (_oneHourAdFreeInProgress || AdService.instance.isAdFreeActive) return;
     setState(() => _oneHourAdFreeInProgress = true);
@@ -509,11 +518,19 @@ class _StartScreenState extends State<StartScreen> {
             colors: [Colors.green.shade900, Colors.teal.shade900],
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+        child: Column(
+          children: [
+            SizedBox(
+              height: 40,
+              width: double.infinity,
+              child: AdService.instance.buildBannerAd(context),
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -646,9 +663,12 @@ class _StartScreenState extends State<StartScreen> {
                     ],
                   ),
                 ),
-              ],
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
