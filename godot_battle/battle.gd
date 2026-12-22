@@ -5,6 +5,8 @@ const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 8.0
+const FLAME_RANGE := 8.0
+const FLAME_COOLDOWN := 2.0
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
@@ -19,6 +21,7 @@ var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
 var turbo_joystick_active := false
 var turbo_active := false
+var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
 var hud_label: Label
@@ -204,6 +207,61 @@ func _build_hud() -> void:
     panel.add_child(hud_label)
     _make_joystick(panel, false)
     _make_joystick(panel, true)
+    _make_flame_button(panel)
+
+func _make_flame_button(parent: Control) -> void:
+    var button := Button.new()
+    button.text = "🔥"
+    button.custom_minimum_size = Vector2(68, 68)
+    button.anchor_left = 1.0
+    button.anchor_right = 1.0
+    button.anchor_top = 1.0
+    button.anchor_bottom = 1.0
+    # Centered above the right (normal movement) joystick.
+    button.offset_left = -25 - 120 + 26
+    button.offset_right = -25 - 26
+    button.offset_top = -235
+    button.offset_bottom = -167
+    button.add_theme_font_size_override("font_size", 30)
+    button.focus_mode = Control.FOCUS_NONE
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.82, 0.20, 0.035, 0.94)
+    normal.border_color = Color(1.0, 0.72, 0.30, 0.95)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(34)
+    normal.shadow_color = Color(0.9, 0.16, 0.02, 0.5)
+    normal.shadow_size = 8
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", normal)
+    var pressed := StyleBoxFlat.new()
+    pressed.bg_color = Color(1.0, 0.42, 0.04, 1.0)
+    pressed.set_corner_radius_all(34)
+    button.add_theme_stylebox_override("pressed", pressed)
+    parent.add_child(button)
+    button.pressed.connect(_fire_flame)
+
+func _fire_flame() -> void:
+    if game_over or flame_cooldown > 0.0 or player == null:
+        return
+    flame_cooldown = FLAME_COOLDOWN
+    var hit_count := 0
+    for enemy in enemies:
+        var root: Node3D = enemy["root"]
+        var offset: Vector3 = root.position - player.position
+        var distance := offset.length()
+        if distance > FLAME_RANGE or distance < 0.01:
+            continue
+        var alignment := direction.dot(offset.normalized())
+        if alignment < 0.55:
+            continue
+        enemy["roasted"] = true
+        hit_count += 1
+    var burst := _make_sphere(0.85, Color(1.0, 0.22, 0.015, 0.9))
+    burst.scale = Vector3(1.0, 0.65, 1.0)
+    burst.position = player.position + direction * 2.0 + Vector3.UP * 0.65
+    add_child(burst)
+    var timer := get_tree().create_timer(0.22)
+    timer.timeout.connect(func(): burst.queue_free())
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     const PAD_SIZE := 120.0
@@ -299,6 +357,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
 func _process(delta: float) -> void:
     if player == null or game_over:
         return
+    flame_cooldown = maxf(0.0, flame_cooldown - delta)
     _update_player(delta)
     _update_enemies(delta)
     _check_food()
