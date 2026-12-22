@@ -270,7 +270,7 @@ func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, 
         return
     var samples: Array[Vector3] = []
     var spacing := 0.20
-    var target_distance := 0.92
+    var target_distance := 0.10
     var travelled := 0.0
     for i in range(1, path.size()):
         var from_point: Vector3 = path[i - 1]
@@ -278,7 +278,7 @@ func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, 
         var segment_length := from_point.distance_to(to_point)
         if segment_length < 0.0001:
             continue
-        while target_distance <= travelled + segment_length and target_distance <= body_length + 0.92:
+        while target_distance <= travelled + segment_length and target_distance <= body_length + 0.10:
             var blend := (target_distance - travelled) / segment_length
             samples.append(from_point.lerp(to_point, blend))
             target_distance += spacing
