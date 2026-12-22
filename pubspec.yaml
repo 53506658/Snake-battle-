@@ -35,6 +35,8 @@ flutter:
     - assets/audio/
     - assets/images/
     - assets/background/
+    - godot_battle/assets/external/dragons/pack1/dragons/previews/
+    - godot_battle/assets/external/dragons/pack2/dragons/previews/
     - assets/icon.png
 
   fonts:
