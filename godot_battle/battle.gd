@@ -14,6 +14,10 @@ var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
 var direction := Vector3.FORWARD
 var desired_direction := Vector3.FORWARD
+var movement_joystick_direction := Vector3.ZERO
+var turbo_joystick_direction := Vector3.ZERO
+var movement_joystick_active := false
+var turbo_joystick_active := false
 var turbo_active := false
 var roasted_count := 0
 var score := 0
@@ -193,93 +197,102 @@ func _build_hud() -> void:
     var panel := Control.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(panel)
-
     hud_label = Label.new()
     hud_label.position = Vector2(22, 52)
     hud_label.add_theme_font_size_override("font_size", 23)
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
+    _make_joystick(panel, false)
+    _make_joystick(panel, true)
 
-    # Match the original Snake Battle D-pad: centered up/down,
-    # left/right with the original 30px gap, anchored bottom-left.
-    var dpad := Control.new()
-    dpad.anchor_left = 0.0
-    dpad.anchor_right = 0.0
-    dpad.anchor_top = 1.0
-    dpad.anchor_bottom = 1.0
-    dpad.offset_left = 20
-    dpad.offset_right = 170
-    dpad.offset_top = -210
-    dpad.offset_bottom = -30
-    panel.add_child(dpad)
-    _make_direction_button(dpad, "↑", Vector2(45, 0), Vector3(0, 0, -1))
-    _make_direction_button(dpad, "←", Vector2(0, 60), Vector3(-1, 0, 0))
-    _make_direction_button(dpad, "→", Vector2(90, 60), Vector3(1, 0, 0))
-    _make_direction_button(dpad, "↓", Vector2(45, 120), Vector3(0, 0, 1))
+func _make_joystick(parent: Control, turbo_pad: bool) -> void:
+    const PAD_SIZE := 120.0
+    const KNOB_SIZE := 52.0
+    var pad := Control.new()
+    pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
+    pad.anchor_top = 1.0
+    pad.anchor_bottom = 1.0
+    if turbo_pad:
+        pad.anchor_left = 0.0
+        pad.anchor_right = 0.0
+        pad.offset_left = 25
+        pad.offset_right = 25 + PAD_SIZE
+    else:
+        pad.anchor_left = 1.0
+        pad.anchor_right = 1.0
+        pad.offset_left = -25 - PAD_SIZE
+        pad.offset_right = -25
+    pad.offset_top = -150
+    pad.offset_bottom = -30
+    pad.mouse_filter = Control.MOUSE_FILTER_STOP
+    parent.add_child(pad)
 
-    # Original single Turbo button: hold to boost, release to return to normal.
-    var turbo_button := Button.new()
-    turbo_button.text = "⚡\nTURBO"
-    turbo_button.custom_minimum_size = Vector2(75, 75)
-    turbo_button.anchor_left = 1.0
-    turbo_button.anchor_right = 1.0
-    turbo_button.anchor_top = 1.0
-    turbo_button.anchor_bottom = 1.0
-    turbo_button.offset_left = -95
-    turbo_button.offset_right = -20
-    turbo_button.offset_top = -135
-    turbo_button.offset_bottom = -60
-    turbo_button.add_theme_font_size_override("font_size", 12)
-    turbo_button.add_theme_color_override("font_color", Color.WHITE)
-    turbo_button.focus_mode = Control.FOCUS_NONE
-    var turbo_normal := StyleBoxFlat.new()
-    turbo_normal.bg_color = Color(1.0, 0.48, 0.04, 1.0)
-    turbo_normal.set_corner_radius_all(40)
-    turbo_normal.shadow_color = Color(1.0, 0.35, 0.02, 0.55)
-    turbo_normal.shadow_size = 10
-    turbo_button.add_theme_stylebox_override("normal", turbo_normal)
-    turbo_button.add_theme_stylebox_override("hover", turbo_normal)
-    var turbo_pressed := StyleBoxFlat.new()
-    turbo_pressed.bg_color = Color(0.82, 0.08, 0.04, 1.0)
-    turbo_pressed.set_corner_radius_all(45)
-    turbo_pressed.shadow_color = Color(1.0, 0.08, 0.01, 0.8)
-    turbo_pressed.shadow_size = 15
-    turbo_button.add_theme_stylebox_override("pressed", turbo_pressed)
-    panel.add_child(turbo_button)
-    var turbo_hold_timer := Timer.new()
-    turbo_hold_timer.one_shot = true
-    turbo_hold_timer.wait_time = 0.45
-    panel.add_child(turbo_hold_timer)
-    turbo_button.button_down.connect(func(): turbo_hold_timer.start())
-    turbo_button.button_up.connect(func():
-        turbo_hold_timer.stop()
-        turbo_active = false
+    var base := Panel.new()
+    base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.02, 0.025, 0.035, 0.42)
+    base_style.border_color = Color(1, 1, 1, 0.48)
+    base_style.set_border_width_all(2)
+    base_style.set_corner_radius_all(60)
+    base.add_theme_stylebox_override("panel", base_style)
+    pad.add_child(base)
+
+    var knob := Panel.new()
+    knob.custom_minimum_size = Vector2(KNOB_SIZE, KNOB_SIZE)
+    knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+    knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.82, 0.9, 0.95, 0.96)
+    knob_style.border_color = Color.WHITE
+    knob_style.set_border_width_all(2)
+    knob_style.set_corner_radius_all(26)
+    knob.add_theme_stylebox_override("panel", knob_style)
+    pad.add_child(knob)
+
+    var active_touch := -1
+    var travel := (PAD_SIZE - KNOB_SIZE) * 0.5
+    pad.gui_input.connect(func(event: InputEvent):
+        var touch_index := -1
+        var local_position := Vector2.ZERO
+        var pressed := false
+        var moved := false
+        if event is InputEventScreenTouch:
+            touch_index = event.index
+            local_position = event.position
+            pressed = event.pressed
+        elif event is InputEventScreenDrag:
+            touch_index = event.index
+            local_position = event.position
+            moved = true
+        if pressed and active_touch == -1:
+            active_touch = touch_index
+        if active_touch != touch_index:
+            return
+        if pressed or moved:
+            var displacement := local_position - Vector2(PAD_SIZE * 0.5, PAD_SIZE * 0.5)
+            if displacement.length() > travel:
+                displacement = displacement.normalized() * travel
+            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5) + displacement
+            if displacement.length() > 5.0:
+                var heading := Vector3(displacement.x, 0, displacement.y).normalized()
+                if turbo_pad:
+                    turbo_joystick_direction = heading
+                    turbo_joystick_active = true
+                    turbo_active = true
+                else:
+                    movement_joystick_direction = heading
+                    movement_joystick_active = true
+        elif event is InputEventScreenTouch and not event.pressed:
+            active_touch = -1
+            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+            if turbo_pad:
+                turbo_joystick_active = false
+                turbo_active = false
+            else:
+                movement_joystick_active = false
+        pad.accept_event()
     )
-    turbo_hold_timer.timeout.connect(func(): turbo_active = turbo_button.is_pressed())
-
-func _make_direction_button(parent: Control, caption: String, button_position: Vector2, heading: Vector3) -> void:
-    var button := Button.new()
-    button.text = caption
-    button.position = button_position
-    button.custom_minimum_size = Vector2(60, 60)
-    button.add_theme_font_size_override("font_size", 29)
-    button.add_theme_color_override("font_color", Color.WHITE)
-    button.focus_mode = Control.FOCUS_NONE
-    var normal := StyleBoxFlat.new()
-    normal.bg_color = Color(0.025, 0.025, 0.025, 0.78)
-    normal.border_color = Color(1, 1, 1, 0.62)
-    normal.set_border_width_all(2)
-    normal.set_corner_radius_all(15)
-    button.add_theme_stylebox_override("normal", normal)
-    var pressed := StyleBoxFlat.new()
-    pressed.bg_color = Color(0.12, 0.48, 0.72, 0.95)
-    pressed.border_color = Color.WHITE
-    pressed.set_border_width_all(2)
-    pressed.set_corner_radius_all(15)
-    button.add_theme_stylebox_override("pressed", pressed)
-    button.add_theme_stylebox_override("hover", normal)
-    button.pressed.connect(func(): desired_direction = heading)
-    parent.add_child(button)
 
 func _process(delta: float) -> void:
     if player == null or game_over:
@@ -298,6 +311,10 @@ func _update_player(delta: float) -> void:
     )
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
+    if movement_joystick_active:
+        desired_direction = movement_joystick_direction
+    elif turbo_joystick_active:
+        desired_direction = turbo_joystick_direction
     direction = direction.lerp(desired_direction, minf(1.0, delta * 5.0)).normalized()
     var speed_multiplier := 2.5 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
