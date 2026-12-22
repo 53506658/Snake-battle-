@@ -152,6 +152,7 @@ func _create_terrain_mesh() -> ArrayMesh:
             surface.add_vertex(p01)
             surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index + 1) / float(GRID)))
             surface.add_vertex(p11)
+    surface.index()
     surface.generate_normals()
     return surface.commit()
 
