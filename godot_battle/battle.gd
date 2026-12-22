@@ -265,16 +265,55 @@ func _build_3d_environment_props() -> void:
             cactus_material.albedo_color = Color(0.16, 0.40, 0.18)
             _add_multimesh_props(trunk_mesh, cactus_material, trunks, "DesertCacti")
 
-const NATURE_MODELS_ROOT := "res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/"
+const NATURE_WORLD_SCENES := {
+    "tropical_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/tropical_tree.glb"),
+    "palm_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/palm_tree.glb"),
+    "banana_plant": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/banana_plant.glb"),
+    "cecropia_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/cecropia_tree.glb"),
+    "bush_green": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_green.glb"),
+    "grass_tuft_green": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/grass_tuft_green.glb"),
+    "rock_large": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock_large.glb"),
+    "reeds": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/reeds.glb"),
+    "pond_with_pier": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pond_with_pier.glb"),
+    "waterfall": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/waterfall.glb"),
+    "small_farmhouse": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/small_farmhouse.glb"),
+    "small_farmhouse_blue": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/small_farmhouse_blue.glb"),
+    "barn": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/barn.glb"),
+    "weathered_barn": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/weathered_barn.glb"),
+    "farm_windmill": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/farm_windmill.glb"),
+    "water_tank_tower": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/water_tank_tower.glb"),
+    "farm_gate": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/farm_gate.glb"),
+    "broadleaf_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/broadleaf_tree.glb"),
+    "wire_fence": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wire_fence.glb"),
+    "pine_tree_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pine_tree_snowy.glb"),
+    "rock_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock_snowy.glb"),
+    "bush_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_snowy.glb"),
+    "mountain_cabin_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/mountain_cabin_snowy.glb"),
+    "stone_shelter_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_shelter_snowy.glb"),
+    "wooden_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wooden_bridge.glb"),
+    "concrete_dam": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/concrete_dam.glb"),
+    "concrete_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/concrete_bridge.glb"),
+    "stone_arch_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_arch_bridge.glb"),
+    "stone_retaining_wall": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_retaining_wall.glb"),
+    "pine_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pine_tree.glb"),
+    "tunnel_portal": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/tunnel_portal.glb"),
+    "railway_track_wooden_sleepers": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/railway_track_wooden_sleepers.glb"),
+    "railway_track_concrete_sleepers": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/railway_track_concrete_sleepers.glb"),
+    "level_crossing_signal": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/level_crossing_signal.glb"),
+    "telegraph_pole": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/telegraph_pole.glb"),
+    "wooden_utility_pole": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wooden_utility_pole.glb"),
+    "rock": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock.glb"),
+    "buriti_palm": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/buriti_palm.glb"),
+    "bush_dark": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_dark.glb"),
+    "thatched_hut": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/thatched_hut.glb"),
+    "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
+}
 
 func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
-    var packed := nature_scenes.get(model_name) as PackedScene
+    var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
     if packed == null:
-        packed = load(NATURE_MODELS_ROOT + model_name + ".glb") as PackedScene
-        if packed == null:
-            push_warning("[BATTLE_WORLD] Model missing: " + model_name)
-            return
-        nature_scenes[model_name] = packed
+        push_warning("[BATTLE_WORLD] Model missing from preload catalog: " + model_name)
+        return
     var instance := packed.instantiate()
     if not instance is Node3D:
         instance.queue_free()
