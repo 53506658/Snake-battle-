@@ -32,6 +32,8 @@ var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
 var selected_skin_color := Color(0.55, 0.16, 0.9)
 var selected_background_id := "forest"
+var selected_dragon_id := "wyvern"
+var selected_music_id := "dragon_dance"
 var battle_sound_enabled := true
 var music_player: AudioStreamPlayer
 var fire_player: AudioStreamPlayer
@@ -278,7 +280,7 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3.ZERO
-    player_dragon_visual = _create_dragon_visual(player, PLAYER_DRAGON_MODEL, 0.90)
+    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -303,8 +305,39 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     # Vinish GLBs face +Z; the gameplay root faces -Z toward its direction.
     visual.rotation.y = PI
     parent.add_child(visual)
+    _apply_skin_tint_recursive(visual)
     _play_dragon_animation(visual)
     return visual
+
+func _apply_skin_tint_recursive(node: Node) -> void:
+    for child in node.get_children():
+        if child is MeshInstance3D:
+            var mesh_instance := child as MeshInstance3D
+            if mesh_instance.mesh:
+                for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                    var source_material := mesh_instance.get_active_material(surface_index)
+                    if source_material is StandardMaterial3D:
+                        var tinted := (source_material as StandardMaterial3D).duplicate() as StandardMaterial3D
+                        tinted.albedo_color = tinted.albedo_color.lerp(selected_skin_color, 0.38)
+                        mesh_instance.set_surface_override_material(surface_index, tinted)
+        _apply_skin_tint_recursive(child)
+
+func _player_dragon_model_for_id(dragon_id: String) -> String:
+    var models := {
+        "wyvern": "pack1/dragons/wyvern.glb",
+        "fire": "pack1/dragons/fire-dragon.glb",
+        "ice": "pack1/dragons/ice-dragon.glb",
+        "eastern": "pack1/dragons/eastern-dragon.glb",
+        "saddled": "pack1/dragons/saddled-drake.glb",
+        "sleeping": "pack1/dragons/sleeping-dragon.glb",
+        "forest": "pack2/dragons/forest-dragon.glb",
+        "sea": "pack2/dragons/sea-dragon.glb",
+        "shadow": "pack2/dragons/shadow-dragon.glb",
+        "bone": "pack2/dragons/bone-dragon.glb",
+        "hydra": "pack2/dragons/three-headed-hydra.glb",
+        "hatchling": "pack2/dragons/dragon-hatchling.glb"
+    }
+    return "res://godot_battle/assets/external/dragons/" + str(models.get(dragon_id, models["wyvern"]))
 
 func _play_dragon_animation(visual: Node3D) -> void:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -1075,6 +1108,10 @@ func _read_launch_options() -> void:
             selected_skin_color = Color.from_string(argument.trim_prefix("skin_color="), selected_skin_color)
         elif argument.begins_with("background="):
             selected_background_id = argument.trim_prefix("background=")
+        elif argument.begins_with("dragon_id="):
+            selected_dragon_id = argument.trim_prefix("dragon_id=")
+        elif argument.begins_with("music_id="):
+            selected_music_id = argument.trim_prefix("music_id=")
         elif argument.begins_with("sound_enabled="):
             battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
         elif argument.begins_with("extra_lives="):
@@ -1087,9 +1124,7 @@ func _background_file_for_id(background_id: String) -> String:
         "city": "3.jpg",
         "night": "4.jpg",
         "space": "5.jpg",
-        "ocean": "6.jpg",
-        "volcano": "6.jpg",
-        "iceworld": "5.jpg"
+        "ocean": "6.jpg"
     }
     return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
 
@@ -1098,9 +1133,12 @@ func _start_battle_music() -> void:
         print("[BATTLE_AUDIO] Music disabled in game settings")
         return
 
-    var music_stream := load(BATTLE_MUSIC_AUDIO) as AudioStream
+    var music_path := "res://godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav"
+    if selected_music_id == "lotus_pond":
+        music_path = "res://godot_battle/assets/external/audio/music/extracted/Lotus Pond - Loop.wav"
+    var music_stream := load(music_path) as AudioStream
     if music_stream == null:
-        push_error("[BATTLE_AUDIO] Music asset failed to load: " + BATTLE_MUSIC_AUDIO)
+        push_error("[BATTLE_AUDIO] Music asset failed to load: " + music_path)
         return
 
     if music_stream is AudioStreamWAV:
@@ -1117,7 +1155,7 @@ func _start_battle_music() -> void:
     music_player.bus = "Master"
     add_child(music_player)
     music_player.play()
-    print("[BATTLE_AUDIO] Music started: ", BATTLE_MUSIC_AUDIO, " length=", music_stream.get_length())
+    print("[BATTLE_AUDIO] Music started: ", music_path, " length=", music_stream.get_length())
 
 func _update_hud() -> void:
     if hud_label:
