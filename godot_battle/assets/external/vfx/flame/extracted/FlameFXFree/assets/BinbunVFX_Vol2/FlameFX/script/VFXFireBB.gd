@@ -1,5 +1,5 @@
 @tool
-extends VFXEmitterBB
+extends "res://godot_battle/assets/external/vfx/flame/extracted/FlameFXFree/assets/BinbunVFX_Vol2/shared/script/VFXEmitterBB.gd"
 class_name VFXFireBB
 
 var audio_stream_player : AudioStreamPlayer3D:
