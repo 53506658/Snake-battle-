@@ -321,11 +321,11 @@ class BackgroundPack {
 class BattleDragonPack { final String id, name, model, preview; final int price; const BattleDragonPack({required this.id, required this.name, required this.model, required this.preview, required this.price}); }
 class BattleMusicPack { final String id, name, asset; final int price; const BattleMusicPack({required this.id, required this.name, required this.asset, required this.price}); }
 class BattleWorldPack {
-  final String id, name, description;
+  final String id, name, description, preview;
   final int price;
   final IconData icon;
   final Color color;
-  const BattleWorldPack({required this.id, required this.name, required this.description, required this.price, required this.icon, required this.color});
+  const BattleWorldPack({required this.id, required this.name, required this.description, required this.preview, required this.price, required this.icon, required this.color});
 }
 class GameSettings {
   static int totalPoints = 0;
@@ -411,15 +411,14 @@ class GameSettings {
     const BattleMusicPack(id: 'lotus_pond', name: 'Lotus Pond', asset: 'godot_battle/assets/external/audio/music/extracted/Lotus Pond - Loop.wav', price: 180),
   ];
   static const List<BattleWorldPack> battleWorlds = [
-    BattleWorldPack(id: 'tropical_forest', name: 'Tropical Forest', description: 'Dense palms, banana plants, jungle trees, rocks and a waterfall.', price: 0, icon: Icons.forest, color: Color(0xFF176B3A)),
-    BattleWorldPack(id: 'farm_village', name: 'Countryside Village', description: 'Farmhouses, barns, windmill, fences and rural trees.', price: 250, icon: Icons.cottage, color: Color(0xFF8B633C)),
-    BattleWorldPack(id: 'snowy_mountains', name: 'Snowy Highlands', description: 'Snow-covered pines, mountain cabin and icy rocks.', price: 300, icon: Icons.ac_unit, color: Color(0xFF527F9E)),
-    BattleWorldPack(id: 'river_waterfall', name: 'River & Waterfall', description: 'Waterfall, pond, reeds, rocks and a wooden pier.', price: 280, icon: Icons.water, color: Color(0xFF247E9B)),
-    BattleWorldPack(id: 'bridges_dam', name: 'Bridges & Dam', description: 'Stone and concrete bridges, dam and rocky banks.', price: 320, icon: Icons.architecture, color: Color(0xFF68747A)),
-    BattleWorldPack(id: 'railway_tunnel', name: 'Railway Pass', description: 'Railway tracks, tunnel portal and countryside signals.', price: 300, icon: Icons.train, color: Color(0xFF75614B)),
-    BattleWorldPack(id: 'brazilian_wetlands', name: 'Brazilian Wetlands', description: 'Buriti palms, tropical plants, huts and native rocks.', price: 350, icon: Icons.park, color: Color(0xFF477B36)),
+    BattleWorldPack(id: 'tropical_forest', name: 'Tropical Forest', description: 'Dense palms, banana plants, jungle trees, rocks and a waterfall.', preview: 'assets/images/battle_world_tropical.jpg', price: 0, icon: Icons.forest, color: Color(0xFF176B3A)),
+    BattleWorldPack(id: 'farm_village', name: 'Countryside Village', description: 'Farmhouses, barns, windmill, fences and rural trees.', preview: 'assets/images/battle_world_village.jpg', price: 250, icon: Icons.cottage, color: Color(0xFF8B633C)),
+    BattleWorldPack(id: 'snowy_mountains', name: 'Snowy Highlands', description: 'Snow-covered pines, mountain cabin and icy rocks.', preview: 'assets/images/battle_world_snow.jpg', price: 300, icon: Icons.ac_unit, color: Color(0xFF527F9E)),
+    BattleWorldPack(id: 'river_waterfall', name: 'River & Waterfall', description: 'Waterfall, pond, reeds, rocks and a wooden pier.', preview: 'assets/images/battle_world_river.jpg', price: 280, icon: Icons.water, color: Color(0xFF247E9B)),
+    BattleWorldPack(id: 'bridges_dam', name: 'Bridges & Dam', description: 'Stone and concrete bridges, dam and rocky banks.', preview: 'assets/images/battle_world_bridges.jpg', price: 320, icon: Icons.architecture, color: Color(0xFF68747A)),
+    BattleWorldPack(id: 'railway_tunnel', name: 'Railway Pass', description: 'Railway tracks, tunnel portal and countryside signals.', preview: 'assets/images/battle_world_railway.jpg', price: 300, icon: Icons.train, color: Color(0xFF75614B)),
+    BattleWorldPack(id: 'brazilian_wetlands', name: 'Brazilian Wetlands', description: 'Buriti palms, tropical plants, huts and native rocks.', preview: 'assets/images/battle_world_wetlands.jpg', price: 350, icon: Icons.park, color: Color(0xFF477B36)),
   ];
-
   static final List<SnakeSkin> skins = [
     const SnakeSkin(
       id: 'default',
@@ -3502,7 +3501,11 @@ class _StoreScreenState extends State<StoreScreen> {
     final unlocked = GameSettings.unlockedBattleWorlds[world.id] ?? false;
     final selected = GameSettings.selectedBattleWorldId == world.id;
     return Card(color: Colors.black54, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Container(width: double.infinity, decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [world.color, world.color.withValues(alpha: 0.48), const Color(0xFF101820)]), borderRadius: BorderRadius.circular(14)), child: Center(child: Icon(world.icon, size: 68, color: Colors.white.withValues(alpha: 0.94)))),
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(fit: StackFit.expand, children: [
+        Image.asset(world.preview, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: world.color)),
+        const ColoredBox(color: Color(0x55000000)),
+        Center(child: Icon(world.icon, size: 58, color: Colors.white.withValues(alpha: 0.94))),
+      ]))),
       const SizedBox(height: 9),
       Text(world.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
       Text(world.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
