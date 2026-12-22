@@ -23,6 +23,10 @@ class GodotApp : GodotActivity() {
         args.add("--")
         args.add("skin_color=#%06X".format(rgb))
         args.add("background=$background")
+        val dragonId = intent.getStringExtra("battle_dragon_id") ?: "wyvern"
+        args.add("dragon_id=$dragonId")
+        val musicId = intent.getStringExtra("battle_music_id") ?: "dragon_dance"
+        args.add("music_id=$musicId")
         val soundEnabled = intent.getBooleanExtra("battle_sound_enabled", true)
         args.add("sound_enabled=" + if (soundEnabled) "1" else "0")
         val extraLives = intent.getIntExtra("battle_extra_lives", 0)
