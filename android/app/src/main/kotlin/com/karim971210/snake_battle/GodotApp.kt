@@ -2,6 +2,7 @@ package com.karim971210.snake_battle
 
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.google.android.gms.ads.AdRequest
@@ -12,6 +13,7 @@ import org.godotengine.godot.GodotActivity
 
 class GodotApp : GodotActivity() {
     private var battleBanner: AdView? = null
+    private var bannerContainer: FrameLayout? = null
 
     override fun getCommandLine(): MutableList<String> {
         val args = super.getCommandLine().toMutableList()
@@ -32,26 +34,60 @@ class GodotApp : GodotActivity() {
         super.onCreate(savedInstanceState)
         if (intent.getBooleanExtra("battle_ad_allowed", false) &&
             BuildConfig.AD_TYPE.lowercase() != "none") {
-            addBattleBanner()
+            // Wait until Godot has attached its rendering view, then place the
+            // ad in the window-level overlay so it cannot inherit a bottom
+            // position from the game content layout.
+            window.decorView.post { addBattleBanner() }
         }
     }
 
     private fun addBattleBanner() {
-        val content = findViewById<FrameLayout>(android.R.id.content) ?: return
-        val banner = AdView(this)
+        if (battleBanner != null) return
+        val decor = window.decorView as? ViewGroup ?: return
         val density = resources.displayMetrics.density
         val widthDp = (resources.displayMetrics.widthPixels / density).toInt()
-        banner.adUnitId = getString(R.string.banner_ad_unit_id)
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, 40))
-        val params = FrameLayout.LayoutParams(
+
+        val overlay = FrameLayout(this)
+        overlay.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        overlay.clipChildren = false
+        overlay.clipToPadding = false
+        val overlayParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             (40 * density).toInt(),
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         )
-        content.addView(banner, params)
+        overlayParams.topMargin = 0
+        decor.addView(overlay, overlayParams)
+        overlay.elevation = 10000f
+        overlay.bringToFront()
+        bannerContainer = overlay
+
+        val banner = AdView(this)
+        banner.adUnitId = getString(R.string.banner_ad_unit_id)
+        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, 40))
+        val bannerParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            (40 * density).toInt(),
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        )
+        overlay.addView(banner, bannerParams)
+        banner.bringToFront()
         battleBanner = banner
+
         MobileAds.initialize(this) {
-            banner.loadAd(AdRequest.Builder().build())
+            runOnUiThread {
+                if (!isFinishing && battleBanner === banner) {
+                    banner.loadAd(AdRequest.Builder().build())
+                }
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            bannerContainer?.bringToFront()
+            battleBanner?.bringToFront()
         }
     }
 
@@ -68,6 +104,8 @@ class GodotApp : GodotActivity() {
     override fun onDestroy() {
         battleBanner?.destroy()
         battleBanner = null
+        bannerContainer?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        bannerContainer = null
         super.onDestroy()
     }
 }
