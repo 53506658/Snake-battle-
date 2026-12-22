@@ -3443,6 +3443,39 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
+  void _buyBattleDragon(BattleDragonPack pack) {
+    final unlocked = GameSettings.unlockedBattleDragons[pack.id] ?? false;
+    if (!unlocked && GameSettings.coins < pack.price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins.'))); return; }
+    setState(() { if (!unlocked) { GameSettings.spendCoins(pack.price); GameSettings.unlockedBattleDragons[pack.id] = true; } GameSettings.selectedBattleDragonId = pack.id; });
+    unawaited(GameSettings.save());
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((unlocked ? 'Selected ' : 'Purchased ') + pack.name)));
+  }
+  void _buyBattleMusic(BattleMusicPack pack) {
+    final unlocked = GameSettings.unlockedBattleMusic[pack.id] ?? false;
+    if (!unlocked && GameSettings.coins < pack.price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins.'))); return; }
+    setState(() { if (!unlocked) { GameSettings.spendCoins(pack.price); GameSettings.unlockedBattleMusic[pack.id] = true; } GameSettings.selectedBattleMusicId = pack.id; });
+    unawaited(GameSettings.save());
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((unlocked ? 'Selected ' : 'Purchased ') + pack.name)));
+  }
+  Widget _buildDragonCard(BattleDragonPack pack) {
+    final unlocked = GameSettings.unlockedBattleDragons[pack.id] ?? false;
+    final selected = GameSettings.selectedBattleDragonId == pack.id;
+    return Card(color: Colors.black54, child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+      Expanded(child: Image.asset(pack.preview, fit: BoxFit.contain, errorBuilder: (_, error, __) => const Icon(Icons.pets, size: 48))),
+      Text(pack.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: unlocked || GameSettings.coins >= pack.price ? () => _buyBattleDragon(pack) : null, child: Text(selected ? 'EQUIPPED' : unlocked ? 'EQUIP' : 'BUY ' + pack.price.toString()))),
+    ])));
+  }
+  Widget _buildMusicCard(BattleMusicPack pack) {
+    final unlocked = GameSettings.unlockedBattleMusic[pack.id] ?? false;
+    final selected = GameSettings.selectedBattleMusicId == pack.id;
+    return Card(color: Colors.black54, child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(Icons.music_note, size: 54, color: selected ? Colors.amber : Colors.white70),
+      Text(pack.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+      const Text('Battle soundtrack', style: TextStyle(color: Colors.white70)),
+      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: unlocked || GameSettings.coins >= pack.price ? () => _buyBattleMusic(pack) : null, child: Text(selected ? 'PLAYING' : unlocked ? 'SELECT' : 'BUY ' + pack.price.toString()))),
+    ])));
+  }
   Widget _buildBackgroundCard(BackgroundPack pack) {
     final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
     final selected = GameSettings.currentBackground == pack.id;
