@@ -331,14 +331,71 @@ class GameSettings {
   static String currentSkinId = 'default';
   static final Map<String, bool> unlockedSkins = {'default': true};
   static final Map<String, bool> unlockedBackgrounds = {'forest': true};
+  static String selectedBattleDragonId = 'wyvern';
+  static String selectedBattleMusicId = 'dragon_dance';
+  static final Map<String, bool> unlockedBattleDragons = {'wyvern': true};
+  static final Map<String, bool> unlockedBattleMusic = {'dragon_dance': true};
 
-  static void spendCoins(int amount) {
-    coins = math.max(0, coins - amount);
+  static Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      coins = p.getInt('sb_coins') ?? coins;
+      highScore = p.getInt('sb_high_score') ?? highScore;
+      soundEnabled = p.getBool('sb_sound') ?? soundEnabled;
+      vibrationEnabled = p.getBool('sb_vibration') ?? vibrationEnabled;
+      currentBackground = p.getString('sb_background') ?? currentBackground;
+      currentSkinId = p.getString('sb_skin') ?? currentSkinId;
+      selectedBattleDragonId = p.getString('sb_battle_dragon') ?? selectedBattleDragonId;
+      selectedBattleMusicId = p.getString('sb_battle_music') ?? selectedBattleMusicId;
+      for (final id in p.getStringList('sb_unlocked_skins') ?? const ['default']) { unlockedSkins[id] = true; }
+      for (final id in p.getStringList('sb_unlocked_backgrounds') ?? const ['forest']) { unlockedBackgrounds[id] = true; }
+      for (final id in p.getStringList('sb_unlocked_battle_dragons') ?? const ['wyvern']) { unlockedBattleDragons[id] = true; }
+      for (final id in p.getStringList('sb_unlocked_battle_music') ?? const ['dragon_dance']) { unlockedBattleMusic[id] = true; }
+      if (!unlockedSkins.containsKey(currentSkinId)) currentSkinId = 'default';
+      if (!unlockedBackgrounds.containsKey(currentBackground)) currentBackground = 'forest';
+      if (!unlockedBattleDragons.containsKey(selectedBattleDragonId)) selectedBattleDragonId = 'wyvern';
+      if (!unlockedBattleMusic.containsKey(selectedBattleMusicId)) selectedBattleMusicId = 'dragon_dance';
+    } catch (error) { debugPrint('Game progress load failed: $error'); }
+  }
+  static Future<void> save() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt('sb_coins', coins);
+      await p.setInt('sb_high_score', highScore);
+      await p.setBool('sb_sound', soundEnabled);
+      await p.setBool('sb_vibration', vibrationEnabled);
+      await p.setString('sb_background', currentBackground);
+      await p.setString('sb_skin', currentSkinId);
+      await p.setString('sb_battle_dragon', selectedBattleDragonId);
+      await p.setString('sb_battle_music', selectedBattleMusicId);
+      await p.setStringList('sb_unlocked_skins', unlockedSkins.keys.toList());
+      await p.setStringList('sb_unlocked_backgrounds', unlockedBackgrounds.keys.toList());
+      await p.setStringList('sb_unlocked_battle_dragons', unlockedBattleDragons.keys.toList());
+      await p.setStringList('sb_unlocked_battle_music', unlockedBattleMusic.keys.toList());
+    } catch (error) { debugPrint('Game progress save failed: $error'); }
   }
 
-  static void addCoins(int amount) {
-    coins += amount;
-  }
+  static void spendCoins(int amount) { coins = math.max(0, coins - amount); unawaited(save()); }
+  static void addCoins(int amount) { coins += amount; unawaited(save()); }
+
+  static final List<BattleDragonPack> battleDragons = [
+    const BattleDragonPack(id: 'wyvern', name: 'Wyvern', model: 'pack1/dragons/wyvern.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/wyvern.webp', price: 0),
+    const BattleDragonPack(id: 'fire', name: 'Fire Dragon', model: 'pack1/dragons/fire-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/fire-dragon.webp', price: 180),
+    const BattleDragonPack(id: 'ice', name: 'Ice Dragon', model: 'pack1/dragons/ice-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/ice-dragon.webp', price: 180),
+    const BattleDragonPack(id: 'eastern', name: 'Eastern Dragon', model: 'pack1/dragons/eastern-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/eastern-dragon.webp', price: 220),
+    const BattleDragonPack(id: 'saddled', name: 'Saddled Drake', model: 'pack1/dragons/saddled-drake.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/saddled-drake.webp', price: 220),
+    const BattleDragonPack(id: 'sleeping', name: 'Sleeping Dragon', model: 'pack1/dragons/sleeping-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/sleeping-dragon.webp', price: 120),
+    const BattleDragonPack(id: 'forest', name: 'Forest Dragon', model: 'pack2/dragons/forest-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/forest-dragon.webp', price: 240),
+    const BattleDragonPack(id: 'sea', name: 'Sea Dragon', model: 'pack2/dragons/sea-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/sea-dragon.webp', price: 240),
+    const BattleDragonPack(id: 'shadow', name: 'Shadow Dragon', model: 'pack2/dragons/shadow-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/shadow-dragon.webp', price: 280),
+    const BattleDragonPack(id: 'bone', name: 'Bone Dragon', model: 'pack2/dragons/bone-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/bone-dragon.webp', price: 280),
+    const BattleDragonPack(id: 'hydra', name: 'Three-headed Hydra', model: 'pack2/dragons/three-headed-hydra.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/three-headed-hydra.webp', price: 450),
+    const BattleDragonPack(id: 'hatchling', name: 'Dragon Hatchling', model: 'pack2/dragons/dragon-hatchling.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/dragon-hatchling.webp', price: 150),
+  ];
+  static final List<BattleMusicPack> battleMusic = [
+    const BattleMusicPack(id: 'dragon_dance', name: 'Dragon Dance', asset: 'godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav', price: 0),
+    const BattleMusicPack(id: 'lotus_pond', name: 'Lotus Pond', asset: 'godot_battle/assets/external/audio/music/extracted/Lotus Pond - Loop.wav', price: 180),
+  ];
 
   static final List<SnakeSkin> skins = [
     const SnakeSkin(
@@ -421,18 +478,6 @@ class GameSettings {
       asset: 'assets/background/6.jpg',
       name: 'Deep Ocean',
       price: 250,
-    ),
-    const BackgroundPack(
-      id: 'volcano',
-      asset: 'assets/background/6.jpg',
-      name: 'Volcano',
-      price: 300,
-    ),
-    const BackgroundPack(
-      id: 'iceworld',
-      asset: 'assets/background/5.jpg',
-      name: 'Ice World',
-      price: 350,
     ),
   ];
 
