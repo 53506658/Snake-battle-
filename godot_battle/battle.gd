@@ -48,6 +48,10 @@ const ENEMY_DRAGON_MODELS := [
 const FIRE_VFX_SCENE := "res://godot_battle/assets/external/vfx/flame/extracted/FlameFXFree/assets/BinbunVFX_Vol2/FlameFX/effects/fire/vfx_basic_fire_01.tscn"
 const DRAGON_ROAR_AUDIO := "res://godot_battle/assets/external/audio/dragons/dragon-studio-epic-dragon-roar-364481.mp3"
 const BATTLE_MUSIC_AUDIO := "res://godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav"
+const FOOD_PICKUP_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/coin-01.wav"
+const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/hit-punch-01.wav"
+const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
+const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
 var lives := 1
 var game_over := false
@@ -522,6 +526,25 @@ func _roast_enemy(enemy: Dictionary) -> void:
         if is_instance_valid(root):
             root.queue_free()
     )
+func _play_battle_sfx(path: String, volume_db: float = -5.0, pitch: float = 1.0) -> void:
+    if not battle_sound_enabled:
+        return
+    var stream := load(path) as AudioStream
+    if stream == null:
+        push_warning("[BATTLE_AUDIO] SFX failed to load: " + path)
+        return
+    var player_sfx := AudioStreamPlayer.new()
+    player_sfx.stream = stream
+    player_sfx.volume_db = volume_db
+    player_sfx.pitch_scale = pitch
+    player_sfx.bus = "Master"
+    add_child(player_sfx)
+    player_sfx.finished.connect(func():
+        if is_instance_valid(player_sfx):
+            player_sfx.queue_free()
+    )
+    player_sfx.play()
+
 func _play_fire_breath_sound() -> void:
     if not battle_sound_enabled:
         return
@@ -722,6 +745,7 @@ func _check_food() -> void:
             foods.remove_at(i)
             _add_player_segment()
             score += 1
+            _play_battle_sfx(FOOD_PICKUP_AUDIO, -7.0, rng.randf_range(0.94, 1.08))
             _spawn_food()
 
 func _check_enemy_combat() -> void:
@@ -733,16 +757,19 @@ func _check_enemy_combat() -> void:
         var enemy_size: int = enemy["size"]
         if player_segments.size() >= enemy_size:
             root.queue_free()
+            _play_battle_sfx(ENEMY_HIT_AUDIO, -4.0, rng.randf_range(0.88, 1.08))
             score += enemy_size * (7 if enemy["roasted"] else 5)
             for j in range(enemy_size):
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
         elif lives > 1:
+            _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
             extra_lives = lives - 1
             _respawn_player()
         else:
+            _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
             lives = 0
             _show_game_over()
 
