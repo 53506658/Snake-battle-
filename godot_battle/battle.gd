@@ -848,17 +848,29 @@ func _background_file_for_id(background_id: String) -> String:
 
 func _start_battle_music() -> void:
     if not battle_sound_enabled:
+        print("[BATTLE_AUDIO] Music disabled in game settings")
         return
-    var music_stream := load(BATTLE_MUSIC_AUDIO) as AudioStreamWAV
+
+    var music_stream := load(BATTLE_MUSIC_AUDIO) as AudioStream
     if music_stream == null:
-        push_error("BATTLE_MUSIC_LOAD_FAILED: " + BATTLE_MUSIC_AUDIO)
+        push_error("[BATTLE_AUDIO] Music asset failed to load: " + BATTLE_MUSIC_AUDIO)
         return
-    music_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+
+    if music_stream is AudioStreamWAV:
+        (music_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+    elif music_stream is AudioStreamOggVorbis:
+        (music_stream as AudioStreamOggVorbis).loop = true
+    elif music_stream is AudioStreamMP3:
+        (music_stream as AudioStreamMP3).loop = true
+
     music_player = AudioStreamPlayer.new()
+    music_player.name = "BattleBackgroundMusic"
     music_player.stream = music_stream
-    music_player.volume_db = -11.0
+    music_player.volume_db = -7.0
+    music_player.bus = "Master"
     add_child(music_player)
     music_player.play()
+    print("[BATTLE_AUDIO] Music started: ", BATTLE_MUSIC_AUDIO, " length=", music_stream.get_length())
 
 func _update_hud() -> void:
     if hud_label:
