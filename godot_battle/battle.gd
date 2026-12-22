@@ -219,96 +219,81 @@ func _build_hud() -> void:
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
 
-    joystick_base = Panel.new()
-    joystick_base.anchor_left = 0.0
-    joystick_base.anchor_right = 0.0
-    joystick_base.anchor_top = 1.0
-    joystick_base.anchor_bottom = 1.0
-    joystick_base.offset_left = 24
-    joystick_base.offset_right = 144
-    joystick_base.offset_top = -152
-    joystick_base.offset_bottom = -32
-    var base_style := StyleBoxFlat.new()
-    base_style.bg_color = Color(0.03, 0.05, 0.08, 0.42)
-    base_style.border_color = Color(1, 1, 1, 0.42)
-    base_style.set_border_width_all(2)
-    base_style.set_corner_radius_all(60)
-    joystick_base.add_theme_stylebox_override("panel", base_style)
-    panel.add_child(joystick_base)
+    # Original Snake Battle layout: four directional buttons on the left.
+    var dpad := Control.new()
+    dpad.anchor_left = 0.0
+    dpad.anchor_right = 0.0
+    dpad.anchor_top = 1.0
+    dpad.anchor_bottom = 1.0
+    dpad.offset_left = 20
+    dpad.offset_right = 196
+    dpad.offset_top = -202
+    dpad.offset_bottom = -26
+    panel.add_child(dpad)
+    _make_direction_button(dpad, "↑", Vector2(62, 0), Vector3(0, 0, -1))
+    _make_direction_button(dpad, "←", Vector2(4, 58), Vector3(-1, 0, 0))
+    _make_direction_button(dpad, "→", Vector2(120, 58), Vector3(1, 0, 0))
+    _make_direction_button(dpad, "↓", Vector2(62, 116), Vector3(0, 0, 1))
 
-    joystick_knob = Panel.new()
-    joystick_knob.position = Vector2(38, 38)
-    joystick_knob.size = Vector2(44, 44)
-    var knob_style := StyleBoxFlat.new()
-    knob_style.bg_color = Color(0.9, 0.94, 1.0, 0.82)
-    knob_style.set_corner_radius_all(24)
-    joystick_knob.add_theme_stylebox_override("panel", knob_style)
-    joystick_base.add_child(joystick_knob)
-
-    var move_hint := Label.new()
-    move_hint.text = "MOVE"
-    move_hint.anchor_left = 0.0
-    move_hint.anchor_right = 0.0
-    move_hint.anchor_top = 1.0
-    move_hint.anchor_bottom = 1.0
-    move_hint.offset_left = 44
-    move_hint.offset_right = 124
-    move_hint.offset_top = -28
-    move_hint.offset_bottom = -6
-    move_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    move_hint.add_theme_font_size_override("font_size", 13)
-    move_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
-    panel.add_child(move_hint)
-
+    # The battle ability keeps the original game's large circular turbo-button
+    # placement and pressed-state treatment, while activating the dragon flame.
     fire_button = Button.new()
-    fire_button.text = "🔥"
-    fire_button.add_theme_font_size_override("font_size", 31)
-    fire_button.custom_minimum_size = Vector2(86, 86)
+    fire_button.text = "🔥\\nFLAME"
+    fire_button.custom_minimum_size = Vector2(84, 84)
     fire_button.anchor_left = 1.0
     fire_button.anchor_right = 1.0
     fire_button.anchor_top = 1.0
     fire_button.anchor_bottom = 1.0
-    fire_button.offset_left = -116
-    fire_button.offset_right = -24
-    fire_button.offset_top = -184
-    fire_button.offset_bottom = -92
+    fire_button.offset_left = -104
+    fire_button.offset_right = -20
+    fire_button.offset_top = -144
+    fire_button.offset_bottom = -60
+    fire_button.add_theme_font_size_override("font_size", 15)
+    fire_button.add_theme_color_override("font_color", Color.WHITE)
+    fire_button.focus_mode = Control.FOCUS_NONE
+    var flame_normal := StyleBoxFlat.new()
+    flame_normal.bg_color = Color(1.0, 0.48, 0.04, 1.0)
+    flame_normal.set_corner_radius_all(48)
+    flame_normal.shadow_color = Color(1.0, 0.35, 0.02, 0.55)
+    flame_normal.shadow_size = 10
+    fire_button.add_theme_stylebox_override("normal", flame_normal)
+    var flame_pressed := StyleBoxFlat.new()
+    flame_pressed.bg_color = Color(0.86, 0.12, 0.04, 1.0)
+    flame_pressed.set_corner_radius_all(48)
+    flame_pressed.shadow_color = Color(1.0, 0.08, 0.01, 0.8)
+    flame_pressed.shadow_size = 15
+    fire_button.add_theme_stylebox_override("pressed", flame_pressed)
+    fire_button.add_theme_stylebox_override("hover", flame_normal)
     panel.add_child(fire_button)
     fire_button.button_down.connect(func(): flame_active = true)
     fire_button.button_up.connect(func(): flame_active = false)
 
-    var flame_hint := Label.new()
-    flame_hint.text = "FLAME"
-    flame_hint.anchor_left = 1.0
-    flame_hint.anchor_right = 1.0
-    flame_hint.anchor_top = 1.0
-    flame_hint.anchor_bottom = 1.0
-    flame_hint.offset_left = -116
-    flame_hint.offset_right = -24
-    flame_hint.offset_top = -88
-    flame_hint.offset_bottom = -58
-    flame_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    flame_hint.add_theme_font_size_override("font_size", 14)
-    flame_hint.add_theme_color_override("font_color", Color(1.0, 0.68, 0.25))
-    panel.add_child(flame_hint)
+func _make_direction_button(parent: Control, caption: String, button_position: Vector2, heading: Vector3) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.position = button_position
+    button.custom_minimum_size = Vector2(52, 52)
+    button.add_theme_font_size_override("font_size", 29)
+    button.add_theme_color_override("font_color", Color.WHITE)
+    button.focus_mode = Control.FOCUS_NONE
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.035, 0.055, 0.09, 0.72)
+    normal.border_color = Color(1, 1, 1, 0.62)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(12)
+    button.add_theme_stylebox_override("normal", normal)
+    var pressed := StyleBoxFlat.new()
+    pressed.bg_color = Color(0.12, 0.48, 0.72, 0.95)
+    pressed.border_color = Color.WHITE
+    pressed.set_border_width_all(2)
+    pressed.set_corner_radius_all(12)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_stylebox_override("hover", normal)
+    button.pressed.connect(func(): desired_direction = heading)
+    parent.add_child(button)
 
 func _input(event: InputEvent) -> void:
-    var viewport_size := get_viewport().get_visible_rect().size
-    if event is InputEventScreenTouch:
-        if event.pressed and event.position.x < viewport_size.x * 0.48 and event.position.y > viewport_size.y * 0.48:
-            joystick_touch = event.index
-            joystick_origin = event.position
-            joystick_vector = Vector2.ZERO
-        elif not event.pressed and event.index == joystick_touch:
-            joystick_touch = -1
-            joystick_vector = Vector2.ZERO
-            if joystick_knob:
-                joystick_knob.position = Vector2(38, 38)
-    elif event is InputEventScreenDrag and event.index == joystick_touch:
-        var delta: Vector2 = event.position - joystick_origin
-        joystick_vector = delta.limit_length(90.0) / 90.0
-        if joystick_knob:
-            joystick_knob.position = Vector2(38, 38) + joystick_vector * 34.0
-    elif event is InputEventKey and event.pressed:
+    if event is InputEventKey and event.pressed:
         if event.keycode == KEY_SPACE:
             flame_active = true
     elif event is InputEventKey and not event.pressed and event.keycode == KEY_SPACE:
@@ -329,9 +314,8 @@ func _update_player(delta: float) -> void:
         Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
         Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
     )
-    var input_vector := joystick_vector if joystick_vector.length() > 0.08 else keyboard
-    if input_vector.length() > 0.08:
-        desired_direction = Vector3(input_vector.x, 0, input_vector.y).normalized()
+    if keyboard.length() > 0.08:
+        desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
     direction = direction.lerp(desired_direction, minf(1.0, delta * 5.0)).normalized()
     player.position += direction * PLAYER_SPEED * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
