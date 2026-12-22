@@ -157,11 +157,21 @@ func _play_dragon_animation(visual: Node3D) -> void:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
     if animation_player == null:
         return
-    for clip in ["Walk", "Run", "Idle", "Swim"]:
-        if animation_player.has_animation(clip):
+    var clips := animation_player.get_animation_list()
+    # GLB importers often prefix clip names (for example Armature|Walk).
+    # Match the motion name instead of requiring an exact clip-name match.
+    for motion in ["walk", "run", "fly", "swim", "move", "locomotion"]:
+        for clip in clips:
+            if String(clip).to_lower().contains(motion):
+                animation_player.play(clip)
+                animation_player.advance(0.0)
+                return
+    # Prefer a non-static animation over an arbitrary first clip.
+    for clip in clips:
+        var lower_name := String(clip).to_lower()
+        if lower_name.contains("idle") or lower_name.contains("breath"):
             animation_player.play(clip)
             return
-    var clips := animation_player.get_animation_list()
     if not clips.is_empty():
         animation_player.play(clips[0])
 
@@ -551,7 +561,8 @@ func _update_player(delta: float) -> void:
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-    player.look_at(player.position + direction, Vector3.UP)
+    var target_yaw := atan2(-direction.x, -direction.z)
+    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, minf(1.0, delta * 9.0))
     if player_dragon_visual:
         var grown_length := 0.90 + maxf(0.0, float(player_segments.size() - 10)) * 0.016
         player_dragon_visual.scale = Vector3(0.90, 0.90, grown_length)
@@ -572,7 +583,8 @@ func _update_enemies(delta: float) -> void:
         root.position += bot_direction * (4.0 if enemy["roasted"] else 5.4) * delta
         root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        root.look_at(root.position + bot_direction, Vector3.UP)
+        var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
+        root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
         var visual: Node3D = enemy["visual"]
         if is_instance_valid(visual):
             var count := int(enemy["size"])
