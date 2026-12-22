@@ -438,38 +438,90 @@ func _tint_dragon_head(root: Node, color: Color) -> void:
         if part is GeometryInstance3D:
             part.material_override = head_material
 
+func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_scale: Vector3, amount: int = 90) -> GPUParticles3D:
+    var particles := GPUParticles3D.new()
+    particles.name = "VisibleDragonFire"
+    particles.amount = amount
+    particles.lifetime = 0.65
+    particles.one_shot = true
+    particles.explosiveness = 0.82
+    particles.emitting = false
+
+    var process_material := ParticleProcessMaterial.new()
+    process_material.direction = Vector3(0.0, 0.05, -1.0)
+    process_material.spread = 22.0
+    process_material.initial_velocity_min = 7.0
+    process_material.initial_velocity_max = 11.0
+    process_material.gravity = Vector3(0.0, 0.15, 0.0)
+    process_material.scale_min = 0.45
+    process_material.scale_max = 1.0
+    process_material.color = Color(1.0, 0.30, 0.025, 1.0)
+    particles.process_material = process_material
+
+    var flame_mesh := SphereMesh.new()
+    flame_mesh.radius = 0.20
+    flame_mesh.height = 0.40
+    flame_mesh.radial_segments = 8
+    flame_mesh.rings = 5
+    var flame_material := StandardMaterial3D.new()
+    flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    flame_material.albedo_color = Color(1.0, 0.30, 0.025)
+    flame_material.emission_enabled = true
+    flame_material.emission = Color(1.0, 0.16, 0.01)
+    flame_material.emission_energy_multiplier = 3.0
+    flame_mesh.material = flame_material
+    particles.draw_pass_1 = flame_mesh
+    particles.position = local_position
+    particles.scale = particle_scale
+    parent.add_child(particles)
+    particles.emitting = true
+    return particles
+
 func _spawn_fire_breath() -> void:
     if player == null:
         return
-    var packed := load(FIRE_VFX_SCENE) as PackedScene
-    if packed == null:
-        push_error("FLAME_VFX_LOAD_FAILED: " + FIRE_VFX_SCENE)
-        return
-    var flame := packed.instantiate() as Node3D
-    if flame == null:
-        return
-    flame.name = "DragonFireBreath"
     var forward := direction.normalized()
-    var right := Vector3.UP.cross(forward).normalized()
-    if right.length_squared() < 0.001:
-        right = Vector3.RIGHT
-    flame.global_position = player.global_position + forward * 2.0 + Vector3.UP * 0.85
-    flame.global_basis = Basis(right, forward, right.cross(forward)).orthonormalized()
+    var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var flame := Node3D.new()
+    flame.name = "DragonFireBreath"
     add_child(flame)
-    flame.scale = Vector3(1.25, 1.65, 1.25)
-    flame.set("emitting", true)
-    var animation_player := flame.get_node_or_null("AnimationPlayer") as AnimationPlayer
-    if animation_player and animation_player.has_animation("open"):
-        animation_player.play("open")
+    flame.global_position = origin
+    flame.look_at(origin + forward, Vector3.UP)
+    _create_fire_particles(flame, Vector3.ZERO, Vector3(1.55, 1.25, 2.5), 150)
     get_tree().create_timer(0.8).timeout.connect(func():
         if is_instance_valid(flame):
-            flame.set("emitting", false)
-            get_tree().create_timer(0.55).timeout.connect(func():
-                if is_instance_valid(flame):
-                    flame.queue_free()
-            )
+            flame.queue_free()
     )
 
+func _set_enemy_burning_visual(node: Node) -> void:
+    if node is GeometryInstance3D:
+        var burn_material := StandardMaterial3D.new()
+        burn_material.albedo_color = Color(1.0, 0.24, 0.025)
+        burn_material.emission_enabled = true
+        burn_material.emission = Color(1.0, 0.12, 0.005)
+        burn_material.emission_energy_multiplier = 1.8
+        burn_material.roughness = 0.55
+        (node as GeometryInstance3D).material_override = burn_material
+    for child in node.get_children():
+        _set_enemy_burning_visual(child)
+
+func _roast_enemy(enemy: Dictionary) -> void:
+    var root: Node3D = enemy["root"]
+    if not is_instance_valid(root) or bool(enemy["roasted"]):
+        return
+    enemy["roasted"] = true
+    var visual: Node3D = enemy["visual"]
+    if is_instance_valid(visual):
+        _set_enemy_burning_visual(visual)
+    _create_fire_particles(root, Vector3.UP * 1.0, Vector3(1.35, 1.5, 1.35), 110)
+    var enemy_size := int(enemy["size"])
+    score += enemy_size * 7
+    for j in range(enemy_size):
+        _add_player_segment()
+    get_tree().create_timer(0.85).timeout.connect(func():
+        if is_instance_valid(root):
+            root.queue_free()
+    )
 func _play_fire_breath_sound() -> void:
     if not battle_sound_enabled:
         return
@@ -500,22 +552,19 @@ func _fire_flame() -> void:
     var roasted_indices: Array[int] = []
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
+        if bool(enemy["roasted"]):
+            continue
         var root: Node3D = enemy["root"]
-        var offset: Vector3 = root.position - player.position
+        var offset := root.global_position - player.global_position
         var distance := offset.length()
         if distance > FLAME_RANGE or distance < 0.01:
             continue
-        if direction.dot(offset.normalized()) < 0.28:
+        if direction.dot(offset.normalized()) < 0.45:
             continue
         roasted_indices.append(i)
     for i in range(roasted_indices.size() - 1, -1, -1):
         var enemy: Dictionary = enemies[roasted_indices[i]]
-        var root: Node3D = enemy["root"]
-        root.queue_free()
-        var enemy_size := int(enemy["size"])
-        score += enemy_size * 7
-        for j in range(enemy_size):
-            _add_player_segment()
+        _roast_enemy(enemy)
         enemies.remove_at(roasted_indices[i])
         _spawn_enemy()
     _play_fire_breath_sound()
