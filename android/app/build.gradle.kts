@@ -150,21 +150,13 @@ tasks.register<Sync>("syncGodotBattleAssets") {
     from(godotProjectDir) {
         include("project.godot")
         include("godot_battle/**")
+                include("downloads/nature-countryside/**")
         include("assets/background/**")
         include("assets/dragons/snake_dragon.glb")
         include(".godot/**")
+        exclude(".godot/editor/**")
     }
     into(layout.projectDirectory.dir("src/main/assets"))
-    // Godot scans the Android project during import and may create .import
-    // sidecars beside Android launcher resources. Android's resource merger
-    // rejects those files, so remove only the generated sidecars after sync.
-    doLast {
-        fileTree(layout.projectDirectory.dir("src/main/res")) {
-            include("**/*.import")
-        }.files.forEach { generatedFile ->
-            generatedFile.delete()
-        }
-    }
 }
 
 tasks.named("preBuild").configure {
@@ -172,19 +164,3 @@ tasks.named("preBuild").configure {
 }
 
 
-// Godot may recreate launcher .import sidecars in Android's generated
-// packaged_res directory during asset import. Remove these metadata files
-// immediately before AGP validates local resources; keep all real images.
-tasks.configureEach {
-    if (name.startsWith("parse") && name.endsWith("LocalResources")) {
-        doFirst {
-            fileTree(layout.buildDirectory.dir("intermediates/packaged_res")) {
-                include("**/*.import")
-            }.files.forEach { generatedFile ->
-                if (!generatedFile.delete()) {
-                    throw GradleException("Could not remove generated Godot sidecar: $generatedFile")
-                }
-            }
-        }
-    }
-}

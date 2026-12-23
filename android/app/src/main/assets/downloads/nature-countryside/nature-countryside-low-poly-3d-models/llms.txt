@@ -1,0 +1,94 @@
+# Nature & Countryside Low Poly 3D Models
+
+> 65 free low poly 3D models of nature, countryside and roadside (trees, bushes, rocks, farm buildings, bridges, dam, tunnel, railway, village and mountain buildings, Brazilian landscape) in glTF/GLB with a retro 64-bit look, public domain (CC0 1.0), by Kayque Rotondo. Meters, Y up, front +Z, vertex colors.
+
+- Download page: https://kkyqr.itch.io/nature-countryside-low-poly-3d-models
+- Source: https://github.com/kayquer/nature-countryside-low-poly-3d-models
+- Catalog (JSON): catalog.json
+- License: CC0 1.0 (public domain)
+
+## Trees
+
+- [Pine](models/pine_tree.glb): 11 m pine made of stacked cones
+- [Tall pine](models/pine_tree_tall.glb): Dark 14 m pine
+- [Snowy pine](models/pine_tree_snowy.glb): Pine with snow on the branch tips
+- [Broadleaf tree](models/broadleaf_tree.glb): 8 m tree with a round crown
+- [Large broadleaf tree](models/broadleaf_tree_large.glb): 9 m tree with a wide crown
+- [Yellow ipê](models/yellow_ipe_tree.glb): Flowering tree with a yellow crown
+- [Tropical tree](models/tropical_tree.glb): Tall tree with a dark green crown, 12 m
+- [Palm tree](models/palm_tree.glb): Palm tree with a segmented trunk and a fan of fronds
+- [Banana plant](models/banana_plant.glb): Banana plant with six leaves
+- [Cactus](models/cactus.glb): Cactus with arms (desert)
+- [Dead tree](models/dead_tree.glb): Dry trunk with leafless branches
+
+## Bushes, grass and rocks
+
+- [Green bush](models/bush_green.glb): Rounded shrub
+- [Dark bush](models/bush_dark.glb): Dark green shrub
+- [Dry bush](models/bush_dry.glb): Dry shrub of the savanna and the desert
+- [Snowy bush](models/bush_snowy.glb): Shrub with snow on top
+- [Green grass](models/grass_tuft_green.glb): Grass tuft (12 triangles)
+- [Dry grass](models/grass_tuft_dry.glb): Dry grass tuft
+- [Reeds](models/reeds.glb): Waterside reeds with seed heads
+- [Rock](models/rock.glb): Flattened rock
+- [Large rock](models/rock_large.glb): Two large boulders together
+- [Snowy rock](models/rock_snowy.glb): Rock with snow on top
+
+## Farm and roadside
+
+- [Small farmhouse](models/small_farmhouse.glb): Farmhouse with a gable roof and a chimney
+- [Blue small house](models/small_farmhouse_blue.glb): The same small house in blue
+- [Barn](models/barn.glb): Red wooden barn with a sheet-metal roof
+- [Water tank](models/water_tank_tower.glb): Blue water tank on a four-legged tower
+- [Farm gate](models/farm_gate.glb): Open wooden farm gate between two fence posts
+- [Wooden utility pole](models/wooden_utility_pole.glb): Rural pole with a crossarm and insulators
+- [Narrow bridge sign](models/sign_narrow_bridge.glb): Diamond-shaped warning sign: narrow bridge
+- [Water crossing sign](models/sign_water_crossing.glb): Diamond-shaped warning sign: flooded road (water crossing)
+- [Metal silo](models/grain_silo.glb): Galvanized sheet silo with bands, conical roof, vent, caged ladder and discharge chute
+- [Pair of silos](models/grain_silos_pair.glb): Two silos with the grain elevator in the middle and the sloped conveyor
+- [Farm windmill](models/farm_windmill.glb): Water pump windmill on a lattice tower, 16 blades, tail vane and round trough
+- [Country cabin](models/country_cabin.glb): Wooden cabin with a covered porch, green sheet-metal roof, stone chimney and firewood
+
+## Road, bridges and dam
+
+- [Start gantry](models/start_gantry.glb): Blue truss gantry with a LARGADA (start) banner, floodlights and pennants (10.4 m road)
+- [Finish gantry](models/finish_gantry.glb): Red truss gantry with a CHEGADA (finish) banner
+- [Concrete bridge](models/concrete_bridge.glb): 28 m bridge: deck, parapets, piers and abutments (8.4 m roadway)
+- [Wooden bridge](models/wooden_bridge.glb): 20 m bridge: planks, wooden railing, round-log piers (6.4 m roadway)
+- [Dam](models/concrete_dam.glb): 36 m concrete dam with a parapet and a control house
+- [Stone arch bridge](models/stone_arch_bridge.glb): 13 m stone culvert bridge with a 5 m arch, voussoirs, parapets and moss
+- [Retaining wall](models/stone_retaining_wall.glb): 6 m module of dry-stacked stone wall for embankments, with capstones and drains
+
+## Village, mountain and jungle
+
+- [Old general store](models/old_general_store.glb): Abandoned wooden general store with a tall false front, display windows, blank sign and covered porch
+- [Old two-storey bar](models/old_wooden_bar.glb): Two-storey wooden bar with a stepped facade, swinging doors, porch and a balcony with balusters
+- [Old wooden house](models/old_wooden_house.glb): Small plank house on stumps, collapsed roof, boarded-up windows and a half-open door
+- [Weathered-board barn](models/weathered_barn.glb): Gambrel-roof barn, gate with an X, hayloft door and gaps
+- [Wooden water tower](models/wooden_water_tower.glb): Stave tank with iron bands on a braced-leg tower, spout and ladder
+- [Mountain cabin](models/mountain_cabin.glb): Stone and wood cabin with a steep roof, gable balcony, shutters, chimney and firewood
+- [Snowy mountain cabin](models/mountain_cabin_snowy.glb): The same cabin with snow on the roof, on the balcony and in mounds at the foot of the walls
+- [Stone shelter](models/stone_shelter.glb): Shelter with thick walls, slab roof, low door, bench and stone doorframe
+- [Snowy stone shelter](models/stone_shelter_snowy.glb): The same shelter covered in snow
+- [Stone ruin](models/stone_ruin.glb): Broken wall of mossy blocks, old voussoir arch, fallen blocks and vines
+- [Thatched hut](models/thatched_hut.glb): Open hip roof of thatch on round-log posts, plank floor, table, benches and a hammock
+- [Lookout post](models/stilt_lookout_post.glb): Wooden platform on stilts with a ladder, railing, thatched roof, crates and a lantern
+
+## Tunnel and railway
+
+- [Tunnel portal](models/tunnel_portal.glb): Concrete portal with voussoirs, cornice and wing walls in a pierced rock block, with 12 m of tunnel (12 m by 6.3 m opening)
+- [Track module](models/railway_track_wooden_sleepers.glb): 6.2 m of straight track to chain together: gravel ballast, wooden sleepers and two rails (1.6 m gauge)
+- [Track module with concrete sleepers](models/railway_track_concrete_sleepers.glb): The same 6.2 m module with concrete sleepers
+- [Level crossing signal](models/level_crossing_signal.glb): Pole with a saltire cross, two red lamps on each side, control box and concrete base
+- [Telegraph pole](models/telegraph_pole.glb): 6.6 m wooden pole with a crossarm, braces and four insulators
+
+## Brazilian landscape
+
+- [Paraná pine](models/parana_pine_araucaria.glb): 18 m Paraná pine (araucaria): straight trunk with the branches only at the top, their flat tufts making the candelabra crown
+- [Buriti palm](models/buriti_palm.glb): 16 m wetland palm: straight ringed trunk, skirt of dry leaves, fruit clusters and a crown of fan leaves
+- [Cecropia](models/cecropia_tree.glb): Tree with a white trunk and few branches, with silvery palmate leaves in umbrellas at the tips (10 m)
+- [Termite mound](models/termite_mound.glb): 2 m mound of red earth with two smaller ones against it and dry grass around, as in the cerrado pastures
+- [Sandstone formation](models/sandstone_formation.glb): Layered sandstone pillar, narrow at the bottom and wide at the top (10 m), a smaller pillar, shrubs on top and fallen blocks
+- [Waterfall](models/waterfall.glb): 6 m waterfall between two rock masses, with the plunge pool, foam, edge stones, the stream flowing to the front and moss on top
+- [Pond with shore](models/pond_with_pier.glb): 17 × 13 m pond with an earth shore, stones, reeds, grass, floating leaves with flowers and a wooden pier
+- [Wire fence](models/wire_fence.glb): 6 m pasture fence module: four crooked wooden posts, braces at the ends and four wire strands sagging between the posts

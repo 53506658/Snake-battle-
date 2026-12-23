@@ -1,0 +1,1556 @@
+{
+ "title": "Nature & Countryside Low Poly 3D Models",
+ "license": "CC0-1.0",
+ "author": "Kayque Rotondo",
+ "units": "meters",
+ "up_axis": "Y",
+ "front": "+Z",
+ "origin": "on the ground (y = 0), at the center of the model or of the lot",
+ "count": 65,
+ "fields": {
+  "bounding_box_m": "width (X), height (Y) and depth (Z) of the model's box, in meters",
+  "base_y": "lowest point of the model (negative when the foundation or the ballast goes below the ground)",
+  "triangles": "triangles in the .glb",
+  "size_kb": "size of the .glb with the textures embedded",
+  "materials": "glTF material names: liso (plain), lona (canvas), metal, madeira (wood), chapa (sheet metal), pneu (tire), xadrez (checker), vidro (glass), tecido (fabric), janelas (windows), pedra (stone), palha (thatch), placa (sign, unlit) and luz (light, unlit); the color comes from the vertex colors"
+ },
+ "sections": [
+  {
+   "name": "Trees",
+   "name_pt": "Árvores",
+   "models": 11,
+   "mosaic": "docs/trees.jpg"
+  },
+  {
+   "name": "Bushes, grass and rocks",
+   "name_pt": "Arbustos, capim e pedras",
+   "models": 10,
+   "mosaic": "docs/bushes-grass-and-rocks.jpg"
+  },
+  {
+   "name": "Farm and roadside",
+   "name_pt": "Sítio e beira de estrada",
+   "models": 12,
+   "mosaic": "docs/farm-and-roadside.jpg"
+  },
+  {
+   "name": "Road, bridges and dam",
+   "name_pt": "Estrada, pontes e represa",
+   "models": 7,
+   "mosaic": "docs/road-bridges-and-dam.jpg"
+  },
+  {
+   "name": "Village, mountain and jungle",
+   "name_pt": "Vilarejo, montanha e mata",
+   "models": 12,
+   "mosaic": "docs/village-mountain-and-jungle.jpg"
+  },
+  {
+   "name": "Tunnel and railway",
+   "name_pt": "Túnel e ferrovia",
+   "models": 5,
+   "mosaic": "docs/tunnel-and-railway.jpg"
+  },
+  {
+   "name": "Brazilian landscape",
+   "name_pt": "Paisagem brasileira",
+   "models": 8,
+   "mosaic": "docs/brazilian-landscape.jpg"
+  }
+ ],
+ "models": [
+  {
+   "id": "pine_tree",
+   "name": "Pine",
+   "section": "Trees",
+   "description": "11 m pine made of stacked cones",
+   "file": "models/pine_tree.glb",
+   "preview": "previews/pine_tree.png",
+   "triangles": 66,
+   "size_kb": 10,
+   "bounding_box_m": {
+    "width": 6.435,
+    "height": 10.56,
+    "depth": 6.273
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pinheiro",
+   "section_pt": "Árvores",
+   "description_pt": "Pinheiro de 11 m em cones empilhados"
+  },
+  {
+   "id": "pine_tree_tall",
+   "name": "Tall pine",
+   "section": "Trees",
+   "description": "Dark 14 m pine",
+   "file": "models/pine_tree_tall.glb",
+   "preview": "previews/pine_tree_tall.png",
+   "triangles": 66,
+   "size_kb": 10,
+   "bounding_box_m": {
+    "width": 8.189,
+    "height": 13.44,
+    "depth": 7.984
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pinheiro alto",
+   "section_pt": "Árvores",
+   "description_pt": "Pinheiro escuro de 14 m"
+  },
+  {
+   "id": "pine_tree_snowy",
+   "name": "Snowy pine",
+   "section": "Trees",
+   "description": "Pine with snow on the branch tips",
+   "file": "models/pine_tree_snowy.glb",
+   "preview": "previews/pine_tree_snowy.png",
+   "triangles": 94,
+   "size_kb": 13.6,
+   "bounding_box_m": {
+    "width": 5.85,
+    "height": 9.7,
+    "depth": 5.703
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pinheiro com neve",
+   "section_pt": "Árvores",
+   "description_pt": "Pinheiro com neve nas pontas dos galhos"
+  },
+  {
+   "id": "broadleaf_tree",
+   "name": "Broadleaf tree",
+   "section": "Trees",
+   "description": "8 m tree with a round crown",
+   "file": "models/broadleaf_tree.glb",
+   "preview": "previews/broadleaf_tree.png",
+   "triangles": 104,
+   "size_kb": 14.9,
+   "bounding_box_m": {
+    "width": 4.081,
+    "height": 8.112,
+    "depth": 4.056
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Árvore folhosa",
+   "section_pt": "Árvores",
+   "description_pt": "Árvore de copa redonda de 8 m"
+  },
+  {
+   "id": "broadleaf_tree_large",
+   "name": "Large broadleaf tree",
+   "section": "Trees",
+   "description": "9 m tree with a wide crown",
+   "file": "models/broadleaf_tree_large.glb",
+   "preview": "previews/broadleaf_tree_large.png",
+   "triangles": 104,
+   "size_kb": 14.9,
+   "bounding_box_m": {
+    "width": 6.091,
+    "height": 8.436,
+    "depth": 4.319
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Árvore folhosa grande",
+   "section_pt": "Árvores",
+   "description_pt": "Árvore de copa larga de 9 m"
+  },
+  {
+   "id": "yellow_ipe_tree",
+   "name": "Yellow ipê",
+   "section": "Trees",
+   "description": "Flowering tree with a yellow crown",
+   "file": "models/yellow_ipe_tree.glb",
+   "preview": "previews/yellow_ipe_tree.png",
+   "triangles": 104,
+   "size_kb": 14.9,
+   "bounding_box_m": {
+    "width": 3.513,
+    "height": 7.285,
+    "depth": 5.593
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Ipê amarelo",
+   "section_pt": "Árvores",
+   "description_pt": "Árvore florida de copa amarela"
+  },
+  {
+   "id": "tropical_tree",
+   "name": "Tropical tree",
+   "section": "Trees",
+   "description": "Tall tree with a dark green crown, 12 m",
+   "file": "models/tropical_tree.glb",
+   "preview": "previews/tropical_tree.png",
+   "triangles": 104,
+   "size_kb": 14.9,
+   "bounding_box_m": {
+    "width": 6.946,
+    "height": 11.846,
+    "depth": 6.518
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Árvore tropical",
+   "section_pt": "Árvores",
+   "description_pt": "Árvore alta de copa verde-escura, 12 m"
+  },
+  {
+   "id": "palm_tree",
+   "name": "Palm tree",
+   "section": "Trees",
+   "description": "Palm tree with a segmented trunk and a fan of fronds",
+   "file": "models/palm_tree.glb",
+   "preview": "previews/palm_tree.png",
+   "triangles": 308,
+   "size_kb": 41.2,
+   "bounding_box_m": {
+    "width": 6.038,
+    "height": 8.73,
+    "depth": 5.887
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Palmeira",
+   "section_pt": "Árvores",
+   "description_pt": "Palmeira de tronco em gomos e leque de folhas"
+  },
+  {
+   "id": "banana_plant",
+   "name": "Banana plant",
+   "section": "Trees",
+   "description": "Banana plant with six leaves",
+   "file": "models/banana_plant.glb",
+   "preview": "previews/banana_plant.png",
+   "triangles": 96,
+   "size_kb": 13.9,
+   "bounding_box_m": {
+    "width": 3.927,
+    "height": 3.397,
+    "depth": 4.13
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Bananeira",
+   "section_pt": "Árvores",
+   "description_pt": "Bananeira de seis folhas"
+  },
+  {
+   "id": "cactus",
+   "name": "Cactus",
+   "section": "Trees",
+   "description": "Cactus with arms (desert)",
+   "file": "models/cactus.glb",
+   "preview": "previews/cactus.png",
+   "triangles": 208,
+   "size_kb": 28.3,
+   "bounding_box_m": {
+    "width": 2.446,
+    "height": 3.52,
+    "depth": 0.72
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Cacto",
+   "section_pt": "Árvores",
+   "description_pt": "Cacto de braços (deserto)"
+  },
+  {
+   "id": "dead_tree",
+   "name": "Dead tree",
+   "section": "Trees",
+   "description": "Dry trunk with leafless branches",
+   "file": "models/dead_tree.glb",
+   "preview": "previews/dead_tree.png",
+   "triangles": 44,
+   "size_kb": 7.2,
+   "bounding_box_m": {
+    "width": 2.511,
+    "height": 4.838,
+    "depth": 1.614
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Árvore seca",
+   "section_pt": "Árvores",
+   "description_pt": "Tronco seco com galhos sem folhas"
+  },
+  {
+   "id": "bush_green",
+   "name": "Green bush",
+   "section": "Bushes, grass and rocks",
+   "description": "Rounded shrub",
+   "file": "models/bush_green.glb",
+   "preview": "previews/bush_green.png",
+   "triangles": 40,
+   "size_kb": 6.7,
+   "bounding_box_m": {
+    "width": 1.948,
+    "height": 1.195,
+    "depth": 1.526
+   },
+   "base_y": -0.103,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Arbusto verde",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Moita arredondada"
+  },
+  {
+   "id": "bush_dark",
+   "name": "Dark bush",
+   "section": "Bushes, grass and rocks",
+   "description": "Dark green shrub",
+   "file": "models/bush_dark.glb",
+   "preview": "previews/bush_dark.png",
+   "triangles": 40,
+   "size_kb": 6.7,
+   "bounding_box_m": {
+    "width": 1.948,
+    "height": 1.195,
+    "depth": 1.526
+   },
+   "base_y": -0.103,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Arbusto escuro",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Moita verde-escura"
+  },
+  {
+   "id": "bush_dry",
+   "name": "Dry bush",
+   "section": "Bushes, grass and rocks",
+   "description": "Dry shrub of the savanna and the desert",
+   "file": "models/bush_dry.glb",
+   "preview": "previews/bush_dry.png",
+   "triangles": 40,
+   "size_kb": 6.7,
+   "bounding_box_m": {
+    "width": 1.948,
+    "height": 1.195,
+    "depth": 1.526
+   },
+   "base_y": -0.103,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Arbusto seco",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Moita seca de cerrado e deserto"
+  },
+  {
+   "id": "bush_snowy",
+   "name": "Snowy bush",
+   "section": "Bushes, grass and rocks",
+   "description": "Shrub with snow on top",
+   "file": "models/bush_snowy.glb",
+   "preview": "previews/bush_snowy.png",
+   "triangles": 60,
+   "size_kb": 9.3,
+   "bounding_box_m": {
+    "width": 1.948,
+    "height": 1.195,
+    "depth": 1.526
+   },
+   "base_y": -0.103,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Arbusto com neve",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Moita com neve por cima"
+  },
+  {
+   "id": "grass_tuft_green",
+   "name": "Green grass",
+   "section": "Bushes, grass and rocks",
+   "description": "Grass tuft (12 triangles)",
+   "file": "models/grass_tuft_green.glb",
+   "preview": "previews/grass_tuft_green.png",
+   "triangles": 12,
+   "size_kb": 3.1,
+   "bounding_box_m": {
+    "width": 0.388,
+    "height": 1.12,
+    "depth": 0.545
+   },
+   "base_y": -0.188,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Capim verde",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Touceira de capim (12 triângulos)"
+  },
+  {
+   "id": "grass_tuft_dry",
+   "name": "Dry grass",
+   "section": "Bushes, grass and rocks",
+   "description": "Dry grass tuft",
+   "file": "models/grass_tuft_dry.glb",
+   "preview": "previews/grass_tuft_dry.png",
+   "triangles": 12,
+   "size_kb": 3.1,
+   "bounding_box_m": {
+    "width": 0.388,
+    "height": 1.12,
+    "depth": 0.545
+   },
+   "base_y": -0.188,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Capim seco",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Touceira de capim seco"
+  },
+  {
+   "id": "reeds",
+   "name": "Reeds",
+   "section": "Bushes, grass and rocks",
+   "description": "Waterside reeds with seed heads",
+   "file": "models/reeds.glb",
+   "preview": "previews/reeds.png",
+   "triangles": 48,
+   "size_kb": 7.7,
+   "bounding_box_m": {
+    "width": 0.481,
+    "height": 1.74,
+    "depth": 0.362
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Junco",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Juncos de beira d'água com as espigas"
+  },
+  {
+   "id": "rock",
+   "name": "Rock",
+   "section": "Bushes, grass and rocks",
+   "description": "Flattened rock",
+   "file": "models/rock.glb",
+   "preview": "previews/rock.png",
+   "triangles": 20,
+   "size_kb": 4.1,
+   "bounding_box_m": {
+    "width": 1.769,
+    "height": 0.953,
+    "depth": 1.361
+   },
+   "base_y": -0.276,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pedra",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Pedra achatada"
+  },
+  {
+   "id": "rock_large",
+   "name": "Large rock",
+   "section": "Bushes, grass and rocks",
+   "description": "Two large boulders together",
+   "file": "models/rock_large.glb",
+   "preview": "previews/rock_large.png",
+   "triangles": 40,
+   "size_kb": 6.7,
+   "bounding_box_m": {
+    "width": 4.647,
+    "height": 2.722,
+    "depth": 3.718
+   },
+   "base_y": -0.761,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pedra grande",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Duas rochas grandes juntas"
+  },
+  {
+   "id": "rock_snowy",
+   "name": "Snowy rock",
+   "section": "Bushes, grass and rocks",
+   "description": "Rock with snow on top",
+   "file": "models/rock_snowy.glb",
+   "preview": "previews/rock_snowy.png",
+   "triangles": 40,
+   "size_kb": 6.7,
+   "bounding_box_m": {
+    "width": 1.769,
+    "height": 0.955,
+    "depth": 1.361
+   },
+   "base_y": -0.276,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Pedra com neve",
+   "section_pt": "Arbustos, capim e pedras",
+   "description_pt": "Pedra com neve por cima"
+  },
+  {
+   "id": "small_farmhouse",
+   "name": "Small farmhouse",
+   "section": "Farm and roadside",
+   "description": "Farmhouse with a gable roof and a chimney",
+   "file": "models/small_farmhouse.glb",
+   "preview": "previews/small_farmhouse.png",
+   "triangles": 92,
+   "size_kb": 13.3,
+   "bounding_box_m": {
+    "width": 6.8,
+    "height": 5.8,
+    "depth": 5.8
+   },
+   "base_y": -1.3,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Casinha de sítio",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Casa de sítio com telhado de duas águas e chaminé"
+  },
+  {
+   "id": "small_farmhouse_blue",
+   "name": "Blue small house",
+   "section": "Farm and roadside",
+   "description": "The same small house in blue",
+   "file": "models/small_farmhouse_blue.glb",
+   "preview": "previews/small_farmhouse_blue.png",
+   "triangles": 92,
+   "size_kb": 13.3,
+   "bounding_box_m": {
+    "width": 6.8,
+    "height": 5.8,
+    "depth": 5.8
+   },
+   "base_y": -1.3,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Casinha azul",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "A mesma casinha em azul"
+  },
+  {
+   "id": "barn",
+   "name": "Barn",
+   "section": "Farm and roadside",
+   "description": "Red wooden barn with a sheet-metal roof",
+   "file": "models/barn.glb",
+   "preview": "previews/barn.png",
+   "triangles": 112,
+   "size_kb": 20.4,
+   "bounding_box_m": {
+    "width": 10.6,
+    "height": 8.4,
+    "depth": 8.8
+   },
+   "base_y": -1.3,
+   "materials": [
+    "liso",
+    "madeira",
+    "chapa"
+   ],
+   "name_pt": "Celeiro",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Celeiro vermelho de madeira com telhado de chapa"
+  },
+  {
+   "id": "water_tank_tower",
+   "name": "Water tank",
+   "section": "Farm and roadside",
+   "description": "Blue water tank on a four-legged tower",
+   "file": "models/water_tank_tower.glb",
+   "preview": "previews/water_tank_tower.png",
+   "triangles": 112,
+   "size_kb": 15.9,
+   "bounding_box_m": {
+    "width": 2.625,
+    "height": 9.407,
+    "depth": 2.76
+   },
+   "base_y": -0.507,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Caixa-d'água",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Caixa-d'água azul sobre torre de quatro pés"
+  },
+  {
+   "id": "farm_gate",
+   "name": "Farm gate",
+   "section": "Farm and roadside",
+   "description": "Open wooden farm gate between two fence posts",
+   "file": "models/farm_gate.glb",
+   "preview": "previews/farm_gate.png",
+   "triangles": 96,
+   "size_kb": 15.5,
+   "bounding_box_m": {
+    "width": 4.842,
+    "height": 2.2,
+    "depth": 4.231
+   },
+   "base_y": -0.3,
+   "materials": [
+    "madeira"
+   ],
+   "name_pt": "Porteira",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Porteira de madeira aberta entre dois mourões"
+  },
+  {
+   "id": "wooden_utility_pole",
+   "name": "Wooden utility pole",
+   "section": "Farm and roadside",
+   "description": "Rural pole with a crossarm and insulators",
+   "file": "models/wooden_utility_pole.glb",
+   "preview": "previews/wooden_utility_pole.png",
+   "triangles": 96,
+   "size_kb": 16.7,
+   "bounding_box_m": {
+    "width": 1.8,
+    "height": 8.6,
+    "depth": 0.3
+   },
+   "base_y": -0.3,
+   "materials": [
+    "madeira",
+    "liso"
+   ],
+   "name_pt": "Poste de luz de madeira",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Poste rural com cruzeta e isoladores"
+  },
+  {
+   "id": "sign_narrow_bridge",
+   "name": "Narrow bridge sign",
+   "section": "Farm and roadside",
+   "description": "Diamond-shaped warning sign: narrow bridge",
+   "file": "models/sign_narrow_bridge.glb",
+   "preview": "previews/sign_narrow_bridge.png",
+   "triangles": 120,
+   "size_kb": 17,
+   "bounding_box_m": {
+    "width": 1.301,
+    "height": 2.901,
+    "depth": 0.145
+   },
+   "base_y": -0.1,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Placa de ponte estreita",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Placa de advertência em losango: ponte estreita"
+  },
+  {
+   "id": "sign_water_crossing",
+   "name": "Water crossing sign",
+   "section": "Farm and roadside",
+   "description": "Diamond-shaped warning sign: flooded road (water crossing)",
+   "file": "models/sign_water_crossing.glb",
+   "preview": "previews/sign_water_crossing.png",
+   "triangles": 168,
+   "size_kb": 23.1,
+   "bounding_box_m": {
+    "width": 1.301,
+    "height": 2.901,
+    "depth": 0.145
+   },
+   "base_y": -0.1,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Placa de vau",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Placa de advertência em losango: pista alagada (vau)"
+  },
+  {
+   "id": "grain_silo",
+   "name": "Metal silo",
+   "section": "Farm and roadside",
+   "description": "Galvanized sheet silo with bands, conical roof, vent, caged ladder and discharge chute",
+   "file": "models/grain_silo.glb",
+   "preview": "previews/grain_silo.png",
+   "triangles": 1200,
+   "size_kb": 158.2,
+   "bounding_box_m": {
+    "width": 6.654,
+    "height": 12.575,
+    "depth": 6.665
+   },
+   "base_y": -0.8,
+   "materials": [
+    "liso",
+    "metal"
+   ],
+   "name_pt": "Silo metálico",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Silo de chapa galvanizada com cintas, teto cônico, respiro, escada com gaiola e bica de descarga"
+  },
+  {
+   "id": "grain_silos_pair",
+   "name": "Pair of silos",
+   "section": "Farm and roadside",
+   "description": "Two silos with the grain elevator in the middle and the sloped conveyor",
+   "file": "models/grain_silos_pair.glb",
+   "preview": "previews/grain_silos_pair.png",
+   "triangles": 2482,
+   "size_kb": 323.5,
+   "bounding_box_m": {
+    "width": 13.054,
+    "height": 13.8,
+    "depth": 11.25
+   },
+   "base_y": -0.8,
+   "materials": [
+    "liso",
+    "metal"
+   ],
+   "name_pt": "Par de silos",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Dois silos com o elevador de grãos no meio e a esteira inclinada"
+  },
+  {
+   "id": "farm_windmill",
+   "name": "Farm windmill",
+   "section": "Farm and roadside",
+   "description": "Water pump windmill on a lattice tower, 16 blades, tail vane and round trough",
+   "file": "models/farm_windmill.glb",
+   "preview": "previews/farm_windmill.png",
+   "triangles": 1712,
+   "size_kb": 229.1,
+   "bounding_box_m": {
+    "width": 6.325,
+    "height": 13.025,
+    "depth": 6.8
+   },
+   "base_y": -0.2,
+   "materials": [
+    "liso",
+    "metal",
+    "xadrez",
+    "metal",
+    "liso"
+   ],
+   "name_pt": "Cata-vento de fazenda",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Cata-vento de bomba d'água em torre treliçada, 16 pás, leme e bebedouro redondo"
+  },
+  {
+   "id": "country_cabin",
+   "name": "Country cabin",
+   "section": "Farm and roadside",
+   "description": "Wooden cabin with a covered porch, green sheet-metal roof, stone chimney and firewood",
+   "file": "models/country_cabin.glb",
+   "preview": "previews/country_cabin.png",
+   "triangles": 2310,
+   "size_kb": 307.1,
+   "bounding_box_m": {
+    "width": 8.2,
+    "height": 7.21,
+    "depth": 8.975
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "liso",
+    "chapa",
+    "pedra"
+   ],
+   "name_pt": "Cabana de campo",
+   "section_pt": "Sítio e beira de estrada",
+   "description_pt": "Cabana de madeira com varanda coberta, telhado de chapa verde, chaminé de pedra e lenha"
+  },
+  {
+   "id": "start_gantry",
+   "name": "Start gantry",
+   "section": "Road, bridges and dam",
+   "description": "Blue truss gantry with a LARGADA (start) banner, floodlights and pennants (10.4 m road)",
+   "file": "models/start_gantry.glb",
+   "preview": "previews/start_gantry.png",
+   "triangles": 3060,
+   "size_kb": 425.5,
+   "bounding_box_m": {
+    "width": 11.494,
+    "height": 7.316,
+    "depth": 1.122
+   },
+   "base_y": -0.705,
+   "materials": [
+    "liso",
+    "metal",
+    "lona",
+    "luz",
+    "placa",
+    "liso"
+   ],
+   "name_pt": "Pórtico de largada",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Pórtico de treliça azul com faixa LARGADA, refletores e bandeirinhas (estrada de 10,4 m)"
+  },
+  {
+   "id": "finish_gantry",
+   "name": "Finish gantry",
+   "section": "Road, bridges and dam",
+   "description": "Red truss gantry with a CHEGADA (finish) banner",
+   "file": "models/finish_gantry.glb",
+   "preview": "previews/finish_gantry.png",
+   "triangles": 3060,
+   "size_kb": 426.5,
+   "bounding_box_m": {
+    "width": 11.494,
+    "height": 7.316,
+    "depth": 1.122
+   },
+   "base_y": -0.705,
+   "materials": [
+    "liso",
+    "metal",
+    "lona",
+    "luz",
+    "placa",
+    "liso"
+   ],
+   "name_pt": "Pórtico de chegada",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Pórtico de treliça vermelho com faixa CHEGADA"
+  },
+  {
+   "id": "concrete_bridge",
+   "name": "Concrete bridge",
+   "section": "Road, bridges and dam",
+   "description": "28 m bridge: deck, parapets, piers and abutments (8.4 m roadway)",
+   "file": "models/concrete_bridge.glb",
+   "preview": "previews/concrete_bridge.png",
+   "triangles": 552,
+   "size_kb": 72.6,
+   "bounding_box_m": {
+    "width": 10,
+    "height": 6.71,
+    "depth": 32.2
+   },
+   "base_y": -5.8,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Ponte de concreto",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Ponte de 28 m: tabuleiro, muretas, pilares e cabeceiras (pista de 8,4 m)"
+  },
+  {
+   "id": "wooden_bridge",
+   "name": "Wooden bridge",
+   "section": "Road, bridges and dam",
+   "description": "20 m bridge: planks, wooden railing, round-log piers (6.4 m roadway)",
+   "file": "models/wooden_bridge.glb",
+   "preview": "previews/wooden_bridge.png",
+   "triangles": 792,
+   "size_kb": 106.3,
+   "bounding_box_m": {
+    "width": 8,
+    "height": 6.477,
+    "depth": 24.2
+   },
+   "base_y": -5.467,
+   "materials": [
+    "madeira",
+    "liso"
+   ],
+   "name_pt": "Ponte de madeira",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Ponte de 20 m: tábuas, guarda-corpo de madeira, pilares roliços (pista de 6,4 m)"
+  },
+  {
+   "id": "concrete_dam",
+   "name": "Dam",
+   "section": "Road, bridges and dam",
+   "description": "36 m concrete dam with a parapet and a control house",
+   "file": "models/concrete_dam.glb",
+   "preview": "previews/concrete_dam.png",
+   "triangles": 56,
+   "size_kb": 8.5,
+   "bounding_box_m": {
+    "width": 36,
+    "height": 11.5,
+    "depth": 7.3
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Barragem",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Barragem de concreto de 36 m com mureta e casa de controle"
+  },
+  {
+   "id": "stone_arch_bridge",
+   "name": "Stone arch bridge",
+   "section": "Road, bridges and dam",
+   "description": "13 m stone culvert bridge with a 5 m arch, voussoirs, parapets and moss",
+   "file": "models/stone_arch_bridge.glb",
+   "preview": "previews/stone_arch_bridge.png",
+   "triangles": 732,
+   "size_kb": 99.1,
+   "bounding_box_m": {
+    "width": 13.237,
+    "height": 4.712,
+    "depth": 3.598
+   },
+   "base_y": -1.6,
+   "materials": [
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Ponte de pedra em arco",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Pontilhão de pedra de 13 m com um arco de 5 m, aduelas, parapeitos e musgo"
+  },
+  {
+   "id": "stone_retaining_wall",
+   "name": "Retaining wall",
+   "section": "Road, bridges and dam",
+   "description": "6 m module of dry-stacked stone wall for embankments, with capstones and drains",
+   "file": "models/stone_retaining_wall.glb",
+   "preview": "previews/stone_retaining_wall.png",
+   "triangles": 352,
+   "size_kb": 50.1,
+   "bounding_box_m": {
+    "width": 6.02,
+    "height": 3.427,
+    "depth": 1.19
+   },
+   "base_y": -0.6,
+   "materials": [
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Muro de contenção",
+   "section_pt": "Estrada, pontes e represa",
+   "description_pt": "Módulo de 6 m de muro de pedra empilhada para barrancos, com pedras de capa e drenos"
+  },
+  {
+   "id": "old_general_store",
+   "name": "Old general store",
+   "section": "Village, mountain and jungle",
+   "description": "Abandoned wooden general store with a tall false front, display windows, blank sign and covered porch",
+   "file": "models/old_general_store.glb",
+   "preview": "previews/old_general_store.png",
+   "triangles": 1684,
+   "size_kb": 226.5,
+   "bounding_box_m": {
+    "width": 7.967,
+    "height": 8.84,
+    "depth": 13.81
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "chapa",
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Armazém velho",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Armazém abandonado de madeira com fachada falsa alta, vitrines, placa em branco e varanda coberta"
+  },
+  {
+   "id": "old_wooden_bar",
+   "name": "Old two-storey bar",
+   "section": "Village, mountain and jungle",
+   "description": "Two-storey wooden bar with a stepped facade, swinging doors, porch and a balcony with balusters",
+   "file": "models/old_wooden_bar.glb",
+   "preview": "previews/old_wooden_bar.png",
+   "triangles": 3560,
+   "size_kb": 468.2,
+   "bounding_box_m": {
+    "width": 9.661,
+    "height": 11.44,
+    "depth": 16.05
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "chapa",
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Bar velho de dois andares",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Bar de madeira de dois andares com fachada em degraus, portas de vaivém, varanda e sacada com balaústres"
+  },
+  {
+   "id": "old_wooden_house",
+   "name": "Old wooden house",
+   "section": "Village, mountain and jungle",
+   "description": "Small plank house on stumps, collapsed roof, boarded-up windows and a half-open door",
+   "file": "models/old_wooden_house.glb",
+   "preview": "previews/old_wooden_house.png",
+   "triangles": 676,
+   "size_kb": 95.3,
+   "bounding_box_m": {
+    "width": 6.6,
+    "height": 6.54,
+    "depth": 7.207
+   },
+   "base_y": -1,
+   "materials": [
+    "liso",
+    "madeira",
+    "chapa",
+    "metal"
+   ],
+   "name_pt": "Casa de madeira velha",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Casinha de tábuas sobre toquinhos, telhado caído, janelas tapadas e porta entreaberta"
+  },
+  {
+   "id": "weathered_barn",
+   "name": "Weathered-board barn",
+   "section": "Village, mountain and jungle",
+   "description": "Gambrel-roof barn, gate with an X, hayloft door and gaps",
+   "file": "models/weathered_barn.glb",
+   "preview": "previews/weathered_barn.png",
+   "triangles": 1054,
+   "size_kb": 148.7,
+   "bounding_box_m": {
+    "width": 9.803,
+    "height": 9.404,
+    "depth": 13.775
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "chapa",
+    "liso",
+    "lona",
+    "pedra"
+   ],
+   "name_pt": "Celeiro de tábuas desbotadas",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Celeiro de telhado de duas inclinações, portão com X, porta do palheiro e frestas"
+  },
+  {
+   "id": "wooden_water_tower",
+   "name": "Wooden water tower",
+   "section": "Village, mountain and jungle",
+   "description": "Stave tank with iron bands on a braced-leg tower, spout and ladder",
+   "file": "models/wooden_water_tower.glb",
+   "preview": "previews/wooden_water_tower.png",
+   "triangles": 1486,
+   "size_kb": 197.9,
+   "bounding_box_m": {
+    "width": 4.7,
+    "height": 12.05,
+    "depth": 6.456
+   },
+   "base_y": -0.2,
+   "materials": [
+    "liso",
+    "madeira",
+    "metal"
+   ],
+   "name_pt": "Torre d'água de madeira",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Tanque de aduelas com cintas de ferro sobre torre de pernas contraventadas, bica e escada"
+  },
+  {
+   "id": "mountain_cabin",
+   "name": "Mountain cabin",
+   "section": "Village, mountain and jungle",
+   "description": "Stone and wood cabin with a steep roof, gable balcony, shutters, chimney and firewood",
+   "file": "models/mountain_cabin.glb",
+   "preview": "previews/mountain_cabin.png",
+   "triangles": 4202,
+   "size_kb": 549.2,
+   "bounding_box_m": {
+    "width": 9.483,
+    "height": 11.787,
+    "depth": 8.422
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Cabana de montanha",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Cabana de pedra e madeira de telhado íngreme, sacada na empena, venezianas, chaminé e lenha"
+  },
+  {
+   "id": "mountain_cabin_snowy",
+   "name": "Snowy mountain cabin",
+   "section": "Village, mountain and jungle",
+   "description": "The same cabin with snow on the roof, on the balcony and in mounds at the foot of the walls",
+   "file": "models/mountain_cabin_snowy.glb",
+   "preview": "previews/mountain_cabin_snowy.png",
+   "triangles": 4650,
+   "size_kb": 606.9,
+   "bounding_box_m": {
+    "width": 10.22,
+    "height": 11.796,
+    "depth": 8.85
+   },
+   "base_y": -1.9,
+   "materials": [
+    "madeira",
+    "liso",
+    "pedra"
+   ],
+   "name_pt": "Cabana de montanha com neve",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "A mesma cabana com neve no telhado, na sacada e montes no pé das paredes"
+  },
+  {
+   "id": "stone_shelter",
+   "name": "Stone shelter",
+   "section": "Village, mountain and jungle",
+   "description": "Shelter with thick walls, slab roof, low door, bench and stone doorframe",
+   "file": "models/stone_shelter.glb",
+   "preview": "previews/stone_shelter.png",
+   "triangles": 784,
+   "size_kb": 108.6,
+   "bounding_box_m": {
+    "width": 6.057,
+    "height": 5.009,
+    "depth": 4.768
+   },
+   "base_y": -1.9,
+   "materials": [
+    "liso",
+    "madeira",
+    "pedra"
+   ],
+   "name_pt": "Abrigo de pedra",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Abrigo de paredes grossas, telhado de lajes, porta baixa, banco e marco de pedras"
+  },
+  {
+   "id": "stone_shelter_snowy",
+   "name": "Snowy stone shelter",
+   "section": "Village, mountain and jungle",
+   "description": "The same shelter covered in snow",
+   "file": "models/stone_shelter_snowy.glb",
+   "preview": "previews/stone_shelter_snowy.png",
+   "triangles": 1068,
+   "size_kb": 145.2,
+   "bounding_box_m": {
+    "width": 7.72,
+    "height": 5.229,
+    "depth": 5.55
+   },
+   "base_y": -1.9,
+   "materials": [
+    "liso",
+    "madeira",
+    "pedra"
+   ],
+   "name_pt": "Abrigo de pedra com neve",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "O mesmo abrigo coberto de neve"
+  },
+  {
+   "id": "stone_ruin",
+   "name": "Stone ruin",
+   "section": "Village, mountain and jungle",
+   "description": "Broken wall of mossy blocks, old voussoir arch, fallen blocks and vines",
+   "file": "models/stone_ruin.glb",
+   "preview": "previews/stone_ruin.png",
+   "triangles": 1024,
+   "size_kb": 133.5,
+   "bounding_box_m": {
+    "width": 8.463,
+    "height": 5.064,
+    "depth": 5.818
+   },
+   "base_y": -0.204,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Ruína de pedra",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Muro quebrado de blocos com musgo, arco antigo de aduelas, blocos caídos e cipós"
+  },
+  {
+   "id": "thatched_hut",
+   "name": "Thatched hut",
+   "section": "Village, mountain and jungle",
+   "description": "Open hip roof of thatch on round-log posts, plank floor, table, benches and a hammock",
+   "file": "models/thatched_hut.glb",
+   "preview": "previews/thatched_hut.png",
+   "triangles": 480,
+   "size_kb": 76.7,
+   "bounding_box_m": {
+    "width": 5.586,
+    "height": 6,
+    "depth": 5.586
+   },
+   "base_y": -0.3,
+   "materials": [
+    "madeira",
+    "liso",
+    "tecido",
+    "palha"
+   ],
+   "name_pt": "Cabana de palha",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Cobertura aberta de quatro águas em palha sobre esteios roliços, piso de tábuas, mesa, bancos e rede"
+  },
+  {
+   "id": "stilt_lookout_post",
+   "name": "Lookout post",
+   "section": "Village, mountain and jungle",
+   "description": "Wooden platform on stilts with a ladder, railing, thatched roof, crates and a lantern",
+   "file": "models/stilt_lookout_post.glb",
+   "preview": "previews/stilt_lookout_post.png",
+   "triangles": 922,
+   "size_kb": 134.1,
+   "bounding_box_m": {
+    "width": 6,
+    "height": 6.29,
+    "depth": 6.43
+   },
+   "base_y": -0.5,
+   "materials": [
+    "liso",
+    "madeira",
+    "metal",
+    "luz",
+    "palha"
+   ],
+   "name_pt": "Posto avançado",
+   "section_pt": "Vilarejo, montanha e mata",
+   "description_pt": "Plataforma de madeira sobre palafitas com escada, guarda-corpo, telhado de palha, caixotes e lampião"
+  },
+  {
+   "id": "tunnel_portal",
+   "name": "Tunnel portal",
+   "section": "Tunnel and railway",
+   "description": "Concrete portal with voussoirs, cornice and wing walls in a pierced rock block, with 12 m of tunnel (12 m by 6.3 m opening)",
+   "file": "models/tunnel_portal.glb",
+   "preview": "previews/tunnel_portal.png",
+   "triangles": 860,
+   "size_kb": 112.3,
+   "bounding_box_m": {
+    "width": 24.348,
+    "height": 10.864,
+    "depth": 17.22
+   },
+   "base_y": -0.6,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Boca de túnel",
+   "section_pt": "Túnel e ferrovia",
+   "description_pt": "Boca de concreto com aduelas, cornija e muros de ala num bloco de rocha furado, com 12 m de galeria (vão de 12 m por 6,3 m)"
+  },
+  {
+   "id": "railway_track_wooden_sleepers",
+   "name": "Track module",
+   "section": "Tunnel and railway",
+   "description": "6.2 m of straight track to chain together: gravel ballast, wooden sleepers and two rails (1.6 m gauge)",
+   "file": "models/railway_track_wooden_sleepers.glb",
+   "preview": "previews/railway_track_wooden_sleepers.png",
+   "triangles": 174,
+   "size_kb": 28.8,
+   "bounding_box_m": {
+    "width": 4.4,
+    "height": 0.58,
+    "depth": 6.2
+   },
+   "base_y": 0,
+   "materials": [
+    "liso",
+    "madeira",
+    "metal"
+   ],
+   "name_pt": "Módulo de trilho",
+   "section_pt": "Túnel e ferrovia",
+   "description_pt": "6,2 m de linha reta para emendar: lastro de brita, dormentes de madeira e dois trilhos (bitola de 1,6 m)"
+  },
+  {
+   "id": "railway_track_concrete_sleepers",
+   "name": "Track module with concrete sleepers",
+   "section": "Tunnel and railway",
+   "description": "The same 6.2 m module with concrete sleepers",
+   "file": "models/railway_track_concrete_sleepers.glb",
+   "preview": "previews/railway_track_concrete_sleepers.png",
+   "triangles": 174,
+   "size_kb": 26,
+   "bounding_box_m": {
+    "width": 4.4,
+    "height": 0.58,
+    "depth": 6.2
+   },
+   "base_y": 0,
+   "materials": [
+    "liso",
+    "metal"
+   ],
+   "name_pt": "Módulo de trilho com dormentes de concreto",
+   "section_pt": "Túnel e ferrovia",
+   "description_pt": "O mesmo módulo de 6,2 m com dormentes de concreto"
+  },
+  {
+   "id": "level_crossing_signal",
+   "name": "Level crossing signal",
+   "section": "Tunnel and railway",
+   "description": "Pole with a saltire cross, two red lamps on each side, control box and concrete base",
+   "file": "models/level_crossing_signal.glb",
+   "preview": "previews/level_crossing_signal.png",
+   "triangles": 768,
+   "size_kb": 102.5,
+   "bounding_box_m": {
+    "width": 1.5,
+    "height": 4.325,
+    "depth": 0.66
+   },
+   "base_y": -0.075,
+   "materials": [
+    "liso",
+    "metal"
+   ],
+   "name_pt": "Sinal de passagem de nível",
+   "section_pt": "Túnel e ferrovia",
+   "description_pt": "Poste com cruz de santo andré, duas lanternas vermelhas de cada lado, caixa de comando e base de concreto"
+  },
+  {
+   "id": "telegraph_pole",
+   "name": "Telegraph pole",
+   "section": "Tunnel and railway",
+   "description": "6.6 m wooden pole with a crossarm, braces and four insulators",
+   "file": "models/telegraph_pole.glb",
+   "preview": "previews/telegraph_pole.png",
+   "triangles": 152,
+   "size_kb": 23.9,
+   "bounding_box_m": {
+    "width": 1.7,
+    "height": 6.6,
+    "depth": 0.266
+   },
+   "base_y": 0,
+   "materials": [
+    "madeira",
+    "liso"
+   ],
+   "name_pt": "Poste de telégrafo",
+   "section_pt": "Túnel e ferrovia",
+   "description_pt": "Poste de madeira de 6,6 m com cruzeta, mãos-francesas e quatro isoladores"
+  },
+  {
+   "id": "parana_pine_araucaria",
+   "name": "Paraná pine",
+   "section": "Brazilian landscape",
+   "description": "18 m Paraná pine (araucaria): straight trunk with the branches only at the top, their flat tufts making the candelabra crown",
+   "file": "models/parana_pine_araucaria.glb",
+   "preview": "previews/parana_pine_araucaria.png",
+   "triangles": 720,
+   "size_kb": 94.4,
+   "bounding_box_m": {
+    "width": 13.018,
+    "height": 17.953,
+    "depth": 13.814
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Araucária",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Pinheiro-do-paraná de 18 m: tronco reto e os galhos só no alto, com os tufos achatados formando a copa em candelabro"
+  },
+  {
+   "id": "buriti_palm",
+   "name": "Buriti palm",
+   "section": "Brazilian landscape",
+   "description": "16 m wetland palm: straight ringed trunk, skirt of dry leaves, fruit clusters and a crown of fan leaves",
+   "file": "models/buriti_palm.glb",
+   "preview": "previews/buriti_palm.png",
+   "triangles": 668,
+   "size_kb": 87.6,
+   "bounding_box_m": {
+    "width": 8.51,
+    "height": 16.387,
+    "depth": 8.496
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Buriti",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Palmeira de vereda de 16 m: estipe reto com anéis, saia de folhas secas, cachos de coco e coroa de folhas em leque"
+  },
+  {
+   "id": "cecropia_tree",
+   "name": "Cecropia",
+   "section": "Brazilian landscape",
+   "description": "Tree with a white trunk and few branches, with silvery palmate leaves in umbrellas at the tips (10 m)",
+   "file": "models/cecropia_tree.glb",
+   "preview": "previews/cecropia_tree.png",
+   "triangles": 648,
+   "size_kb": 85,
+   "bounding_box_m": {
+    "width": 6.141,
+    "height": 9.976,
+    "depth": 5.75
+   },
+   "base_y": 0,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Embaúba",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Árvore de tronco branco e poucos galhos, com as folhas palmadas prateadas em guarda-chuva nas pontas (10 m)"
+  },
+  {
+   "id": "termite_mound",
+   "name": "Termite mound",
+   "section": "Brazilian landscape",
+   "description": "2 m mound of red earth with two smaller ones against it and dry grass around, as in the cerrado pastures",
+   "file": "models/termite_mound.glb",
+   "preview": "previews/termite_mound.png",
+   "triangles": 270,
+   "size_kb": 36.3,
+   "bounding_box_m": {
+    "width": 3.31,
+    "height": 2.196,
+    "depth": 3.08
+   },
+   "base_y": -0.196,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Cupinzeiro",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Montículo de terra vermelha de 2 m com dois menores encostados e capim seco em volta, como nos pastos do cerrado"
+  },
+  {
+   "id": "sandstone_formation",
+   "name": "Sandstone formation",
+   "section": "Brazilian landscape",
+   "description": "Layered sandstone pillar, narrow at the bottom and wide at the top (10 m), a smaller pillar, shrubs on top and fallen blocks",
+   "file": "models/sandstone_formation.glb",
+   "preview": "previews/sandstone_formation.png",
+   "triangles": 564,
+   "size_kb": 74.3,
+   "bounding_box_m": {
+    "width": 10.238,
+    "height": 10.76,
+    "depth": 6.881
+   },
+   "base_y": -0.184,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Formação de arenito",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Pilar de arenito em camadas, estreito embaixo e largo em cima (10 m), outro pilar menor, mato no topo e blocos caídos"
+  },
+  {
+   "id": "waterfall",
+   "name": "Waterfall",
+   "section": "Brazilian landscape",
+   "description": "6 m waterfall between two rock masses, with the plunge pool, foam, edge stones, the stream flowing to the front and moss on top",
+   "file": "models/waterfall.glb",
+   "preview": "previews/waterfall.png",
+   "triangles": 616,
+   "size_kb": 80.9,
+   "bounding_box_m": {
+    "width": 17.048,
+    "height": 8.517,
+    "depth": 18.815
+   },
+   "base_y": -0.522,
+   "materials": [
+    "liso"
+   ],
+   "name_pt": "Cachoeira",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Queda d'água de 6 m entre dois maciços de pedra, com o poço, a espuma, as pedras da borda, o riacho saindo para a frente e musgo no alto"
+  },
+  {
+   "id": "pond_with_pier",
+   "name": "Pond with shore",
+   "section": "Brazilian landscape",
+   "description": "17 × 13 m pond with an earth shore, stones, reeds, grass, floating leaves with flowers and a wooden pier",
+   "file": "models/pond_with_pier.glb",
+   "preview": "previews/pond_with_pier.png",
+   "triangles": 916,
+   "size_kb": 122.3,
+   "bounding_box_m": {
+    "width": 17.048,
+    "height": 1.962,
+    "depth": 13.01
+   },
+   "base_y": -0.202,
+   "materials": [
+    "liso",
+    "madeira"
+   ],
+   "name_pt": "Lagoa com margem",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Lagoa de 17 × 13 m com margem de terra, pedras, juncos, capim, folhas flutuando com flores e um trapiche de tábuas"
+  },
+  {
+   "id": "wire_fence",
+   "name": "Wire fence",
+   "section": "Brazilian landscape",
+   "description": "6 m pasture fence module: four crooked wooden posts, braces at the ends and four wire strands sagging between the posts",
+   "file": "models/wire_fence.glb",
+   "preview": "previews/wire_fence.png",
+   "triangles": 276,
+   "size_kb": 42.1,
+   "bounding_box_m": {
+    "width": 6.172,
+    "height": 1.799,
+    "depth": 0.603
+   },
+   "base_y": -0.197,
+   "materials": [
+    "madeira",
+    "metal",
+    "liso"
+   ],
+   "name_pt": "Cerca de arame",
+   "section_pt": "Paisagem brasileira",
+   "description_pt": "Módulo de 6 m de cerca de pasto: quatro mourões tortos, escoras nas pontas e quatro fios de arame com barriga entre os mourões"
+  }
+ ]
+}

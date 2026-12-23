@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+config/name="Snake Battle"
+run/main_scene="res://godot_battle/main.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.0156863, 0.027451, 0.0470588, 1)
+
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/handheld/orientation=6
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

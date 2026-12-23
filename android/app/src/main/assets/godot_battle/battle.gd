@@ -1,0 +1,1314 @@
+extends Node3D
+
+const WORLD_SIZE := 180.0
+const FOOD_LIMIT := 90
+const BOT_COUNT := 7
+const SEGMENT_SPACING := 0.72
+const PLAYER_SPEED := 8.0
+const FLAME_RANGE := 8.0
+const FLAME_COOLDOWN := 2.0
+
+var rng := RandomNumberGenerator.new()
+var player: Node3D
+var player_segments: Array[int] = []
+var player_body_mesh: MeshInstance3D
+var player_dragon_visual: Node3D
+var player_path: Array[Vector3] = []
+var foods: Array[Node3D] = []
+var enemies: Array[Dictionary] = []
+var direction := Vector3.FORWARD
+var desired_direction := Vector3.FORWARD
+var movement_joystick_direction := Vector3.ZERO
+var turbo_joystick_direction := Vector3.ZERO
+var movement_joystick_active := false
+var turbo_joystick_active := false
+var turbo_active := false
+var flame_cooldown := 0.0
+var roasted_count := 0
+var score := 0
+var hud_label: Label
+var camera: Camera3D
+var arena_material: StandardMaterial3D
+var dragon_body_material: StandardMaterial3D
+var selected_skin_color := Color(0.55, 0.16, 0.9)
+var selected_background_id := "forest"
+var selected_world_id := "tropical_forest"
+var nature_scenes: Dictionary = {}
+var selected_dragon_id := "wyvern"
+var selected_music_id := "dragon_dance"
+var battle_sound_enabled := true
+var music_player: AudioStreamPlayer
+var fire_player: AudioStreamPlayer
+const PLAYER_DRAGON_MODEL := "res://godot_battle/assets/external/dragons/pack1/dragons/wyvern.glb"
+const ENEMY_DRAGON_MODELS := [
+    "res://godot_battle/assets/external/dragons/pack1/dragons/fire-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack1/dragons/ice-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack1/dragons/wyvern.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/forest-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/sea-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/shadow-dragon.glb",
+    "res://godot_battle/assets/external/dragons/pack2/dragons/bone-dragon.glb"
+]
+const FIRE_VFX_SCENE := "res://godot_battle/assets/external/vfx/flame/extracted/FlameFXFree/assets/BinbunVFX_Vol2/FlameFX/effects/fire/vfx_basic_fire_01.tscn"
+const DRAGON_ROAR_AUDIO := "res://godot_battle/assets/external/audio/dragons/dragon-studio-epic-dragon-roar-364481.mp3"
+const BATTLE_MUSIC_AUDIO := "res://godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav"
+const FOOD_PICKUP_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/coin-01.wav"
+const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/hit-punch-01.wav"
+const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
+const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
+var extra_lives := 0
+var lives := 1
+var game_over := false
+
+func _ready() -> void:
+    rng.randomize()
+    _read_launch_options()
+    extra_lives = maxi(0, extra_lives)
+    lives = 1 + extra_lives
+    _build_world()
+    _build_player()
+    _build_enemies()
+    _build_food()
+    _build_hud()
+    _start_battle_music()
+    _update_hud()
+
+func _build_world() -> void:
+    # A gently rolling, fully 3D terrain replaces the single flat background card.
+    var floor := MeshInstance3D.new()
+    floor.name = "Procedural3DTerrain"
+    floor.mesh = _create_terrain_mesh()
+    arena_material = StandardMaterial3D.new()
+    match selected_world_id:
+        "tropical_forest": arena_material.albedo_color = Color(0.20, 0.36, 0.16)
+        "farm_village": arena_material.albedo_color = Color(0.40, 0.34, 0.22)
+        "snowy_mountains": arena_material.albedo_color = Color(0.68, 0.76, 0.82)
+        "river_waterfall": arena_material.albedo_color = Color(0.22, 0.38, 0.25)
+        "bridges_dam": arena_material.albedo_color = Color(0.34, 0.36, 0.32)
+        "railway_tunnel": arena_material.albedo_color = Color(0.34, 0.30, 0.23)
+        "brazilian_wetlands": arena_material.albedo_color = Color(0.23, 0.36, 0.18)
+        _: arena_material.albedo_color = Color(0.20, 0.36, 0.16)
+    arena_material.roughness = 0.98
+    floor.material_override = arena_material
+    floor.position.y = -0.15
+    add_child(floor)
+    _build_nature_world()
+
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
+    sun.light_energy = 1.35
+    sun.shadow_enabled = true
+    add_child(sun)
+
+    var world_env := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.12, 0.24, 0.38)
+    sky_material.sky_horizon_color = Color(0.62, 0.72, 0.78)
+    sky_material.ground_bottom_color = Color(0.07, 0.09, 0.08)
+    sky_material.ground_horizon_color = Color(0.35, 0.40, 0.36)
+    sky.sky_material = sky_material
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.62, 0.68, 0.76)
+    environment.ambient_light_energy = 0.85
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    world_env.environment = environment
+    add_child(world_env)
+
+    camera = Camera3D.new()
+    camera.position = Vector3(0, 25, 12)
+    camera.rotation_degrees = Vector3(-64, 0, 0)
+    camera.current = true
+    camera.far = 260.0
+    add_child(camera)
+
+func _terrain_height(x: float, z: float) -> float:
+    var edge := maxf(absf(x), absf(z))
+    var ridge := pow(clampf((edge - 112.0) / 68.0, 0.0, 1.0), 2.0) * 5.5
+    var rolling := sin(x * 0.035) * cos(z * 0.028) * 0.20
+    return ridge + rolling
+
+func _create_terrain_mesh() -> ArrayMesh:
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    const GRID := 84
+    const HALF := 180.0
+    const STEP := (HALF * 2.0) / float(GRID)
+    for z_index in range(GRID):
+        for x_index in range(GRID):
+            var x0 := -HALF + float(x_index) * STEP
+            var x1 := x0 + STEP
+            var z0 := -HALF + float(z_index) * STEP
+            var z1 := z0 + STEP
+            var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
+            var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
+            var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
+            var p11 := Vector3(x1, _terrain_height(x1, z1), z1)
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index) / float(GRID)))
+            surface.add_vertex(p00)
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index + 1) / float(GRID)))
+            surface.add_vertex(p01)
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index) / float(GRID)))
+            surface.add_vertex(p10)
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index) / float(GRID)))
+            surface.add_vertex(p10)
+            surface.set_uv(Vector2(float(x_index) / float(GRID), float(z_index + 1) / float(GRID)))
+            surface.add_vertex(p01)
+            surface.set_uv(Vector2(float(x_index + 1) / float(GRID), float(z_index + 1) / float(GRID)))
+            surface.add_vertex(p11)
+    surface.index()
+    surface.generate_normals()
+    return surface.commit()
+
+func _add_multimesh_props(mesh: Mesh, material: Material, transforms: Array[Transform3D], node_name: String) -> void:
+    if transforms.is_empty():
+        return
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    multi.mesh = mesh
+    multi.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        multi.set_instance_transform(i, transforms[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = node_name
+    instance.multimesh = multi
+    instance.material_override = material
+    add_child(instance)
+
+func _build_3d_environment_props() -> void:
+    var trunks: Array[Transform3D] = []
+    var crowns: Array[Transform3D] = []
+    var rocks: Array[Transform3D] = []
+    var structures: Array[Transform3D] = []
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.16
+    trunk_mesh.bottom_radius = 0.25
+    trunk_mesh.height = 2.8
+    trunk_mesh.radial_segments = 7
+    var crown_mesh := CylinderMesh.new()
+    crown_mesh.top_radius = 0.0
+    crown_mesh.bottom_radius = 1.25
+    crown_mesh.height = 3.4
+    crown_mesh.radial_segments = 7
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radial_segments = 7
+    rock_mesh.rings = 5
+    var building_mesh := BoxMesh.new()
+    var crystal_mesh := CylinderMesh.new()
+    crystal_mesh.top_radius = 0.0
+    crystal_mesh.bottom_radius = 0.9
+    crystal_mesh.height = 3.8
+    crystal_mesh.radial_segments = 6
+
+    var trunk_material := StandardMaterial3D.new()
+    trunk_material.albedo_color = Color(0.24, 0.12, 0.055)
+    trunk_material.roughness = 1.0
+    var crown_material := StandardMaterial3D.new()
+    crown_material.albedo_color = Color(0.10, 0.32, 0.12)
+    crown_material.roughness = 0.92
+    var rock_material := StandardMaterial3D.new()
+    rock_material.albedo_color = Color(0.34, 0.37, 0.36)
+    rock_material.roughness = 1.0
+    var structure_material := StandardMaterial3D.new()
+    structure_material.albedo_color = Color(0.36, 0.43, 0.49)
+    structure_material.roughness = 0.88
+    var crystal_material := StandardMaterial3D.new()
+    crystal_material.albedo_color = Color(0.25, 0.62, 0.78)
+    crystal_material.metallic = 0.22
+    crystal_material.roughness = 0.28
+    crystal_material.emission_enabled = selected_background_id in ["night", "space", "iceworld"]
+    crystal_material.emission = Color(0.08, 0.28, 0.55)
+    crystal_material.emission_energy_multiplier = 0.65
+
+    var forest_theme := selected_background_id == "forest"
+    var city_theme := selected_background_id == "city"
+    var crystal_theme := selected_background_id in ["night", "space", "iceworld"]
+    var prop_count := 76
+    if city_theme:
+        prop_count = 38
+    for i in range(prop_count):
+        var x := rng.randf_range(-166.0, 166.0)
+        var z := rng.randf_range(-166.0, 166.0)
+        if Vector2(x, z).length() < 19.0:
+            x += 27.0 if x >= 0.0 else -27.0
+            z += 27.0 if z >= 0.0 else -27.0
+        var ground_y := _terrain_height(x, z) - 0.12
+        var position := Vector3(x, ground_y, z)
+        if forest_theme:
+            var trunk_height := rng.randf_range(0.82, 1.2)
+            trunks.append(Transform3D(Basis().scaled(Vector3.ONE * trunk_height), position + Vector3.UP * 1.35))
+            crowns.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6)))
+        elif city_theme:
+            var height := rng.randf_range(2.2, 7.5)
+            structures.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(1.3, 2.7), height, rng.randf_range(1.3, 2.7))), position + Vector3.UP * height * 0.5))
+        elif crystal_theme:
+            var height_scale := rng.randf_range(0.65, 1.5)
+            structures.append(Transform3D(Basis().scaled(Vector3.ONE * height_scale), position + Vector3.UP * 1.6))
+        else:
+            var rock_scale := Vector3(rng.randf_range(0.9, 2.3), rng.randf_range(0.55, 1.5), rng.randf_range(0.8, 2.0))
+            rocks.append(Transform3D(Basis().scaled(rock_scale), position + Vector3.UP * 0.45))
+            if selected_background_id == "desert" and i % 5 == 0:
+                trunks.append(Transform3D(Basis().scaled(Vector3(0.42, 1.6, 0.42)), position + Vector3.UP * 1.0))
+
+    if forest_theme:
+        _add_multimesh_props(trunk_mesh, trunk_material, trunks, "ForestTreeTrunks")
+        _add_multimesh_props(crown_mesh, crown_material, crowns, "ForestTreeCanopies")
+    elif city_theme:
+        _add_multimesh_props(building_mesh, structure_material, structures, "DistantCityBuildings")
+    elif crystal_theme:
+        _add_multimesh_props(crystal_mesh, crystal_material, structures, "CrystalRockFormations")
+    else:
+        _add_multimesh_props(rock_mesh, rock_material, rocks, "ScatteredRockFormations")
+        if selected_background_id == "desert":
+            var cactus_material := StandardMaterial3D.new()
+            cactus_material.albedo_color = Color(0.16, 0.40, 0.18)
+            _add_multimesh_props(trunk_mesh, cactus_material, trunks, "DesertCacti")
+
+const NATURE_WORLD_SCENES := {
+    "tropical_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/tropical_tree.glb"),
+    "palm_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/palm_tree.glb"),
+    "banana_plant": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/banana_plant.glb"),
+    "cecropia_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/cecropia_tree.glb"),
+    "bush_green": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_green.glb"),
+    "grass_tuft_green": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/grass_tuft_green.glb"),
+    "rock_large": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock_large.glb"),
+    "reeds": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/reeds.glb"),
+    "pond_with_pier": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pond_with_pier.glb"),
+    "waterfall": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/waterfall.glb"),
+    "small_farmhouse": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/small_farmhouse.glb"),
+    "small_farmhouse_blue": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/small_farmhouse_blue.glb"),
+    "barn": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/barn.glb"),
+    "weathered_barn": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/weathered_barn.glb"),
+    "farm_windmill": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/farm_windmill.glb"),
+    "water_tank_tower": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/water_tank_tower.glb"),
+    "farm_gate": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/farm_gate.glb"),
+    "broadleaf_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/broadleaf_tree.glb"),
+    "wire_fence": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wire_fence.glb"),
+    "pine_tree_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pine_tree_snowy.glb"),
+    "rock_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock_snowy.glb"),
+    "bush_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_snowy.glb"),
+    "mountain_cabin_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/mountain_cabin_snowy.glb"),
+    "stone_shelter_snowy": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_shelter_snowy.glb"),
+    "wooden_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wooden_bridge.glb"),
+    "concrete_dam": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/concrete_dam.glb"),
+    "concrete_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/concrete_bridge.glb"),
+    "stone_arch_bridge": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_arch_bridge.glb"),
+    "stone_retaining_wall": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/stone_retaining_wall.glb"),
+    "pine_tree": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/pine_tree.glb"),
+    "tunnel_portal": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/tunnel_portal.glb"),
+    "railway_track_wooden_sleepers": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/railway_track_wooden_sleepers.glb"),
+    "railway_track_concrete_sleepers": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/railway_track_concrete_sleepers.glb"),
+    "level_crossing_signal": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/level_crossing_signal.glb"),
+    "telegraph_pole": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/telegraph_pole.glb"),
+    "wooden_utility_pole": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/wooden_utility_pole.glb"),
+    "rock": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/rock.glb"),
+    "buriti_palm": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/buriti_palm.glb"),
+    "bush_dark": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/bush_dark.glb"),
+    "thatched_hut": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/thatched_hut.glb"),
+    "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
+}
+
+func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
+    var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
+    if packed == null:
+        push_warning("[BATTLE_WORLD] Model missing from preload catalog: " + model_name)
+        return
+    var instance := packed.instantiate()
+    if not instance is Node3D:
+        instance.queue_free()
+        push_warning("[BATTLE_WORLD] Model root is not Node3D: " + model_name)
+        return
+    var model := instance as Node3D
+    model.position = Vector3(x, _terrain_height(x, z) - 0.15, z)
+    model.rotation.y = yaw
+    model.scale = Vector3.ONE * scale_factor
+    add_child(model)
+
+func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
+    for index in range(count):
+        var angle := rng.randf_range(0.0, TAU)
+        var radius := rng.randf_range(min_radius, 158.0)
+        var x := cos(angle) * radius
+        var z := sin(angle) * radius
+        _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
+
+func _build_nature_world() -> void:
+    print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
+    match selected_world_id:
+        "tropical_forest":
+            _scatter_nature_model("tropical_tree", 13, 0.82, 1.08)
+            _scatter_nature_model("palm_tree", 7, 0.88, 1.12)
+            _scatter_nature_model("banana_plant", 7, 0.90, 1.15)
+            _scatter_nature_model("cecropia_tree", 5, 0.90, 1.12)
+            _scatter_nature_model("bush_green", 12, 0.85, 1.20)
+            _scatter_nature_model("grass_tuft_green", 18, 0.85, 1.25)
+            _scatter_nature_model("rock_large", 7, 0.72, 1.0)
+            _scatter_nature_model("reeds", 7, 0.90, 1.15)
+            _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
+            _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
+        "farm_village":
+            _place_nature_model("small_farmhouse", -48.0, -58.0, 1.25)
+            _place_nature_model("small_farmhouse_blue", 48.0, -66.0, 1.20, PI)
+            _place_nature_model("barn", -72.0, 52.0, 1.15)
+            _place_nature_model("weathered_barn", 72.0, 54.0, 1.1, PI)
+            _place_nature_model("farm_windmill", 0.0, -104.0, 1.1)
+            _place_nature_model("water_tank_tower", 98.0, -30.0, 1.0)
+            _place_nature_model("farm_gate", -8.0, 62.0, 1.0)
+            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+            _scatter_nature_model("grass_tuft_green", 18, 0.90, 1.20)
+            _scatter_nature_model("wire_fence", 12, 0.85, 1.05)
+        "snowy_mountains":
+            _scatter_nature_model("pine_tree_snowy", 22, 0.88, 1.18)
+            _scatter_nature_model("rock_snowy", 13, 0.85, 1.25)
+            _scatter_nature_model("bush_snowy", 10, 0.85, 1.15)
+            _place_nature_model("mountain_cabin_snowy", 54.0, -70.0, 1.15)
+            _place_nature_model("stone_shelter_snowy", -68.0, 48.0, 1.0)
+            _place_nature_model("stone_shelter_snowy", 72.0, 52.0, 0.92, PI * 0.5)
+        "river_waterfall":
+            _place_nature_model("pond_with_pier", -52.0, -72.0, 1.2, 0.25)
+            _place_nature_model("waterfall", 48.0, -100.0, 1.15, PI)
+            _place_nature_model("wooden_bridge", 0.0, 72.0, 1.2)
+            _scatter_nature_model("reeds", 18, 0.90, 1.25)
+            _scatter_nature_model("rock_large", 10, 0.80, 1.20)
+            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+        "bridges_dam":
+            _place_nature_model("concrete_dam", 0.0, -105.0, 1.15)
+            _place_nature_model("concrete_bridge", -62.0, 54.0, 1.15, PI * 0.5)
+            _place_nature_model("stone_arch_bridge", 62.0, 58.0, 1.0, PI * 0.5)
+            _place_nature_model("stone_retaining_wall", -104.0, -20.0, 1.0)
+            _place_nature_model("stone_retaining_wall", 104.0, 20.0, 1.0, PI)
+            _scatter_nature_model("rock_large", 16, 0.85, 1.25)
+            _scatter_nature_model("pine_tree", 10, 0.90, 1.10)
+            _scatter_nature_model("grass_tuft_green", 16, 0.90, 1.20)
+        "railway_tunnel":
+            _place_nature_model("tunnel_portal", 0.0, -112.0, 1.15)
+            _place_nature_model("railway_track_wooden_sleepers", 0.0, -58.0, 1.0)
+            _place_nature_model("railway_track_concrete_sleepers", 0.0, 36.0, 1.0)
+            _place_nature_model("level_crossing_signal", 10.0, 24.0, 1.0)
+            _place_nature_model("telegraph_pole", -18.0, -62.0, 1.0)
+            _place_nature_model("wooden_utility_pole", 18.0, 72.0, 1.0)
+            _scatter_nature_model("pine_tree", 13, 0.85, 1.15)
+            _scatter_nature_model("bush_green", 10, 0.90, 1.15)
+            _scatter_nature_model("rock", 12, 0.90, 1.25)
+        "brazilian_wetlands":
+            _scatter_nature_model("buriti_palm", 14, 0.85, 1.15)
+            _scatter_nature_model("cecropia_tree", 10, 0.90, 1.15)
+            _scatter_nature_model("banana_plant", 8, 0.90, 1.15)
+            _scatter_nature_model("bush_dark", 14, 0.90, 1.20)
+            _scatter_nature_model("reeds", 14, 0.90, 1.20)
+            _scatter_nature_model("rock", 12, 0.85, 1.20)
+            _place_nature_model("thatched_hut", -56.0, -72.0, 1.15)
+            _place_nature_model("pond_with_pier", 54.0, -84.0, 1.0, PI)
+            _place_nature_model("termite_mound", 74.0, 56.0, 1.1)
+        _:
+            selected_world_id = "tropical_forest"
+            _build_nature_world()
+
+func _make_sphere(radius: float, color: Color) -> MeshInstance3D:
+    var mesh_instance := MeshInstance3D.new()
+    var sphere := SphereMesh.new()
+    sphere.radius = radius
+    sphere.height = radius * 2.0
+    sphere.radial_segments = 12
+    sphere.rings = 8
+    mesh_instance.mesh = sphere
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.62
+    material.metallic = 0.03
+    mesh_instance.material_override = material
+    return mesh_instance
+
+func _build_player() -> void:
+    player = Node3D.new()
+    player.name = "PlayerDragon"
+    add_child(player)
+    player.position = Vector3.ZERO
+    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
+    if player_dragon_visual != null:
+        _apply_skin_tint_recursive(player_dragon_visual)
+    if player_dragon_visual == null:
+        var fallback := _make_sphere(0.72, selected_skin_color)
+        fallback.position.y = 0.7
+        player.add_child(fallback)
+    for i in range(10):
+        _add_player_segment()
+    player_path.clear()
+    for i in range(180):
+        player_path.append(Vector3(0, 0.48, float(i) * 0.12))
+
+func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
+    var packed := load(model_path) as PackedScene
+    if packed == null:
+        push_error("DRAGON_MODEL_LOAD_FAILED: " + model_path)
+        return null
+    var visual := packed.instantiate() as Node3D
+    if visual == null:
+        push_error("DRAGON_MODEL_ROOT_INVALID: " + model_path)
+        return null
+    visual.name = "AnimatedFullBodyDragon"
+    visual.scale = Vector3.ONE * model_scale
+    # Vinish GLBs face +Z; the gameplay root faces -Z toward its direction.
+    visual.rotation.y = PI
+    parent.add_child(visual)
+    _play_dragon_animation(visual)
+    return visual
+
+func _apply_skin_tint_recursive(node: Node) -> void:
+    for child in node.get_children():
+        if child is MeshInstance3D:
+            var mesh_instance := child as MeshInstance3D
+            if mesh_instance.mesh:
+                for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                    var source_material := mesh_instance.get_active_material(surface_index)
+                    if source_material is StandardMaterial3D:
+                        var tinted := (source_material as StandardMaterial3D).duplicate() as StandardMaterial3D
+                        tinted.albedo_color = tinted.albedo_color.lerp(selected_skin_color, 0.38)
+                        mesh_instance.set_surface_override_material(surface_index, tinted)
+        _apply_skin_tint_recursive(child)
+
+func _player_dragon_model_for_id(dragon_id: String) -> String:
+    var models := {
+        "wyvern": "pack1/dragons/wyvern.glb",
+        "fire": "pack1/dragons/fire-dragon.glb",
+        "ice": "pack1/dragons/ice-dragon.glb",
+        "eastern": "pack1/dragons/eastern-dragon.glb",
+        "saddled": "pack1/dragons/saddled-drake.glb",
+        "sleeping": "pack1/dragons/sleeping-dragon.glb",
+        "forest": "pack2/dragons/forest-dragon.glb",
+        "sea": "pack2/dragons/sea-dragon.glb",
+        "shadow": "pack2/dragons/shadow-dragon.glb",
+        "bone": "pack2/dragons/bone-dragon.glb",
+        "hydra": "pack2/dragons/three-headed-hydra.glb",
+        "hatchling": "pack2/dragons/dragon-hatchling.glb"
+    }
+    return "res://godot_battle/assets/external/dragons/" + str(models.get(dragon_id, models["wyvern"]))
+
+func _play_dragon_animation(visual: Node3D) -> void:
+    var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+    if animation_player == null:
+        return
+    var clips := animation_player.get_animation_list()
+    # GLB importers often prefix clip names (for example Armature|Walk).
+    # Match the motion name instead of requiring an exact clip-name match.
+    for motion in ["walk", "run", "fly", "swim", "move", "locomotion"]:
+        for clip in clips:
+            if String(clip).to_lower().contains(motion):
+                animation_player.play(clip)
+                animation_player.advance(0.0)
+                return
+    # Prefer a non-static animation over an arbitrary first clip.
+    for clip in clips:
+        var lower_name := String(clip).to_lower()
+        if lower_name.contains("idle") or lower_name.contains("breath"):
+            animation_player.play(clip)
+            return
+    if not clips.is_empty():
+        animation_player.play(clips[0])
+
+func _add_player_segment() -> void:
+    # Logical growth only. The visible body is one continuous procedural mesh.
+    player_segments.append(player_segments.size())
+
+func _build_enemies() -> void:
+    for i in range(BOT_COUNT):
+        var root := Node3D.new()
+        root.name = "EnemyDragon_%d" % i
+        add_child(root)
+        root.position = _random_world_position()
+        var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
+        var visual := _create_dragon_visual(root, model_path, 0.76)
+        if visual == null:
+            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
+            fallback.position.y = 0.65
+            root.add_child(fallback)
+        var count := 5 + i % 4
+        enemies.append({
+            "root": root,
+            "visual": visual,
+            "segments": range(count),
+            "path": [root.position + Vector3(0, 0.48, 0)],
+            "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
+            "roasted": false,
+            "size": count,
+            "fire_cooldown": rng.randf_range(0.4, 1.8)
+        })
+
+func _build_food() -> void:
+    for i in range(FOOD_LIMIT):
+        _spawn_food()
+
+func _fruit_piece(parent: Node3D, mesh: Mesh, color: Color, piece_name: String) -> MeshInstance3D:
+    var piece := MeshInstance3D.new()
+    piece.name = piece_name
+    piece.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.68
+    material.metallic = 0.0
+    piece.material_override = material
+    parent.add_child(piece)
+    return piece
+
+func _make_fruit() -> Node3D:
+    var fruit := Node3D.new()
+    fruit.name = "LargeFruit"
+    var kind := rng.randi_range(0, 3)
+    var body_mesh := SphereMesh.new()
+    body_mesh.radial_segments = 20
+    body_mesh.rings = 14
+    var body: MeshInstance3D
+    if kind == 0:
+        # Red apple: broad, slightly flattened, with a visible green leaf.
+        body_mesh.radius = 0.72
+        body_mesh.height = 1.22
+        body = _fruit_piece(fruit, body_mesh, Color(0.88, 0.055, 0.035), "RedApple")
+        body.scale = Vector3(1.0, 0.88, 1.0)
+        var stem_mesh := CylinderMesh.new()
+        stem_mesh.top_radius = 0.045
+        stem_mesh.bottom_radius = 0.055
+        stem_mesh.height = 0.24
+        var stem := _fruit_piece(fruit, stem_mesh, Color(0.25, 0.12, 0.045), "AppleStem")
+        stem.position.y = 0.65
+        var leaf_mesh := SphereMesh.new()
+        leaf_mesh.radius = 0.23
+        leaf_mesh.height = 0.10
+        var leaf := _fruit_piece(fruit, leaf_mesh, Color(0.12, 0.48, 0.08), "AppleLeaf")
+        leaf.position = Vector3(0.20, 0.72, 0.0)
+        leaf.rotation.z = -0.45
+        leaf.scale = Vector3(1.35, 0.55, 0.65)
+    elif kind == 1:
+        # Orange: large round citrus fruit with a small green crown.
+        body_mesh.radius = 0.68
+        body_mesh.height = 1.30
+        body = _fruit_piece(fruit, body_mesh, Color(1.0, 0.38, 0.025), "Orange")
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 0.13
+        crown_mesh.height = 0.08
+        var crown := _fruit_piece(fruit, crown_mesh, Color(0.18, 0.43, 0.06), "OrangeCrown")
+        crown.position.y = 0.67
+    elif kind == 2:
+        # Strawberry: tapered red berry with green leaves at the top.
+        body_mesh.radius = 0.58
+        body_mesh.height = 1.30
+        body = _fruit_piece(fruit, body_mesh, Color(0.91, 0.035, 0.075), "Strawberry")
+        body.scale = Vector3(0.86, 1.0, 0.86)
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 0.25
+        crown_mesh.height = 0.12
+        var crown := _fruit_piece(fruit, crown_mesh, Color(0.12, 0.48, 0.055), "StrawberryLeaves")
+        crown.position.y = 0.62
+        crown.scale = Vector3(1.4, 0.42, 1.4)
+    else:
+        # Banana: a chunky curved yellow fruit built from overlapping segments.
+        for i in range(5):
+            var t := float(i) / 4.0
+            var segment_mesh := CapsuleMesh.new()
+            segment_mesh.radius = 0.25
+            segment_mesh.height = 0.48
+            var segment := _fruit_piece(fruit, segment_mesh, Color(1.0, 0.78, 0.08), "BananaSegment_%d" % i)
+            segment.position = Vector3((t - 0.5) * 1.45, 0.18 + sin(t * PI) * 0.38, 0.0)
+            segment.rotation.z = -0.55 + t * 1.1
+            segment.scale = Vector3(0.9, 1.0, 0.9)
+        var tip_mesh := SphereMesh.new()
+        tip_mesh.radius = 0.12
+        tip_mesh.height = 0.18
+        var tip := _fruit_piece(fruit, tip_mesh, Color(0.30, 0.18, 0.06), "BananaTip")
+        tip.position = Vector3(-0.82, 0.18, 0.0)
+    fruit.position = _random_world_position()
+    fruit.position.y = 0.82
+    fruit.rotation.y = rng.randf_range(0.0, TAU)
+    return fruit
+
+func _spawn_food() -> void:
+    var food := _make_fruit()
+    add_child(food)
+    foods.append(food)
+
+func _random_world_position() -> Vector3:
+    return Vector3(
+        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46),
+        0.18,
+        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+    )
+
+func _build_hud() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var panel := Control.new()
+    panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(panel)
+    hud_label = Label.new()
+    hud_label.position = Vector2(22, 52)
+    hud_label.add_theme_font_size_override("font_size", 23)
+    hud_label.add_theme_color_override("font_color", Color.WHITE)
+    panel.add_child(hud_label)
+    _make_joystick(panel, false)
+    _make_joystick(panel, true)
+    _make_flame_button(panel)
+
+func _make_flame_button(parent: Control) -> void:
+    var button := Button.new()
+    button.text = "🔥"
+    button.custom_minimum_size = Vector2(68, 68)
+    button.anchor_left = 1.0
+    button.anchor_right = 1.0
+    button.anchor_top = 1.0
+    button.anchor_bottom = 1.0
+    # Centered above the right (normal movement) joystick.
+    button.offset_left = -25 - 120 + 26
+    button.offset_right = -25 - 26
+    button.offset_top = -235
+    button.offset_bottom = -167
+    button.add_theme_font_size_override("font_size", 30)
+    button.focus_mode = Control.FOCUS_NONE
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.82, 0.20, 0.035, 0.94)
+    normal.border_color = Color(1.0, 0.72, 0.30, 0.95)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(34)
+    normal.shadow_color = Color(0.9, 0.16, 0.02, 0.5)
+    normal.shadow_size = 8
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", normal)
+    var pressed := StyleBoxFlat.new()
+    pressed.bg_color = Color(1.0, 0.42, 0.04, 1.0)
+    pressed.set_corner_radius_all(34)
+    button.add_theme_stylebox_override("pressed", pressed)
+    parent.add_child(button)
+    button.pressed.connect(_fire_flame)
+
+func _hide_embedded_dragon_body(node: Node) -> void:
+    # The source GLB contains decorative spherical body pieces. Hide them:
+    # the runtime replaces them with a single smooth, connected tube mesh.
+    for child in node.get_children():
+        if child is GeometryInstance3D:
+            var part_name := String(child.name)
+            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
+                child.visible = false
+        _hide_embedded_dragon_body(child)
+
+func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
+    var body := MeshInstance3D.new()
+    body.name = "ContinuousDragonBody"
+    body.mesh = ArrayMesh.new()
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color.lightened(0.08)
+    material.roughness = 0.48
+    material.metallic = 0.08
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    body.material_override = material
+    add_child(body)
+    return body
+
+func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, base_radius: float) -> void:
+    if not is_instance_valid(body) or path.size() < 2:
+        return
+    var samples: Array[Vector3] = []
+    var spacing := 0.20
+    var target_distance := 0.10
+    var travelled := 0.0
+    for i in range(1, path.size()):
+        var from_point: Vector3 = path[i - 1]
+        var to_point: Vector3 = path[i]
+        var segment_length := from_point.distance_to(to_point)
+        if segment_length < 0.0001:
+            continue
+        while target_distance <= travelled + segment_length and target_distance <= body_length + 0.10:
+            var blend := (target_distance - travelled) / segment_length
+            samples.append(from_point.lerp(to_point, blend))
+            target_distance += spacing
+        travelled += segment_length
+    if samples.size() < 2:
+        return
+
+    const SIDES := 10
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var indices := PackedInt32Array()
+    for ring in range(samples.size()):
+        var previous := samples[maxi(0, ring - 1)]
+        var following := samples[mini(samples.size() - 1, ring + 1)]
+        var tangent := (previous - following).normalized()
+        if tangent.length_squared() < 0.001:
+            tangent = Vector3.FORWARD
+        var side := tangent.cross(Vector3.UP).normalized()
+        if side.length_squared() < 0.001:
+            side = Vector3.RIGHT
+        var up := side.cross(tangent).normalized()
+        var progress := float(ring) / float(maxi(1, samples.size() - 1))
+        var radius := base_radius * (1.0 - 0.68 * progress)
+        for side_index in range(SIDES):
+            var angle := TAU * float(side_index) / float(SIDES)
+            var radial := (side * cos(angle) + up * sin(angle)).normalized()
+            vertices.append(samples[ring] + radial * radius)
+            normals.append(radial)
+    for ring in range(samples.size() - 1):
+        for side_index in range(SIDES):
+            var next_side := (side_index + 1) % SIDES
+            var a := ring * SIDES + side_index
+            var b := ring * SIDES + next_side
+            var c := (ring + 1) * SIDES + side_index
+            var d := (ring + 1) * SIDES + next_side
+            indices.append_array(PackedInt32Array([a, b, c, b, d, c]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var mesh := body.mesh as ArrayMesh
+    mesh.clear_surfaces()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+func _tint_dragon_head(root: Node, color: Color) -> void:
+    var head_material := StandardMaterial3D.new()
+    head_material.albedo_color = color
+    head_material.roughness = 0.55
+    head_material.metallic = 0.12
+    for part_name in ["Dragon_Head", "Dragon_Snout"]:
+        var part := root.find_child(part_name, true, false)
+        if part is GeometryInstance3D:
+            part.material_override = head_material
+
+func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_scale: Vector3, amount: int = 90) -> GPUParticles3D:
+    var particles := GPUParticles3D.new()
+    particles.name = "VisibleDragonFire"
+    particles.amount = amount
+    particles.lifetime = 0.65
+    particles.one_shot = true
+    particles.explosiveness = 0.82
+    particles.emitting = false
+
+    var process_material := ParticleProcessMaterial.new()
+    process_material.direction = Vector3(0.0, 0.05, -1.0)
+    process_material.spread = 22.0
+    process_material.initial_velocity_min = 7.0
+    process_material.initial_velocity_max = 11.0
+    process_material.gravity = Vector3(0.0, 0.15, 0.0)
+    process_material.scale_min = 0.45
+    process_material.scale_max = 1.0
+    process_material.color = Color(1.0, 0.30, 0.025, 1.0)
+    particles.process_material = process_material
+
+    var flame_mesh := SphereMesh.new()
+    flame_mesh.radius = 0.20
+    flame_mesh.height = 0.40
+    flame_mesh.radial_segments = 8
+    flame_mesh.rings = 5
+    var flame_material := StandardMaterial3D.new()
+    flame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    flame_material.albedo_color = Color(1.0, 0.30, 0.025)
+    flame_material.emission_enabled = true
+    flame_material.emission = Color(1.0, 0.16, 0.01)
+    flame_material.emission_energy_multiplier = 3.0
+    flame_mesh.material = flame_material
+    particles.draw_pass_1 = flame_mesh
+    particles.position = local_position
+    particles.scale = particle_scale
+    parent.add_child(particles)
+    particles.emitting = true
+    return particles
+
+func _spawn_fire_breath() -> void:
+    if player == null:
+        return
+    var forward := direction.normalized()
+    var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var flame := Node3D.new()
+    flame.name = "DragonFireBreath"
+    add_child(flame)
+    flame.global_position = origin
+    flame.look_at(origin + forward, Vector3.UP)
+    _create_fire_particles(flame, Vector3.ZERO, Vector3(1.55, 1.25, 2.5), 150)
+    get_tree().create_timer(0.8).timeout.connect(func():
+        if is_instance_valid(flame):
+            flame.queue_free()
+    )
+
+func _set_enemy_burning_visual(node: Node) -> void:
+    if node is GeometryInstance3D:
+        var burn_material := StandardMaterial3D.new()
+        burn_material.albedo_color = Color(1.0, 0.24, 0.025)
+        burn_material.emission_enabled = true
+        burn_material.emission = Color(1.0, 0.12, 0.005)
+        burn_material.emission_energy_multiplier = 1.8
+        burn_material.roughness = 0.55
+        (node as GeometryInstance3D).material_override = burn_material
+    for child in node.get_children():
+        _set_enemy_burning_visual(child)
+
+func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
+    var root: Node3D = enemy["root"]
+    if not is_instance_valid(root) or bool(enemy["roasted"]):
+        return
+    enemy["roasted"] = true
+    var visual: Node3D = enemy["visual"]
+    if is_instance_valid(visual):
+        _set_enemy_burning_visual(visual)
+    _create_fire_particles(root, Vector3.UP * 1.0, Vector3(1.35, 1.5, 1.35), 110)
+    var enemy_size := int(enemy["size"])
+    if award_player:
+        score += enemy_size * 7
+        for j in range(enemy_size):
+            _add_player_segment()
+    _play_battle_sfx(ENEMY_HIT_AUDIO, -3.0, rng.randf_range(0.9, 1.1))
+    get_tree().create_timer(0.85).timeout.connect(func():
+        if is_instance_valid(root):
+            root.queue_free()
+    )
+
+func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_player: bool) -> void:
+    var attacker_root: Node3D = attacker["root"]
+    if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
+        return
+    var forward: Vector3 = attacker["direction"].normalized()
+    var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var flame := Node3D.new()
+    flame.name = "EnemyDragonFireBreath"
+    add_child(flame)
+    flame.global_position = origin
+    flame.look_at(origin + forward, Vector3.UP)
+    _create_fire_particles(flame, Vector3.ZERO, Vector3(1.35, 1.15, 2.2), 100)
+    get_tree().create_timer(0.8).timeout.connect(func():
+        if is_instance_valid(flame):
+            flame.queue_free()
+    )
+    _play_battle_sfx(DRAGON_ROAR_AUDIO, -5.0, rng.randf_range(0.9, 1.08))
+    if target_is_player:
+        if lives > 1:
+            lives -= 1
+            extra_lives = lives - 1
+            _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
+            _respawn_player()
+        else:
+            lives = 0
+            _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
+            _show_game_over()
+        return
+    for index in range(enemies.size()):
+        var target: Dictionary = enemies[index]
+        if target["root"] != target_root or bool(target["roasted"]):
+            continue
+        _roast_enemy(target, false)
+        var attacker_size := int(attacker["size"])
+        attacker_size += int(target["size"])
+        attacker["size"] = attacker_size
+        attacker["segments"] = range(attacker_size)
+        enemies.remove_at(index)
+        _spawn_enemy()
+        break
+func _play_battle_sfx(path: String, volume_db: float = -5.0, pitch: float = 1.0) -> void:
+    if not battle_sound_enabled:
+        return
+    var stream := load(path) as AudioStream
+    if stream == null:
+        push_warning("[BATTLE_AUDIO] SFX failed to load: " + path)
+        return
+    var player_sfx := AudioStreamPlayer.new()
+    player_sfx.stream = stream
+    player_sfx.volume_db = volume_db
+    player_sfx.pitch_scale = pitch
+    player_sfx.bus = "Master"
+    add_child(player_sfx)
+    player_sfx.finished.connect(func():
+        if is_instance_valid(player_sfx):
+            player_sfx.queue_free()
+    )
+    player_sfx.play()
+
+func _play_fire_breath_sound() -> void:
+    if not battle_sound_enabled:
+        return
+    if fire_player and is_instance_valid(fire_player):
+        fire_player.stop()
+        fire_player.queue_free()
+    fire_player = AudioStreamPlayer.new()
+    fire_player.stream = load(DRAGON_ROAR_AUDIO) as AudioStream
+    if fire_player.stream == null:
+        push_error("DRAGON_ROAR_AUDIO_LOAD_FAILED")
+        fire_player.queue_free()
+        fire_player = null
+        return
+    fire_player.volume_db = -4.0
+    fire_player.pitch_scale = rng.randf_range(0.96, 1.04)
+    add_child(fire_player)
+    fire_player.finished.connect(func():
+        if is_instance_valid(fire_player):
+            fire_player.queue_free()
+            fire_player = null
+    )
+    fire_player.play()
+
+func _fire_flame() -> void:
+    if game_over or flame_cooldown > 0.0 or player == null:
+        return
+    flame_cooldown = FLAME_COOLDOWN
+    var roasted_indices: Array[int] = []
+    for i in range(enemies.size()):
+        var enemy: Dictionary = enemies[i]
+        if bool(enemy["roasted"]):
+            continue
+        var root: Node3D = enemy["root"]
+        var offset := root.global_position - player.global_position
+        var distance := offset.length()
+        if distance > FLAME_RANGE or distance < 0.01:
+            continue
+        if direction.dot(offset.normalized()) < 0.45:
+            continue
+        roasted_indices.append(i)
+    for i in range(roasted_indices.size() - 1, -1, -1):
+        var enemy: Dictionary = enemies[roasted_indices[i]]
+        _roast_enemy(enemy)
+        enemies.remove_at(roasted_indices[i])
+        _spawn_enemy()
+    _play_fire_breath_sound()
+    _spawn_fire_breath()
+    _update_hud()
+
+func _make_joystick(parent: Control, turbo_pad: bool) -> void:
+    # Larger, thumb-friendly Battle controls matching the original game's feel.
+    const PAD_SIZE := 160.0
+    const KNOB_SIZE := 70.0
+    var pad := Control.new()
+    pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
+    pad.anchor_top = 1.0
+    pad.anchor_bottom = 1.0
+    if turbo_pad:
+        pad.anchor_left = 0.0
+        pad.anchor_right = 0.0
+        pad.offset_left = 22
+        pad.offset_right = 22 + PAD_SIZE
+    else:
+        pad.anchor_left = 1.0
+        pad.anchor_right = 1.0
+        pad.offset_left = -22 - PAD_SIZE
+        pad.offset_right = -22
+    pad.offset_top = -184
+    pad.offset_bottom = -24
+    pad.mouse_filter = Control.MOUSE_FILTER_STOP
+    parent.add_child(pad)
+
+    var base := Panel.new()
+    base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.02, 0.025, 0.035, 0.42)
+    base_style.border_color = Color(1, 1, 1, 0.48)
+    base_style.set_border_width_all(2)
+    base_style.set_corner_radius_all(PAD_SIZE * 0.5)
+    base.add_theme_stylebox_override("panel", base_style)
+    pad.add_child(base)
+
+    var knob := Panel.new()
+    knob.custom_minimum_size = Vector2(KNOB_SIZE, KNOB_SIZE)
+    knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+    knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.82, 0.9, 0.95, 0.96)
+    knob_style.border_color = Color.WHITE
+    knob_style.set_border_width_all(2)
+    knob_style.set_corner_radius_all(KNOB_SIZE * 0.5)
+    knob.add_theme_stylebox_override("panel", knob_style)
+    pad.add_child(knob)
+
+    var active_touch := -1
+    var travel := (PAD_SIZE - KNOB_SIZE) * 0.5
+    pad.gui_input.connect(func(event: InputEvent):
+        var touch_index := -1
+        var local_position := Vector2.ZERO
+        var pressed := false
+        var moved := false
+        if event is InputEventScreenTouch:
+            touch_index = event.index
+            local_position = event.position
+            pressed = event.pressed
+        elif event is InputEventScreenDrag:
+            touch_index = event.index
+            local_position = event.position
+            moved = true
+        if pressed and active_touch == -1:
+            active_touch = touch_index
+        if active_touch != touch_index:
+            return
+        if pressed or moved:
+            var displacement := local_position - Vector2(PAD_SIZE * 0.5, PAD_SIZE * 0.5)
+            if displacement.length() > travel:
+                displacement = displacement.normalized() * travel
+            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5) + displacement
+            if displacement.length() > 4.0:
+                var heading := Vector3(displacement.x, 0, displacement.y).normalized()
+                if turbo_pad:
+                    turbo_joystick_direction = heading
+                    desired_direction = heading
+                    turbo_joystick_active = true
+                    turbo_active = true
+                else:
+                    movement_joystick_direction = heading
+                    desired_direction = heading
+                    movement_joystick_active = true
+        elif event is InputEventScreenTouch and not event.pressed:
+            active_touch = -1
+            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+            if turbo_pad:
+                turbo_joystick_active = false
+                turbo_active = false
+            else:
+                movement_joystick_active = false
+        pad.accept_event()
+    )
+
+func _process(delta: float) -> void:
+    if player == null or game_over:
+        return
+    flame_cooldown = maxf(0.0, flame_cooldown - delta)
+    _update_player(delta)
+    _update_enemies(delta)
+    _check_food()
+    _check_enemy_combat()
+    _update_camera(delta)
+    _update_hud()
+
+func _update_player(delta: float) -> void:
+    var keyboard := Vector2(
+        Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
+        Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
+    )
+    if keyboard.length() > 0.08:
+        desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
+    var steering_blend := 1.0 - exp(-14.0 * delta)
+    direction = direction.slerp(desired_direction, steering_blend).normalized()
+    var speed_multiplier := 2.5 if turbo_active else 1.0
+    player.position += direction * PLAYER_SPEED * speed_multiplier * delta
+    player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    var target_yaw := atan2(-direction.x, -direction.z)
+    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-12.0 * delta))
+    if player_dragon_visual:
+        var grown_length := 0.90 + maxf(0.0, float(player_segments.size() - 10)) * 0.016
+        player_dragon_visual.scale = Vector3(0.90, 0.90, grown_length)
+    player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
+    var needed := (player_segments.size() + 8) * 5
+    while player_path.size() > needed:
+        player_path.pop_back()
+
+func _update_enemies(delta: float) -> void:
+    for i in range(enemies.size() - 1, -1, -1):
+        var enemy: Dictionary = enemies[i]
+        if bool(enemy["roasted"]):
+            continue
+        var root: Node3D = enemy["root"]
+        var target_root: Node3D = player
+        var target_is_player := true
+        var nearest_distance := root.global_position.distance_to(player.global_position)
+        for j in range(enemies.size()):
+            if i == j:
+                continue
+            var candidate: Dictionary = enemies[j]
+            if bool(candidate["roasted"]):
+                continue
+            var candidate_root: Node3D = candidate["root"]
+            var candidate_distance := root.global_position.distance_to(candidate_root.global_position)
+            if candidate_distance < nearest_distance:
+                nearest_distance = candidate_distance
+                target_root = candidate_root
+                target_is_player = false
+        var to_target := target_root.global_position - root.global_position
+        var bot_direction: Vector3 = enemy["direction"]
+        if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
+            bot_direction = to_target.normalized()
+        elif rng.randf() < 0.012:
+            bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+        enemy["direction"] = bot_direction
+        root.position += bot_direction * 5.4 * delta
+        root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
+        root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
+        var visual: Node3D = enemy["visual"]
+        if is_instance_valid(visual):
+            var count := int(enemy["size"])
+            visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
+        enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
+        var forward := bot_direction.normalized()
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and forward.dot(to_target.normalized()) > 0.55:
+            enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
+            _enemy_breathe_fire(enemy, target_root, target_is_player)
+
+func _check_food() -> void:
+    for i in range(foods.size() - 1, -1, -1):
+        var food := foods[i]
+        if player.position.distance_to(food.position) < 1.85:
+            food.queue_free()
+            foods.remove_at(i)
+            _add_player_segment()
+            score += 1
+            _play_battle_sfx(FOOD_PICKUP_AUDIO, -7.0, rng.randf_range(0.94, 1.08))
+            _spawn_food()
+
+func _check_enemy_combat() -> void:
+    for i in range(enemies.size() - 1, -1, -1):
+        var enemy = enemies[i]
+        var root: Node3D = enemy["root"]
+        if player.position.distance_to(root.position) > 1.35:
+            continue
+        var enemy_size: int = enemy["size"]
+        if player_segments.size() >= enemy_size:
+            root.queue_free()
+            _play_battle_sfx(ENEMY_HIT_AUDIO, -4.0, rng.randf_range(0.88, 1.08))
+            score += enemy_size * (7 if enemy["roasted"] else 5)
+            for j in range(enemy_size):
+                _add_player_segment()
+            enemies.remove_at(i)
+            _spawn_enemy()
+        elif lives > 1:
+            _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
+            lives -= 1
+            extra_lives = lives - 1
+            _respawn_player()
+        else:
+            _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
+            lives = 0
+            _show_game_over()
+
+func _spawn_enemy() -> void:
+    var root := Node3D.new()
+    root.name = "EnemyDragon"
+    add_child(root)
+    root.position = _random_world_position()
+    var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
+    var visual := _create_dragon_visual(root, model_path, 0.76)
+    if visual == null:
+        var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
+        fallback.position.y = 0.65
+        root.add_child(fallback)
+    var count := rng.randi_range(5, 14)
+    enemies.append({
+        "root": root,
+        "visual": visual,
+        "segments": range(count),
+        "path": [root.position + Vector3(0, 0.48, 0)],
+        "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
+        "roasted": false,
+        "size": count,
+        "fire_cooldown": rng.randf_range(0.4, 1.8)
+    })
+
+func _respawn_player() -> void:
+    player.position = _random_world_position()
+    player.position.y = 0.0
+    player_path.clear()
+    for j in range(120):
+        player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
+
+func _show_game_over() -> void:
+    game_over = true
+    turbo_active = false
+    movement_joystick_active = false
+    turbo_joystick_active = false
+
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var shade := ColorRect.new()
+    shade.color = Color(0.01, 0.015, 0.035, 0.86)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(shade)
+
+    var title := Label.new()
+    title.text = "YOU LOST"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.offset_left = -150
+    title.offset_right = 150
+    title.offset_top = -45
+    title.offset_bottom = 15
+    title.add_theme_font_size_override("font_size", 34)
+    title.add_theme_color_override("font_color", Color(1.0, 0.48, 0.22))
+    layer.add_child(title)
+
+    var subtitle := Label.new()
+    subtitle.text = "FINAL SCORE  %d" % score
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    subtitle.offset_left = -150
+    subtitle.offset_right = 150
+    subtitle.offset_top = 18
+    subtitle.offset_bottom = 55
+    subtitle.add_theme_font_size_override("font_size", 19)
+    subtitle.add_theme_color_override("font_color", Color.WHITE)
+    layer.add_child(subtitle)
+
+    # Return to Flutter, where HOME / RETRY / WATCH AD are shown.
+    get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
+
+func _update_camera(delta: float) -> void:
+    var target := player.position + Vector3(0, 24, 11)
+    camera.position = camera.position.lerp(target, minf(1.0, delta * 3.5))
+    camera.look_at(player.position, Vector3.UP)
+
+
+func _read_launch_options() -> void:
+    for argument in OS.get_cmdline_user_args():
+        if argument.begins_with("skin_color="):
+            selected_skin_color = Color.from_string(argument.trim_prefix("skin_color="), selected_skin_color)
+        elif argument.begins_with("background="):
+            selected_background_id = argument.trim_prefix("background=")
+        elif argument.begins_with("world_id="):
+            selected_world_id = argument.trim_prefix("world_id=")
+        elif argument.begins_with("dragon_id="):
+            selected_dragon_id = argument.trim_prefix("dragon_id=")
+        elif argument.begins_with("music_id="):
+            selected_music_id = argument.trim_prefix("music_id=")
+        elif argument.begins_with("sound_enabled="):
+            battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
+        elif argument.begins_with("extra_lives="):
+            extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
+
+func _background_file_for_id(background_id: String) -> String:
+    var files := {
+        "forest": "1.jpg",
+        "desert": "2.jpg",
+        "city": "3.jpg",
+        "night": "4.jpg",
+        "space": "5.jpg",
+        "ocean": "6.jpg"
+    }
+    return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
+
+func _start_battle_music() -> void:
+    if not battle_sound_enabled:
+        print("[BATTLE_AUDIO] Music disabled in game settings")
+        return
+
+    var music_path := "res://godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav"
+    if selected_music_id == "lotus_pond":
+        music_path = "res://godot_battle/assets/external/audio/music/extracted/Lotus Pond - Loop.wav"
+    var music_stream := load(music_path) as AudioStream
+    if music_stream == null:
+        push_error("[BATTLE_AUDIO] Music asset failed to load: " + music_path)
+        return
+
+    if music_stream is AudioStreamWAV:
+        (music_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+    elif music_stream is AudioStreamOggVorbis:
+        (music_stream as AudioStreamOggVorbis).loop = true
+    elif music_stream is AudioStreamMP3:
+        (music_stream as AudioStreamMP3).loop = true
+
+    music_player = AudioStreamPlayer.new()
+    music_player.name = "BattleBackgroundMusic"
+    music_player.stream = music_stream
+    music_player.volume_db = -7.0
+    music_player.bus = "Master"
+    add_child(music_player)
+    music_player.play()
+    print("[BATTLE_AUDIO] Music started: ", music_path, " length=", music_stream.get_length())
+
+func _update_hud() -> void:
+    if hud_label:
+        hud_label.text = "BATTLE   SIZE %d   SCORE %d   LIVES %d" % [player_segments.size(), score, lives]

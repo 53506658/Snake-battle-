@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://safb3i5ecjwm"
+path="res://.godot/imported/Lotus Pond.wav-80b380b8871493800d64b001e4a7d473.sample"
+
+[deps]
+
+source_file="res://godot_battle/assets/external/audio/music/extracted/Lotus Pond.wav"
+dest_files=["res://.godot/imported/Lotus Pond.wav-80b380b8871493800d64b001e4a7d473.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

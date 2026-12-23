@@ -4,14 +4,14 @@ importer="wavefront_obj"
 importer_version=1
 type="Mesh"
 uid="uid://c3bryjvm78j4b"
-path="res://.godot/imported/suzanne.obj-b4d2bffdbc318e21ee918b1bc5615208.mesh"
+path="res://.godot/imported/suzanne.obj-eab3daeee734a0fc4865687f5dfe2885.mesh"
 
 [deps]
 
-files=["res://.godot/imported/suzanne.obj-b4d2bffdbc318e21ee918b1bc5615208.mesh"]
+files=["res://.godot/imported/suzanne.obj-eab3daeee734a0fc4865687f5dfe2885.mesh"]
 
-source_file="res://assets/BinbunVFX_Vol2/shared/suzanne.obj"
-dest_files=["res://.godot/imported/suzanne.obj-b4d2bffdbc318e21ee918b1bc5615208.mesh", "res://.godot/imported/suzanne.obj-b4d2bffdbc318e21ee918b1bc5615208.mesh"]
+source_file="res://godot_battle/assets/external/vfx/flame/extracted/FlameFXFree/assets/BinbunVFX_Vol2/shared/suzanne.obj"
+dest_files=["res://.godot/imported/suzanne.obj-eab3daeee734a0fc4865687f5dfe2885.mesh", "res://.godot/imported/suzanne.obj-eab3daeee734a0fc4865687f5dfe2885.mesh"]
 
 [params]
 

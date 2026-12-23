@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "Se usar estes modelos, cite o repositório assim (opcional: os modelos estão em domínio público)."
+title: "Nature & Countryside Low Poly 3D Models: 65 low poly trees, rocks, farm, village and mountain buildings, bridges and railway in glTF/GLB"
+type: dataset
+authors:
+  - given-names: Kayque
+    family-names: Rotondo
+    alias: kayquer
+repository-code: "https://github.com/kayquer/nature-countryside-low-poly-3d-models"
+url: "https://github.com/kayquer/nature-countryside-low-poly-3d-models"
+license: CC0-1.0
+abstract: "65 low poly 3D models of nature and roadside with a retro 64-bit look (trees, bushes, grass, rocks, farm, village, mountain and jungle buildings, signs, gantries, bridges, dam, retaining wall, tunnel, railway, waterfall, pond and wire fence), in binary glTF 2.0 (.glb) with vertex colors, 64 px PNG textures, previews and a JSON catalog. Public domain (CC0)."
+keywords:
+  - low poly
+  - nature
+  - countryside
+  - trees
+  - rocks
+  - farm
+  - bridges
+  - tunnel
+  - railway
+  - roadside
+  - village
+  - cabins
+  - 3d models
+  - gltf
+  - glb
+  - game assets
+  - retro
+  - cc0

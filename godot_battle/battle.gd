@@ -188,7 +188,8 @@ func _build_3d_environment_props() -> void:
     trunk_mesh.bottom_radius = 0.25
     trunk_mesh.height = 2.8
     trunk_mesh.radial_segments = 7
-    var crown_mesh := ConeMesh.new()
+    var crown_mesh := CylinderMesh.new()
+    crown_mesh.top_radius = 0.0
     crown_mesh.bottom_radius = 1.25
     crown_mesh.height = 3.4
     crown_mesh.radial_segments = 7
@@ -196,7 +197,8 @@ func _build_3d_environment_props() -> void:
     rock_mesh.radial_segments = 7
     rock_mesh.rings = 5
     var building_mesh := BoxMesh.new()
-    var crystal_mesh := ConeMesh.new()
+    var crystal_mesh := CylinderMesh.new()
+    crystal_mesh.top_radius = 0.0
     crystal_mesh.bottom_radius = 0.9
     crystal_mesh.height = 3.8
     crystal_mesh.radial_segments = 6
