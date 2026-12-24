@@ -49,6 +49,10 @@ object YandexBattleBannerFallback {
                     override fun onImpression(impressionData: ImpressionData?) = Unit
                 })
                 val heightPx = (50 * activity.resources.displayMetrics.density).toInt()
+                // Yandex SDK 8 requires banner heights of at least 50 dp.
+                container.layoutParams = container.layoutParams.apply {
+                    height = heightPx
+                }
                 container.addView(
                     banner,
                     FrameLayout.LayoutParams(
