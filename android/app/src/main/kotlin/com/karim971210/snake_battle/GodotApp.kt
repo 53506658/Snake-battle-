@@ -197,7 +197,7 @@ class GodotApp : GodotActivity() {
         overlay.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         overlay.clipChildren = false
         overlay.clipToPadding = false
-        val bannerHeightDp = 50
+        val bannerHeightDp = 40
         val bannerHeightPx = (bannerHeightDp * density).toInt()
         val overlayParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
