@@ -3934,7 +3934,9 @@ class _BattleScreenState extends State<BattleScreen>
             child: Column(
               children: [
                 SizedBox(
-                  height: 40,
+                  // Yandex's native banner format requires 50 dp minimum;
+                  // AdMob keeps its own requested 40 dp creative centered here.
+                  height: 50,
                   width: double.infinity,
                   child: AdService.instance.buildBannerAd(context),
                 ),
