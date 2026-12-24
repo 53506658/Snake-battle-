@@ -565,6 +565,10 @@ class _StartScreenState extends State<StartScreen> {
     setState(() => _startingGame = true);
     try {
       if (!mounted) return;
+      // Unmount the menu AdWidget before moving the same banner into gameplay.
+      // The menu route stays alive underneath the pushed game route.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       // Tell both ad providers that gameplay is active. Any App Open ad that
       // finishes loading late must be discarded instead of appearing in-game.
       AdService.instance.setGameplayActive(true);
@@ -592,9 +596,11 @@ class _StartScreenState extends State<StartScreen> {
         child: Column(
           children: [
             SizedBox(
-              height: 40,
+              height: 50,
               width: double.infinity,
-              child: AdService.instance.buildBannerAd(context),
+              child: _startingGame
+                  ? const SizedBox.shrink()
+                  : AdService.instance.buildBannerAd(context),
             ),
             Expanded(
               child: Center(
