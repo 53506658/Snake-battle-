@@ -79,6 +79,7 @@ class GodotApp : GodotActivity() {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 Log.w("GodotApp", "AdMob Battle banner failed: $error")
                 if (BuildConfig.ENABLE_YANDEX && !isFinishing) {
+                    if (battleBanner === banner) battleBanner = null
                     overlay.removeView(banner)
                     banner.destroy()
                     showYandexBannerFallback(overlay, widthDp)
