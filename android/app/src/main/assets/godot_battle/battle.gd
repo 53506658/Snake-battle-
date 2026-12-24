@@ -4,7 +4,7 @@ const WORLD_SIZE := 180.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
-const PLAYER_SPEED := 8.0
+const PLAYER_SPEED := 10.5
 const FLAME_RANGE := 8.0
 const FLAME_COOLDOWN := 2.0
 
@@ -495,6 +495,7 @@ func _build_player() -> void:
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
     if player_dragon_visual != null:
         _apply_skin_tint_recursive(player_dragon_visual)
+        _hide_embedded_dragon_body(player_dragon_visual)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -504,6 +505,13 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
+    player_body_mesh = _create_dragon_body_mesh(selected_skin_color)
+    _update_dragon_body(
+        player_body_mesh,
+        player_path,
+        float(player_segments.size()) * SEGMENT_SPACING,
+        0.48
+    )
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -1143,14 +1151,14 @@ func _update_player(delta: float) -> void:
     )
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    var steering_blend := 1.0 - exp(-14.0 * delta)
+    var steering_blend := 1.0 - exp(-20.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
-    var speed_multiplier := 2.5 if turbo_active else 1.0
+    var speed_multiplier := 2.2 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     var target_yaw := atan2(-direction.x, -direction.z)
-    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-12.0 * delta))
+    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-18.0 * delta))
     if player_dragon_visual:
         var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
         player_dragon_visual.scale = Vector3(1.28, 1.28, grown_length)
@@ -1158,6 +1166,13 @@ func _update_player(delta: float) -> void:
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
+    if player_body_mesh:
+        _update_dragon_body(
+            player_body_mesh,
+            player_path,
+            float(player_segments.size()) * SEGMENT_SPACING,
+            0.48
+        )
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
