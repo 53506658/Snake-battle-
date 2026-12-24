@@ -107,13 +107,69 @@ func _create_terrain_texture() -> Texture2D:
     noise.seed = rng.randi()
     noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
     noise.frequency = 0.055
+    var base_color := Color(0.38, 0.43, 0.28)
+    match selected_world_id:
+        "farm_village":
+            base_color = Color(0.48, 0.40, 0.28)
+        "snowy_mountains":
+            base_color = Color(0.72, 0.77, 0.81)
+        "river_waterfall":
+            base_color = Color(0.34, 0.43, 0.34)
+        "bridges_dam":
+            base_color = Color(0.43, 0.43, 0.39)
+        "railway_tunnel":
+            base_color = Color(0.40, 0.36, 0.29)
+        "brazilian_wetlands":
+            base_color = Color(0.39, 0.44, 0.30)
     var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
     for y in range(128):
         for x in range(128):
             var sample := noise.get_noise_2d(float(x), float(y))
-            var grain := clampf(0.78 + sample * 0.18, 0.56, 0.98)
-            terrain_image.set_pixel(x, y, Color(grain, grain, grain, 1.0))
+            var grain := clampf(0.88 + sample * 0.26, 0.66, 1.12)
+            terrain_image.set_pixel(x, y, Color(
+                clampf(base_color.r * grain, 0.0, 1.0),
+                clampf(base_color.g * grain, 0.0, 1.0),
+                clampf(base_color.b * grain, 0.0, 1.0),
+                1.0
+            ))
     return ImageTexture.create_from_image(terrain_image)
+
+func _missing_surface_color(model_name: String, surface_name: String) -> Color:
+    var key := (model_name + " " + surface_name).to_lower()
+    if "trunk" in key or "bark" in key or "wood" in key or "stem" in key or "log" in key:
+        return Color(0.31, 0.19, 0.11)
+    if "leaf" in key or "foliage" in key or "crown" in key or "canopy" in key or "grass" in key or "bush" in key or "banana" in key or "palm" in key or "tree" in key or "reeds" in key:
+        return Color(0.29, 0.43, 0.22)
+    if "rock" in key or "stone" in key or "concrete" in key or "dam" in key or "wall" in key or "road" in key or "rail" in key:
+        return Color(0.43, 0.43, 0.40)
+    if "roof" in key or "barn" in key or "hut" in key or "house" in key or "fence" in key or "pier" in key or "bridge" in key:
+        return Color(0.39, 0.29, 0.19)
+    return Color(0.42, 0.39, 0.31)
+
+func _repair_missing_model_materials(node: Node, model_name: String) -> void:
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        var mesh := mesh_instance.mesh
+        if mesh != null:
+            for surface_index in range(mesh.get_surface_count()):
+                var current_material := mesh_instance.get_active_material(surface_index)
+                var standard_material := current_material as StandardMaterial3D
+                var missing_texture := current_material == null
+                if standard_material != null:
+                    var color := standard_material.albedo_color
+                    missing_texture = standard_material.albedo_texture == null and color.r > 0.88 and color.g > 0.88 and color.b > 0.88
+                if missing_texture:
+                    var repaired := StandardMaterial3D.new()
+                    if standard_material != null:
+                        repaired = standard_material.duplicate() as StandardMaterial3D
+                    var surface_name := str(mesh_instance.name)
+                    if current_material != null and not current_material.resource_name.is_empty():
+                        surface_name += " " + current_material.resource_name
+                    repaired.albedo_color = _missing_surface_color(model_name, surface_name)
+                    repaired.roughness = 0.94
+                    mesh_instance.set_surface_override_material(surface_index, repaired)
+    for child in node.get_children():
+        _repair_missing_model_materials(child, model_name)
 
 func _build_world() -> void:
     # A gently rolling, fully 3D terrain replaces the single flat background card.
@@ -121,15 +177,9 @@ func _build_world() -> void:
     floor.name = "Procedural3DTerrain"
     floor.mesh = _create_terrain_mesh()
     arena_material = StandardMaterial3D.new()
-    match selected_world_id:
-        "tropical_forest": arena_material.albedo_color = Color(0.20, 0.36, 0.16)
-        "farm_village": arena_material.albedo_color = Color(0.40, 0.34, 0.22)
-        "snowy_mountains": arena_material.albedo_color = Color(0.68, 0.76, 0.82)
-        "river_waterfall": arena_material.albedo_color = Color(0.22, 0.38, 0.25)
-        "bridges_dam": arena_material.albedo_color = Color(0.34, 0.36, 0.32)
-        "railway_tunnel": arena_material.albedo_color = Color(0.34, 0.30, 0.23)
-        "brazilian_wetlands": arena_material.albedo_color = Color(0.23, 0.36, 0.18)
-        _: arena_material.albedo_color = Color(0.20, 0.36, 0.16)
+    # The generated texture already contains the arena's earth/grass palette.
+    # White albedo keeps those natural colors intact instead of crushing them.
+    arena_material.albedo_color = Color.WHITE
     arena_material.albedo_texture = _create_terrain_texture()
     arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
     arena_material.roughness = 0.98
@@ -404,6 +454,7 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
     model.position = Vector3(x, _terrain_height(x, z) - 0.15, z)
     model.rotation.y = yaw
     model.scale = Vector3.ONE * scale_factor
+    _repair_missing_model_materials(model, model_name)
     add_child(model)
 
 func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
