@@ -578,21 +578,29 @@ func _player_dragon_model_for_id(dragon_id: String) -> String:
 
 func _play_dragon_animation(visual: Node3D) -> void:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
-    has_flight_animation = false
+    var is_player_visual := visual.get_parent() == player
+    var player_has_flight_clip := false
     if animation_player != null:
         var clips := animation_player.get_animation_list()
-        # Prefer an actual flight clip so the model's authored wing motion is used.
+        # Flight clips in some GLBs are imported as one-shots. Force looping
+        # so the wings keep flapping for the entire match.
         for clip in clips:
             var lower_name := String(clip).to_lower()
             if lower_name.contains("fly") or lower_name.contains("flight"):
+                var flight_animation := animation_player.get_animation(clip)
+                if flight_animation != null:
+                    flight_animation.loop_mode = Animation.LOOP
                 animation_player.play(clip)
                 animation_player.advance(0.0)
-                has_flight_animation = true
+                player_has_flight_clip = true
                 break
-        if not has_flight_animation:
+        if not player_has_flight_clip:
             for motion in ["walk", "run", "swim", "move", "locomotion"]:
                 for clip in clips:
                     if String(clip).to_lower().contains(motion):
+                        var motion_animation := animation_player.get_animation(clip)
+                        if motion_animation != null:
+                            motion_animation.loop_mode = Animation.LOOP
                         animation_player.play(clip)
                         animation_player.advance(0.0)
                         break
@@ -602,11 +610,20 @@ func _play_dragon_animation(visual: Node3D) -> void:
                 for clip in clips:
                     var lower_name := String(clip).to_lower()
                     if lower_name.contains("idle") or lower_name.contains("breath"):
+                        var idle_animation := animation_player.get_animation(clip)
+                        if idle_animation != null:
+                            idle_animation.loop_mode = Animation.LOOP
                         animation_player.play(clip)
                         break
                 if not animation_player.is_playing() and not clips.is_empty():
+                    var first_animation := animation_player.get_animation(clips[0])
+                    if first_animation != null:
+                        first_animation.loop_mode = Animation.LOOP
                     animation_player.play(clips[0])
-    _setup_procedural_wings(visual)
+    # Enemy dragons must not overwrite the player's wing-animation state.
+    if is_player_visual:
+        has_flight_animation = player_has_flight_clip
+        _setup_procedural_wings(visual)
 
 func _setup_procedural_wings(visual: Node3D) -> void:
     wing_skeleton = null
