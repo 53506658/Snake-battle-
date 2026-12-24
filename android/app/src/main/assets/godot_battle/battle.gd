@@ -1632,11 +1632,13 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
 
 func _update_camera(delta: float) -> void:
-    # Cinematic chase camera: lower and farther behind than the old overhead view.
-    var follow_offset := -direction.normalized() * 13.0 + Vector3(0, 15.5, 0)
+    # Keep the chase camera on a stable world-space bearing. Following the
+    # dragon's heading made the camera turn with it, hiding its full turns.
+    # A fixed trailing offset lets the complete body rotation stay visible.
+    var follow_offset := Vector3(0.0, 15.5, 13.0)
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
-    var look_target := player.position + direction.normalized() * 3.2 + Vector3(0, 0.55, 0)
+    var look_target := player.position + Vector3(0, 0.55, 0)
     camera.look_at(look_target, Vector3.UP)
 
 
