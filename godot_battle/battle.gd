@@ -1341,50 +1341,50 @@ func _restore_battle_snapshot() -> void:
     for i in range(segment_count):
         player_segments.append(i)
     score = int(snapshot.get("score", 0))
-    var direction_data: Array = snapshot.get("player_direction", [0.0, 0.0, -1.0])
-    if direction_data.size() >= 3:
-        direction = Vector3(float(direction_data[0]), float(direction_data[1]), float(direction_data[2])).normalized()
+    var player_direction_data: Array = snapshot.get("player_direction", [0.0, 0.0, -1.0])
+    if player_direction_data.size() >= 3:
+        direction = Vector3(float(player_direction_data[0]), float(player_direction_data[1]), float(player_direction_data[2])).normalized()
         desired_direction = direction
     player_path.clear()
     var saved_path: Array = snapshot.get("player_path", [])
-    for point in saved_path:
-        if point is Array and point.size() >= 3:
-            player_path.append(Vector3(float(point[0]), float(point[1]), float(point[2])))
+    for saved_path_point in saved_path:
+        if saved_path_point is Array and saved_path_point.size() >= 3:
+            player_path.append(Vector3(float(saved_path_point[0]), float(saved_path_point[1]), float(saved_path_point[2])))
     if player_path.is_empty():
         for i in range(180):
             player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(i) * 0.12))
-    for enemy in enemies:
-        var root: Node3D = enemy.get("root")
-        if is_instance_valid(root):
-            root.queue_free()
+    for existing_enemy in enemies:
+        var existing_root: Node3D = existing_enemy.get("root")
+        if is_instance_valid(existing_root):
+            existing_root.queue_free()
     enemies.clear()
     var saved_enemies: Array = snapshot.get("enemies", [])
-    for saved in saved_enemies:
-        if not saved is Dictionary:
+    for saved_enemy_state in saved_enemies:
+        if not saved_enemy_state is Dictionary:
             continue
         _spawn_enemy()
-        var enemy: Dictionary = enemies[enemies.size() - 1]
-        var position_data: Array = saved.get("position", [0.0, 0.18, 0.0])
-        var direction_data: Array = saved.get("direction", [0.0, 0.0, -1.0])
-        var root: Node3D = enemy["root"]
+        var restored_enemy: Dictionary = enemies[enemies.size() - 1]
+        var position_data: Array = saved_enemy_state.get("position", [0.0, 0.18, 0.0])
+        var enemy_direction_data: Array = saved_enemy_state.get("direction", [0.0, 0.0, -1.0])
+        var restored_root: Node3D = restored_enemy["root"]
         if position_data.size() >= 3:
-            root.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
-        if direction_data.size() >= 3:
-            enemy["direction"] = Vector3(float(direction_data[0]), float(direction_data[1]), float(direction_data[2])).normalized()
-        enemy["size"] = int(saved.get("size", enemy["size"]))
-        enemy["roasted"] = bool(saved.get("roasted", false))
-        enemy["fire_cooldown"] = float(saved.get("fire_cooldown", 1.0))
-    for food in foods:
-        if is_instance_valid(food):
-            food.queue_free()
+            restored_root.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+        if enemy_direction_data.size() >= 3:
+            restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
+        restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
+        restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
+        restored_enemy["fire_cooldown"] = float(saved_enemy_state.get("fire_cooldown", 1.0))
+    for existing_food in foods:
+        if is_instance_valid(existing_food):
+            existing_food.queue_free()
     foods.clear()
     var saved_foods: Array = snapshot.get("foods", [])
-    for saved_position in saved_foods:
-        if saved_position is Array and saved_position.size() >= 3:
-            var food := _make_fruit()
-            food.position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
-            add_child(food)
-            foods.append(food)
+    for saved_food_position in saved_foods:
+        if saved_food_position is Array and saved_food_position.size() >= 3:
+            var restored_food := _make_fruit()
+            restored_food.position = Vector3(float(saved_food_position[0]), float(saved_food_position[1]), float(saved_food_position[2]))
+            add_child(restored_food)
+            foods.append(restored_food)
     lives = 1
     extra_lives = 0
     revive_invulnerability = 3.0
