@@ -71,6 +71,7 @@ func _ready() -> void:
     _build_food()
     _build_hud()
     _start_battle_music()
+    _restore_battle_snapshot()
     _update_hud()
 
 func _build_world() -> void:
@@ -972,8 +973,8 @@ func _fire_flame() -> void:
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     # Larger, thumb-friendly Battle controls matching the original game's feel.
-    const PAD_SIZE := 160.0
-    const KNOB_SIZE := 70.0
+    const PAD_SIZE := 120.0
+    const KNOB_SIZE := 52.0
     var pad := Control.new()
     pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
     pad.anchor_top = 1.0
@@ -988,7 +989,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
         pad.anchor_right = 1.0
         pad.offset_left = -22 - PAD_SIZE
         pad.offset_right = -22
-    pad.offset_top = -184
+    pad.offset_top = -144
     pad.offset_bottom = -24
     pad.mouse_filter = Control.MOUSE_FILTER_STOP
     parent.add_child(pad)
@@ -1025,11 +1026,11 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
         var moved := false
         if event is InputEventScreenTouch:
             touch_index = event.index
-            local_position = event.position
+            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
             pressed = event.pressed
         elif event is InputEventScreenDrag:
             touch_index = event.index
-            local_position = event.position
+            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
             moved = true
         if pressed and active_touch == -1:
             active_touch = touch_index
@@ -1089,8 +1090,8 @@ func _update_player(delta: float) -> void:
     var target_yaw := atan2(-direction.x, -direction.z)
     player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-12.0 * delta))
     if player_dragon_visual:
-        var grown_length := 0.90 + maxf(0.0, float(player_segments.size() - 10)) * 0.016
-        player_dragon_visual.scale = Vector3(0.90, 0.90, grown_length)
+        var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
+        player_dragon_visual.scale = Vector3(1.28, 1.28, grown_length)
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
@@ -1205,7 +1206,95 @@ func _respawn_player() -> void:
     for j in range(120):
         player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
 
+func _save_battle_snapshot() -> void:
+    var enemy_states: Array[Dictionary] = []
+    for enemy in enemies:
+        var root: Node3D = enemy.get("root")
+        if not is_instance_valid(root):
+            continue
+        enemy_states.append({
+            "position": [root.position.x, root.position.y, root.position.z],
+            "direction": [Vector3(enemy.get("direction", Vector3.FORWARD)).x, Vector3(enemy.get("direction", Vector3.FORWARD)).y, Vector3(enemy.get("direction", Vector3.FORWARD)).z],
+            "size": int(enemy.get("size", 5)),
+            "roasted": bool(enemy.get("roasted", false)),
+            "fire_cooldown": float(enemy.get("fire_cooldown", 1.0))
+        })
+    var food_positions: Array = []
+    for food in foods:
+        if is_instance_valid(food):
+            food_positions.append([food.position.x, food.position.y, food.position.z])
+    var snapshot := {
+        "score": score,
+        "player_position": [player.position.x, player.position.y, player.position.z] if is_instance_valid(player) else [0.0, 0.0, 0.0],
+        "segments": player_segments.size(),
+        "enemies": enemy_states,
+        "foods": food_positions
+    }
+    var file := FileAccess.open("user://battle_revive.json", FileAccess.WRITE)
+    if file != null:
+        file.store_string(JSON.stringify(snapshot))
+        file.close()
+
+func _restore_battle_snapshot() -> void:
+    if extra_lives <= 0 or not FileAccess.file_exists("user://battle_revive.json"):
+        return
+    var file := FileAccess.open("user://battle_revive.json", FileAccess.READ)
+    if file == null:
+        return
+    var parsed: Variant = JSON.parse_string(file.get_as_text())
+    file.close()
+    if not parsed is Dictionary:
+        return
+    var snapshot: Dictionary = parsed
+    var player_position: Array = snapshot.get("player_position", [0.0, 0.0, 0.0])
+    if player_position.size() >= 3:
+        player.position = Vector3(float(player_position[0]), float(player_position[1]), float(player_position[2]))
+    player_segments.clear()
+    var segment_count := maxi(10, int(snapshot.get("segments", 10)))
+    for i in range(segment_count):
+        player_segments.append(i)
+    score = int(snapshot.get("score", 0))
+    player_path.clear()
+    for i in range(180):
+        player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(i) * 0.12))
+    for enemy in enemies:
+        var root: Node3D = enemy.get("root")
+        if is_instance_valid(root):
+            root.queue_free()
+    enemies.clear()
+    var saved_enemies: Array = snapshot.get("enemies", [])
+    for saved in saved_enemies:
+        if not saved is Dictionary:
+            continue
+        _spawn_enemy()
+        var enemy: Dictionary = enemies[enemies.size() - 1]
+        var position_data: Array = saved.get("position", [0.0, 0.18, 0.0])
+        var direction_data: Array = saved.get("direction", [0.0, 0.0, -1.0])
+        var root: Node3D = enemy["root"]
+        if position_data.size() >= 3:
+            root.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+        if direction_data.size() >= 3:
+            enemy["direction"] = Vector3(float(direction_data[0]), float(direction_data[1]), float(direction_data[2])).normalized()
+        enemy["size"] = int(saved.get("size", enemy["size"]))
+        enemy["roasted"] = bool(saved.get("roasted", false))
+        enemy["fire_cooldown"] = float(saved.get("fire_cooldown", 1.0))
+    for food in foods:
+        if is_instance_valid(food):
+            food.queue_free()
+    foods.clear()
+    var saved_foods: Array = snapshot.get("foods", [])
+    for saved_position in saved_foods:
+        if saved_position is Array and saved_position.size() >= 3:
+            var food := _make_fruit()
+            food.position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+            add_child(food)
+            foods.append(food)
+    lives = 1
+    extra_lives = 0
+    DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
+
 func _show_game_over() -> void:
+    _save_battle_snapshot()
     game_over = true
     turbo_active = false
     movement_joystick_active = false
