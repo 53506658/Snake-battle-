@@ -241,7 +241,9 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
       final width = MediaQuery.sizeOf(context).width.round();
       // Sticky banners are the Yandex-recommended format for games.
-      banner = BannerAd(adSize: BannerAdSize.sticky(width: width));
+      banner = BannerAd(
+        adSize: BannerAdSize.inline(width: width, maxHeight: 40),
+      );
       _banner = banner;
 
       await _bannerStateSubscription?.cancel();
@@ -334,7 +336,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       builder: (context, banner, child) {
         if (banner == null) return const SizedBox.shrink();
         return SizedBox(
-          height: 50,
+          height: 40,
           width: double.infinity,
           child: Center(child: AdWidget(bannerAd: banner)),
         );
