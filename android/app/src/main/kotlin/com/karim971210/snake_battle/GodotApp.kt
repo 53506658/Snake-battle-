@@ -1,12 +1,16 @@
 package com.karim971210.snake_battle
 
+import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
 import org.godotengine.godot.GodotActivity
@@ -71,6 +75,16 @@ class GodotApp : GodotActivity() {
         val banner = AdView(this)
         banner.adUnitId = getString(R.string.banner_ad_unit_id)
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, 40))
+        banner.adListener = object : AdListener() {
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                Log.w("GodotApp", "AdMob Battle banner failed: $error")
+                if (BuildConfig.ENABLE_YANDEX && !isFinishing) {
+                    overlay.removeView(banner)
+                    banner.destroy()
+                    showYandexBannerFallback(overlay, widthDp)
+                }
+            }
+        }
         val bannerParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             (40 * density).toInt(),
@@ -86,6 +100,34 @@ class GodotApp : GodotActivity() {
                     banner.loadAd(AdRequest.Builder().build())
                 }
             }
+        }
+    }
+
+    private fun showYandexBannerFallback(container: FrameLayout, widthDp: Int) {
+        try {
+            val fallback = Class.forName(
+                "com.karim971210.snake_battle.YandexBattleBannerFallback"
+            )
+            fallback.getMethod(
+                "show",
+                Activity::class.java,
+                FrameLayout::class.java,
+                Integer.TYPE
+            ).invoke(null, this, container, widthDp)
+        } catch (error: Exception) {
+            Log.w("GodotApp", "Yandex Battle banner fallback unavailable", error)
+        }
+    }
+
+    private fun destroyYandexBannerFallback() {
+        val container = bannerContainer ?: return
+        try {
+            val fallback = Class.forName(
+                "com.karim971210.snake_battle.YandexBattleBannerFallback"
+            )
+            fallback.getMethod("destroy", FrameLayout::class.java).invoke(null, container)
+        } catch (_: Exception) {
+            // The Yandex fallback is not packaged in non-Yandex product flavors.
         }
     }
 
@@ -108,6 +150,7 @@ class GodotApp : GodotActivity() {
     }
 
     override fun onDestroy() {
+        destroyYandexBannerFallback()
         battleBanner?.destroy()
         battleBanner = null
         bannerContainer?.let { (it.parent as? ViewGroup)?.removeView(it) }
