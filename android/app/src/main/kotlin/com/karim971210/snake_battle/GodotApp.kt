@@ -187,6 +187,19 @@ class GodotApp : GodotActivity() {
         }.start()
     }
 
+    private fun bannerBackgroundColor(): Int {
+        return when (intent.getStringExtra("battle_background_id") ?: "forest") {
+            "desert" -> Color.rgb(92, 48, 18)
+            "city" -> Color.rgb(38, 50, 56)
+            "night" -> Color.rgb(26, 35, 75)
+            "space" -> Color.rgb(49, 27, 76)
+            "ocean" -> Color.rgb(13, 55, 92)
+            "volcano" -> Color.rgb(92, 24, 20)
+            "iceworld" -> Color.rgb(0, 70, 82)
+            else -> Color.rgb(20, 65, 36)
+        }
+    }
+
     private fun addBattleBanner() {
         if (battleBanner != null) return
         val decor = window.decorView as? ViewGroup ?: return
@@ -194,7 +207,7 @@ class GodotApp : GodotActivity() {
         val widthDp = (resources.displayMetrics.widthPixels / density).toInt()
 
         val overlay = FrameLayout(this)
-        overlay.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        overlay.setBackgroundColor(bannerBackgroundColor())
         overlay.clipChildren = false
         overlay.clipToPadding = false
         val bannerHeightDp = 40
