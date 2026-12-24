@@ -66,6 +66,8 @@ func _ready() -> void:
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
     lives = 1 + extra_lives
+    if extra_lives == 0 and FileAccess.file_exists("user://battle_revive.json"):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
     var loading_layer := _show_loading_screen()
     # Let Android render the selected arena image before expensive 3D assets
     # are instantiated, avoiding a black transition between the menu and play.
