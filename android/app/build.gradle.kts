@@ -155,6 +155,9 @@ tasks.register<Sync>("syncGodotBattleAssets") {
         include("assets/dragons/snake_dragon.glb")
         include(".godot/**")
         exclude(".godot/editor/**")
+        // Keep source archives in Git, but never package them in the Android app.
+        // They are not loaded by the game at runtime and can add tens or hundreds of MB.
+        exclude("**/*.zip", "**/*.7z", "**/*.rar", "**/*.tar", "**/*.tar.gz")
     }
     into(layout.projectDirectory.dir("src/main/assets"))
 }
