@@ -3847,6 +3847,9 @@ class _BattleScreenState extends State<BattleScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AdService.instance.showBannerAd(context);
+    });
   }
 
   @override
