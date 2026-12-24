@@ -1248,7 +1248,7 @@ func _update_player(delta: float) -> void:
     player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-18.0 * delta))
     if player_dragon_visual:
         var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
-        player_dragon_visual.scale = Vector3(1.28, 1.28, grown_length)
+        player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
@@ -1518,7 +1518,7 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
 
 func _update_camera(delta: float) -> void:
-    var target := player.position + Vector3(0, 24, 11)
+    var target := player.position + Vector3(0, 21, 9.5)
     camera.position = camera.position.lerp(target, minf(1.0, delta * 3.5))
     camera.look_at(player.position, Vector3.UP)
 
