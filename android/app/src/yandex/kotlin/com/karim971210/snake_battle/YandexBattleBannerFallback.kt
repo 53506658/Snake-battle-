@@ -34,7 +34,7 @@ object YandexBattleBannerFallback {
                     }) return@runOnUiThread
 
                 val banner = BannerAdView(activity)
-                banner.setAdSize(BannerAdSize.inline(activity, widthDp, 50))
+                banner.setAdSize(BannerAdSize.inline(activity, widthDp, 40))
                 banner.setBannerAdEventListener(object : BannerAdEventListener {
                     override fun onAdLoaded() {
                         Log.i(TAG, "Yandex Battle banner loaded")
@@ -48,8 +48,7 @@ object YandexBattleBannerFallback {
 
                     override fun onImpression(impressionData: ImpressionData?) = Unit
                 })
-                val heightPx = (50 * activity.resources.displayMetrics.density).toInt()
-                // Yandex SDK 8 requires banner heights of at least 50 dp.
+                val heightPx = (40 * activity.resources.displayMetrics.density).toInt()
                 container.layoutParams = container.layoutParams.apply {
                     height = heightPx
                 }
