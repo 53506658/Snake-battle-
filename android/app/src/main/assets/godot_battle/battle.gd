@@ -1306,10 +1306,12 @@ func _update_player(delta: float) -> void:
     if player_dragon_visual:
         var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
         player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
-        # A subtle banking turn and breathing flight motion make the dragon feel alive.
-        var bank_target := -turn_amount * 0.24
-        player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank_target, 1.0 - exp(-7.0 * delta))
-        player_dragon_visual.position.y = 0.12 + sin(player_motion_time * 2.0) * 0.10
+        # Make banking, pitch and wing-flight body motion clearly visible on mobile.
+        var bank_target := -turn_amount * 0.52
+        var pitch_target := sin(player_motion_time * 2.0) * 0.075
+        player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank_target, 1.0 - exp(-8.0 * delta))
+        player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch_target, 1.0 - exp(-5.0 * delta))
+        player_dragon_visual.position.y = 0.14 + sin(player_motion_time * 2.4) * 0.20
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
@@ -1579,11 +1581,11 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
 
 func _update_camera(delta: float) -> void:
-    # Stay behind the dragon's current heading, so turns remain readable on screen.
-    var follow_offset := -direction.normalized() * 10.5 + Vector3(0, 21.5, 0)
+    # Cinematic chase camera: lower and farther behind than the old overhead view.
+    var follow_offset := -direction.normalized() * 13.0 + Vector3(0, 15.5, 0)
     var target := player.position + follow_offset
-    camera.position = camera.position.lerp(target, 1.0 - exp(-3.8 * delta))
-    var look_target := player.position + direction.normalized() * 2.2 + Vector3(0, 0.7, 0)
+    camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
+    var look_target := player.position + direction.normalized() * 3.2 + Vector3(0, 0.55, 0)
     camera.look_at(look_target, Vector3.UP)
 
 
