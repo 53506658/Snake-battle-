@@ -572,7 +572,10 @@ func _play_dragon_animation(visual: Node3D) -> void:
     _setup_procedural_wings(visual)
 
 func _setup_procedural_wings(visual: Node3D) -> void:
-    wing_skeleton = visual.find_child("*", "Skeleton3D", true, false) as Skeleton3D
+    wing_skeleton = null
+    var skeleton_nodes := visual.find_children("*", "Skeleton3D", true, false)
+    if not skeleton_nodes.is_empty():
+        wing_skeleton = skeleton_nodes[0] as Skeleton3D
     wing_bones.clear()
     if wing_skeleton == null:
         return
