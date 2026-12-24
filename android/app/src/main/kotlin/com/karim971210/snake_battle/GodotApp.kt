@@ -26,6 +26,8 @@ import org.godotengine.godot.GodotActivity
 class GodotApp : GodotActivity() {
     private var battleBanner: AdView? = null
     private var bannerContainer: FrameLayout? = null
+    private var battleBannerLoadTimeout: Runnable? = null
+    private var yandexFallbackStarted = false
     private var transitionOverlay: ImageView? = null
     private val transitionHandler = Handler(Looper.getMainLooper())
     private var transitionStartedAt = 0L
@@ -195,9 +197,11 @@ class GodotApp : GodotActivity() {
         overlay.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         overlay.clipChildren = false
         overlay.clipToPadding = false
+        val bannerHeightDp = 50
+        val bannerHeightPx = (bannerHeightDp * density).toInt()
         val overlayParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            (40 * density).toInt(),
+            bannerHeightPx,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         )
         overlayParams.topMargin = 0
@@ -208,21 +212,31 @@ class GodotApp : GodotActivity() {
 
         val banner = AdView(this)
         banner.adUnitId = getString(R.string.banner_ad_unit_id)
-        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, 40))
+        banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, bannerHeightDp))
         banner.adListener = object : AdListener() {
+            override fun onAdLoaded() {
+                if (battleBanner !== banner || yandexFallbackStarted) {
+                    banner.destroy()
+                    return
+                }
+                battleBannerLoadTimeout?.let(transitionHandler::removeCallbacks)
+                battleBannerLoadTimeout = null
+                Log.i("GodotApp", "AdMob Battle gameplay banner loaded")
+            }
+
             override fun onAdFailedToLoad(error: LoadAdError) {
                 Log.w("GodotApp", "AdMob Battle banner failed: $error")
-                if (BuildConfig.ENABLE_YANDEX && !isFinishing) {
-                    if (battleBanner === banner) battleBanner = null
+                if (battleBanner === banner) {
+                    battleBanner = null
                     overlay.removeView(banner)
                     banner.destroy()
-                    showYandexBannerFallback(overlay, widthDp)
+                    activateYandexBattleBannerFallback(overlay, widthDp)
                 }
             }
         }
         val bannerParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            (40 * density).toInt(),
+            bannerHeightPx,
             Gravity.TOP or Gravity.CENTER_HORIZONTAL
         )
         overlay.addView(banner, bannerParams)
@@ -232,10 +246,30 @@ class GodotApp : GodotActivity() {
         MobileAds.initialize(this) {
             runOnUiThread {
                 if (!isFinishing && battleBanner === banner) {
+                    battleBannerLoadTimeout?.let(transitionHandler::removeCallbacks)
+                    val timeout = Runnable {
+                        if (battleBanner === banner && !isFinishing) {
+                            Log.w("GodotApp", "AdMob Battle banner timed out; switching to Yandex")
+                            battleBanner = null
+                            overlay.removeView(banner)
+                            banner.destroy()
+                            activateYandexBattleBannerFallback(overlay, widthDp)
+                        }
+                    }
+                    battleBannerLoadTimeout = timeout
+                    transitionHandler.postDelayed(timeout, 12000L)
                     banner.loadAd(AdRequest.Builder().build())
                 }
             }
         }
+    }
+
+    private fun activateYandexBattleBannerFallback(container: FrameLayout, widthDp: Int) {
+        if (yandexFallbackStarted || isFinishing || isDestroyed) return
+        yandexFallbackStarted = true
+        battleBannerLoadTimeout?.let(transitionHandler::removeCallbacks)
+        battleBannerLoadTimeout = null
+        showYandexBannerFallback(container, widthDp)
     }
 
     private fun showYandexBannerFallback(container: FrameLayout, widthDp: Int) {
@@ -286,6 +320,8 @@ class GodotApp : GodotActivity() {
 
     override fun onDestroy() {
         transitionHandler.removeCallbacks(transitionCheck)
+        battleBannerLoadTimeout?.let(transitionHandler::removeCallbacks)
+        battleBannerLoadTimeout = null
         transitionOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
         transitionOverlay = null
         destroyYandexBannerFallback()
