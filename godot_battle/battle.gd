@@ -854,32 +854,38 @@ func _build_hud() -> void:
     _make_flame_button(panel)
 
 func _make_flame_button(parent: Control) -> void:
+    var ui_scale := _joystick_ui_scale()
+    var pad_size := 120.0 * ui_scale
+    var button_size := 68.0 * ui_scale
+    var margin := 25.0 * ui_scale
+    var bottom_margin := 30.0 * ui_scale
+    var gap := 17.0 * ui_scale
     var button := Button.new()
     button.text = "🔥"
-    button.custom_minimum_size = Vector2(68, 68)
+    button.custom_minimum_size = Vector2(button_size, button_size)
     button.anchor_left = 1.0
     button.anchor_right = 1.0
     button.anchor_top = 1.0
     button.anchor_bottom = 1.0
-    # Centered above the right (normal movement) joystick.
-    button.offset_left = -25 - 120 + 26
-    button.offset_right = -25 - 26
-    button.offset_top = -235
-    button.offset_bottom = -167
-    button.add_theme_font_size_override("font_size", 30)
+    # Keep the fire button centered above the enlarged movement joystick.
+    button.offset_left = -margin - pad_size + (pad_size - button_size) * 0.5
+    button.offset_right = -margin - (pad_size - button_size) * 0.5
+    button.offset_bottom = -bottom_margin - pad_size - gap
+    button.offset_top = button.offset_bottom - button_size
+    button.add_theme_font_size_override("font_size", roundi(30.0 * ui_scale))
     button.focus_mode = Control.FOCUS_NONE
     var normal := StyleBoxFlat.new()
     normal.bg_color = Color(0.82, 0.20, 0.035, 0.94)
     normal.border_color = Color(1.0, 0.72, 0.30, 0.95)
-    normal.set_border_width_all(2)
-    normal.set_corner_radius_all(34)
+    normal.set_border_width_all(2.0 * ui_scale)
+    normal.set_corner_radius_all(button_size * 0.5)
     normal.shadow_color = Color(0.9, 0.16, 0.02, 0.5)
-    normal.shadow_size = 8
+    normal.shadow_size = roundi(8.0 * ui_scale)
     button.add_theme_stylebox_override("normal", normal)
     button.add_theme_stylebox_override("hover", normal)
     var pressed := StyleBoxFlat.new()
     pressed.bg_color = Color(1.0, 0.42, 0.04, 1.0)
-    pressed.set_corner_radius_all(34)
+    pressed.set_corner_radius_all(button_size * 0.5)
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
@@ -1172,40 +1178,53 @@ func _fire_flame() -> void:
     _spawn_fire_breath()
     _update_hud()
 
+func _joystick_ui_scale() -> float:
+    # Match Flutter's 120dp joystick proportionally on every landscape display.
+    # The visible Godot viewport may be physical pixels or stretched canvas units;
+    # using its width keeps the pad at the same 15.3% screen-width ratio either way.
+    var viewport_width := get_viewport().get_visible_rect().size.x
+    return maxf(1.0, (viewport_width * 0.153) / 120.0)
+
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
-    # Faithful Godot port of the original Flutter joystick in lib/main.dart.
-    const PAD_SIZE := 120.0
-    const KNOB_SIZE := 52.0
+    # Same proportions, colors and touch travel as Flutter's _joystickPad().
+    var ui_scale := _joystick_ui_scale()
+    var pad_size := 120.0 * ui_scale
+    var knob_size := 52.0 * ui_scale
+    var margin := 25.0 * ui_scale
+    var bottom_margin := 30.0 * ui_scale
+    var knob_home := Vector2((pad_size - knob_size) * 0.5, (pad_size - knob_size) * 0.5)
+    var travel := (pad_size - knob_size) * 0.5
+
     var pad := Control.new()
-    pad.custom_minimum_size = Vector2(PAD_SIZE, PAD_SIZE)
+    pad.custom_minimum_size = Vector2(pad_size, pad_size)
     pad.anchor_top = 1.0
     pad.anchor_bottom = 1.0
     if turbo_pad:
         pad.anchor_left = 0.0
         pad.anchor_right = 0.0
-        pad.offset_left = 25.0
-        pad.offset_right = 25.0 + PAD_SIZE
+        pad.offset_left = margin
+        pad.offset_right = margin + pad_size
     else:
         pad.anchor_left = 1.0
         pad.anchor_right = 1.0
-        pad.offset_left = -25.0 - PAD_SIZE
-        pad.offset_right = -25.0
-    pad.offset_top = -150.0
-    pad.offset_bottom = -30.0
-    pad.mouse_filter = Control.MOUSE_FILTER_STOP
+        pad.offset_left = -margin - pad_size
+        pad.offset_right = -margin
+    pad.offset_top = -(pad_size + bottom_margin)
+    pad.offset_bottom = -bottom_margin
+    pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
     parent.add_child(pad)
 
-    # Original base: translucent black circle, white rim and soft shadow.
+    # Original Flutter base: translucent black circle, white rim and soft shadow.
     var base := Panel.new()
     base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var base_style := StyleBoxFlat.new()
     base_style.bg_color = Color(0.0, 0.0, 0.0, 0.38)
     base_style.border_color = Color(1.0, 1.0, 1.0, 0.48)
-    base_style.set_border_width_all(1.5)
-    base_style.set_corner_radius_all(PAD_SIZE * 0.5)
+    base_style.set_border_width_all(1.5 * ui_scale)
+    base_style.set_corner_radius_all(pad_size * 0.5)
     base_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-    base_style.shadow_size = 8
+    base_style.shadow_size = roundi(8.0 * ui_scale)
     base.add_theme_stylebox_override("panel", base_style)
     pad.add_child(base)
 
@@ -1222,48 +1241,45 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     knob_texture.fill = GradientTexture2D.FILL_RADIAL
     knob_texture.fill_from = Vector2(0.5, 0.5)
     knob_texture.fill_to = Vector2(0.5, 1.0)
-    knob_texture.width = int(KNOB_SIZE)
-    knob_texture.height = int(KNOB_SIZE)
+    knob_texture.width = maxi(1, roundi(knob_size))
+    knob_texture.height = maxi(1, roundi(knob_size))
 
     var knob := TextureRect.new()
     knob.texture = knob_texture
-    knob.custom_minimum_size = Vector2(KNOB_SIZE, KNOB_SIZE)
-    knob.size = Vector2(KNOB_SIZE, KNOB_SIZE)
-    knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+    knob.custom_minimum_size = Vector2(knob_size, knob_size)
+    knob.size = Vector2(knob_size, knob_size)
+    knob.position = knob_home
     knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
     knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     knob.stretch_mode = TextureRect.STRETCH_SCALE
     pad.add_child(knob)
 
     var knob_border := Panel.new()
-    knob_border.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
-    knob_border.size = Vector2(KNOB_SIZE, KNOB_SIZE)
+    knob_border.position = knob_home
+    knob_border.size = Vector2(knob_size, knob_size)
     knob_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var knob_style := StyleBoxFlat.new()
     knob_style.bg_color = Color(1.0, 1.0, 1.0, 0.0)
     knob_style.border_color = Color(1.0, 1.0, 1.0, 0.85)
-    knob_style.set_border_width_all(1.2)
-    knob_style.set_corner_radius_all(KNOB_SIZE * 0.5)
+    knob_style.set_border_width_all(1.2 * ui_scale)
+    knob_style.set_corner_radius_all(knob_size * 0.5)
     knob_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-    knob_style.shadow_size = 5
+    knob_style.shadow_size = roundi(5.0 * ui_scale)
     knob_border.add_theme_stylebox_override("panel", knob_style)
     pad.add_child(knob_border)
 
-    # The turbo pad carries the same flash symbol as the original game.
     if turbo_pad:
         var flash := Label.new()
         flash.text = "⚡"
         flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        flash.add_theme_font_size_override("font_size", 16)
+        flash.add_theme_font_size_override("font_size", roundi(16.0 * ui_scale))
         flash.add_theme_color_override("font_color", Color(0.18, 0.25, 0.30, 0.95))
         flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
         knob.add_child(flash)
 
-    # Touch is routed centrally by _input(), so dragging outside the pad
-    # never loses the active finger or leaves the virtual stick stuck.
-    pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    # Route touch globally so a drag remains active even outside the pad.
     joystick_controls.append({
         "pad": pad,
         "knob": knob,
