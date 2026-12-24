@@ -65,6 +65,10 @@ func _ready() -> void:
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
     lives = 1 + extra_lives
+    var loading_layer := _show_loading_screen()
+    # Let Android render the selected arena image before expensive 3D assets
+    # are instantiated, avoiding a black transition between the menu and play.
+    await RenderingServer.frame_post_draw
     _build_world()
     _build_player()
     _build_enemies()
@@ -73,6 +77,62 @@ func _ready() -> void:
     _start_battle_music()
     _restore_battle_snapshot()
     _update_hud()
+    loading_layer.queue_free()
+
+func _show_loading_screen() -> CanvasLayer:
+    var layer := CanvasLayer.new()
+    layer.layer = 100
+    add_child(layer)
+    var background := TextureRect.new()
+    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    background.texture = load(_background_file_for_id(selected_background_id)) as Texture2D
+    layer.add_child(background)
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.015, 0.035, 0.075, 0.62)
+    layer.add_child(shade)
+    var title := Label.new()
+    title.text = "SNAKE BATTLE"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.offset_left = -220
+    title.offset_right = 220
+    title.offset_top = -30
+    title.offset_bottom = 30
+    title.add_theme_font_size_override("font_size", 34)
+    title.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
+    title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+    title.add_theme_constant_override("shadow_offset_x", 2)
+    title.add_theme_constant_override("shadow_offset_y", 3)
+    layer.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "PREPARING DRAGON ARENA"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    subtitle.offset_left = -220
+    subtitle.offset_right = 220
+    subtitle.offset_top = 32
+    subtitle.offset_bottom = 66
+    subtitle.add_theme_font_size_override("font_size", 15)
+    subtitle.add_theme_color_override("font_color", Color(0.78, 0.88, 0.96))
+    layer.add_child(subtitle)
+    return layer
+
+func _create_terrain_texture() -> Texture2D:
+    var noise := FastNoiseLite.new()
+    noise.seed = rng.randi()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = 0.055
+    var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+    for y in range(128):
+        for x in range(128):
+            var sample := noise.get_noise_2d(float(x), float(y))
+            var grain := clampf(0.78 + sample * 0.18, 0.56, 0.98)
+            terrain_image.set_pixel(x, y, Color(grain, grain, grain, 1.0))
+    return ImageTexture.create_from_image(terrain_image)
 
 func _build_world() -> void:
     # A gently rolling, fully 3D terrain replaces the single flat background card.
@@ -89,6 +149,8 @@ func _build_world() -> void:
         "railway_tunnel": arena_material.albedo_color = Color(0.34, 0.30, 0.23)
         "brazilian_wetlands": arena_material.albedo_color = Color(0.23, 0.36, 0.18)
         _: arena_material.albedo_color = Color(0.20, 0.36, 0.16)
+    arena_material.albedo_texture = _create_terrain_texture()
+    arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
     arena_material.roughness = 0.98
     floor.material_override = arena_material
     floor.position.y = -0.15
