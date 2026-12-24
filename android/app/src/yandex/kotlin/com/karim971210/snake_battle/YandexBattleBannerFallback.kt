@@ -34,7 +34,7 @@ object YandexBattleBannerFallback {
                     }) return@runOnUiThread
 
                 val banner = BannerAdView(activity)
-                banner.setAdSize(BannerAdSize.inlineSize(widthDp, 50))
+                banner.setAdSize(BannerAdSize.inline(activity, widthDp, 50))
                 banner.setBannerAdEventListener(object : BannerAdEventListener {
                     override fun onAdLoaded() {
                         Log.i(TAG, "Yandex Battle banner loaded")
