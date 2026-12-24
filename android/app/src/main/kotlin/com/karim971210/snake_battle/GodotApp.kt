@@ -1,12 +1,21 @@
 package com.karim971210.snake_battle
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.PixelCopy
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import java.util.concurrent.atomic.AtomicBoolean
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -18,6 +27,15 @@ import org.godotengine.godot.GodotActivity
 class GodotApp : GodotActivity() {
     private var battleBanner: AdView? = null
     private var bannerContainer: FrameLayout? = null
+    private var transitionOverlay: ImageView? = null
+    private val transitionHandler = Handler(Looper.getMainLooper())
+    private var transitionStartedAt = 0L
+    private var transitionCheckRunning = false
+    private val transitionCheck = object : Runnable {
+        override fun run() {
+            checkForRenderedBattleFrame()
+        }
+    }
 
     override fun getCommandLine(): MutableList<String> {
         val args = super.getCommandLine().toMutableList()
@@ -42,6 +60,7 @@ class GodotApp : GodotActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showBattleTransitionBackground()
         if (intent.getBooleanExtra("battle_ad_allowed", false) &&
             BuildConfig.AD_TYPE.lowercase() != "none") {
             // Wait until Godot has attached its rendering view, then place the
@@ -49,6 +68,128 @@ class GodotApp : GodotActivity() {
             // position from the game content layout.
             window.decorView.post { addBattleBanner() }
         }
+    }
+
+    // Keep the selected arena image above the native Godot surface until
+    // PixelCopy confirms that the renderer has produced a real, non-black frame.
+    private fun showBattleTransitionBackground() {
+        val decor = window.decorView as? ViewGroup ?: return
+        val backgroundFile = when (intent.getStringExtra("battle_background_id") ?: "forest") {
+            "desert" -> "2.jpg"
+            "city" -> "3.jpg"
+            "night" -> "4.jpg"
+            "space" -> "5.jpg"
+            "ocean" -> "6.jpg"
+            else -> "1.jpg"
+        }
+        try {
+            val bitmap = assets.open("assets/background/$backgroundFile").use {
+                android.graphics.BitmapFactory.decodeStream(it)
+            } ?: return
+            val overlay = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.BLACK)
+                contentDescription = null
+                isClickable = false
+                isFocusable = false
+                elevation = 20000f
+            }
+            decor.addView(
+                overlay,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            overlay.bringToFront()
+            transitionOverlay = overlay
+            transitionStartedAt = android.os.SystemClock.elapsedRealtime()
+            transitionCheckRunning = true
+            transitionHandler.postDelayed(transitionCheck, 180L)
+        } catch (error: Exception) {
+            Log.w("GodotApp", "Could not show battle transition background", error)
+        }
+    }
+
+    private fun checkForRenderedBattleFrame() {
+        val overlay = transitionOverlay ?: run {
+            transitionCheckRunning = false
+            return
+        }
+        val elapsed = android.os.SystemClock.elapsedRealtime() - transitionStartedAt
+        // Never leave a stale cover over a failed renderer indefinitely.
+        if (elapsed >= 12000L) {
+            removeBattleTransitionBackground()
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            if (elapsed >= 3500L) removeBattleTransitionBackground()
+            else transitionHandler.postDelayed(transitionCheck, 180L)
+            return
+        }
+        val decor = window.decorView
+        val surface = findSurfaceView(decor)
+        if (surface == null || surface.width <= 0 || surface.height <= 0 || !surface.holder.surface.isValid) {
+            transitionHandler.postDelayed(transitionCheck, 180L)
+            return
+        }
+        val width = minOf(surface.width, 160)
+        val height = minOf(surface.height, 160)
+        val sample = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(surface, sample, { result ->
+                if (result == PixelCopy.SUCCESS && containsRenderedScene(sample)) {
+                    removeBattleTransitionBackground()
+                } else {
+                    transitionHandler.postDelayed(transitionCheck, 180L)
+                }
+                sample.recycle()
+            }, transitionHandler)
+        } catch (error: Exception) {
+            sample.recycle()
+            Log.w("GodotApp", "Battle frame check failed", error)
+            if (elapsed >= 3500L) removeBattleTransitionBackground()
+            else transitionHandler.postDelayed(transitionCheck, 180L)
+        }
+    }
+
+    private fun findSurfaceView(view: View): SurfaceView? {
+        if (view is SurfaceView) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                val found = findSurfaceView(view.getChildAt(index))
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun containsRenderedScene(bitmap: Bitmap): Boolean {
+        var visiblePixels = 0
+        val total = 100
+        for (row in 0 until 10) {
+            for (column in 0 until 10) {
+                val pixel = bitmap.getPixel(
+                    (column * (bitmap.width - 1) / 9),
+                    (row * (bitmap.height - 1) / 9)
+                )
+                val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+                if (brightness > 24) visiblePixels++
+            }
+        }
+        return visiblePixels >= total / 8
+    }
+
+    private fun removeBattleTransitionBackground() {
+        transitionCheckRunning = false
+        transitionHandler.removeCallbacks(transitionCheck)
+        val overlay = transitionOverlay ?: return
+        transitionOverlay = null
+        overlay.animate().alpha(0f).setDuration(220L).withEndAction {
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+            (overlay.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.recycle()
+        }.start()
     }
 
     private fun addBattleBanner() {
@@ -151,6 +292,9 @@ class GodotApp : GodotActivity() {
     }
 
     override fun onDestroy() {
+        transitionHandler.removeCallbacks(transitionCheck)
+        transitionOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        transitionOverlay = null
         destroyYandexBannerFallback()
         battleBanner?.destroy()
         battleBanner = null
