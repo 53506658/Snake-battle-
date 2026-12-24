@@ -53,6 +53,7 @@ class MainActivity : FlutterActivity() {
                         pendingGodotResult = result
                         startActivityForResult(intent, godotRequestCode)
                     } catch (error: Exception) {
+                        pendingGodotResult = null
                         result.error("GODOT_LAUNCH_FAILED", error.message, null)
                     }
                 }
