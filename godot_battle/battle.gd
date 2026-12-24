@@ -1017,7 +1017,7 @@ func _fire_flame() -> void:
     _update_hud()
 
 func _make_joystick(parent: Control, turbo_pad: bool) -> void:
-    # Larger, thumb-friendly Battle controls matching the original game's feel.
+    # Faithful Godot port of the original Flutter joystick in lib/main.dart.
     const PAD_SIZE := 120.0
     const KNOB_SIZE := 52.0
     var pad := Control.new()
@@ -1027,43 +1027,87 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     if turbo_pad:
         pad.anchor_left = 0.0
         pad.anchor_right = 0.0
-        pad.offset_left = 22
-        pad.offset_right = 22 + PAD_SIZE
+        pad.offset_left = 25.0
+        pad.offset_right = 25.0 + PAD_SIZE
     else:
         pad.anchor_left = 1.0
         pad.anchor_right = 1.0
-        pad.offset_left = -22 - PAD_SIZE
-        pad.offset_right = -22
-    pad.offset_top = -144
-    pad.offset_bottom = -24
+        pad.offset_left = -25.0 - PAD_SIZE
+        pad.offset_right = -25.0
+    pad.offset_top = -150.0
+    pad.offset_bottom = -30.0
     pad.mouse_filter = Control.MOUSE_FILTER_STOP
     parent.add_child(pad)
 
+    # Original base: translucent black circle, white rim and soft shadow.
     var base := Panel.new()
     base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var base_style := StyleBoxFlat.new()
-    base_style.bg_color = Color(0.02, 0.025, 0.035, 0.42)
-    base_style.border_color = Color(1, 1, 1, 0.48)
-    base_style.set_border_width_all(2)
+    base_style.bg_color = Color(0.0, 0.0, 0.0, 0.38)
+    base_style.border_color = Color(1.0, 1.0, 1.0, 0.48)
+    base_style.set_border_width_all(1.5)
     base_style.set_corner_radius_all(PAD_SIZE * 0.5)
+    base_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+    base_style.shadow_size = 8
     base.add_theme_stylebox_override("panel", base_style)
     pad.add_child(base)
 
-    var knob := Panel.new()
+    # Original Flutter radial knob gradient: #F4FAFF -> #B7CFDC -> #8197A4.
+    var knob_gradient := Gradient.new()
+    knob_gradient.colors = PackedColorArray([
+        Color("#F4FAFF"),
+        Color("#B7CFDC"),
+        Color("#8197A4")
+    ])
+    knob_gradient.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
+    var knob_texture := GradientTexture2D.new()
+    knob_texture.gradient = knob_gradient
+    knob_texture.fill = GradientTexture2D.FILL_RADIAL
+    knob_texture.fill_from = Vector2(0.5, 0.5)
+    knob_texture.fill_to = Vector2(0.5, 1.0)
+    knob_texture.width = int(KNOB_SIZE)
+    knob_texture.height = int(KNOB_SIZE)
+
+    var knob := TextureRect.new()
+    knob.texture = knob_texture
     knob.custom_minimum_size = Vector2(KNOB_SIZE, KNOB_SIZE)
+    knob.size = Vector2(KNOB_SIZE, KNOB_SIZE)
     knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
     knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var knob_style := StyleBoxFlat.new()
-    knob_style.bg_color = Color(0.82, 0.9, 0.95, 0.96)
-    knob_style.border_color = Color.WHITE
-    knob_style.set_border_width_all(2)
-    knob_style.set_corner_radius_all(KNOB_SIZE * 0.5)
-    knob.add_theme_stylebox_override("panel", knob_style)
+    knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    knob.stretch_mode = TextureRect.STRETCH_SCALE
     pad.add_child(knob)
+
+    var knob_border := Panel.new()
+    knob_border.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+    knob_border.size = Vector2(KNOB_SIZE, KNOB_SIZE)
+    knob_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(1.0, 1.0, 1.0, 0.0)
+    knob_style.border_color = Color(1.0, 1.0, 1.0, 0.85)
+    knob_style.set_border_width_all(1.2)
+    knob_style.set_corner_radius_all(KNOB_SIZE * 0.5)
+    knob_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+    knob_style.shadow_size = 5
+    knob_border.add_theme_stylebox_override("panel", knob_style)
+    pad.add_child(knob_border)
+
+    # The turbo pad carries the same flash symbol as the original game.
+    if turbo_pad:
+        var flash := Label.new()
+        flash.text = "⚡"
+        flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        flash.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        flash.add_theme_font_size_override("font_size", 16)
+        flash.add_theme_color_override("font_color", Color(0.18, 0.25, 0.30, 0.95))
+        flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        knob.add_child(flash)
 
     var active_touch := -1
     var travel := (PAD_SIZE - KNOB_SIZE) * 0.5
+    var knob_home := Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
     pad.gui_input.connect(func(event: InputEvent):
         var touch_index := -1
         var local_position := Vector2.ZERO
@@ -1077,29 +1121,47 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
             touch_index = event.index
             local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
             moved = true
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            touch_index = 0
+            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
+            pressed = event.pressed
+        elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+            touch_index = 0
+            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
+            moved = true
+
         if pressed and active_touch == -1:
             active_touch = touch_index
         if active_touch != touch_index:
             return
+
         if pressed or moved:
-            var displacement := local_position - Vector2(PAD_SIZE * 0.5, PAD_SIZE * 0.5)
-            if displacement.length() > travel:
-                displacement = displacement.normalized() * travel
-            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5) + displacement
-            if displacement.length() > 4.0:
-                var heading := Vector3(displacement.x, 0, displacement.y).normalized()
+            var center := Vector2(PAD_SIZE * 0.5, PAD_SIZE * 0.5)
+            var displacement := local_position - center
+            var distance := displacement.length()
+            var normalized_offset := Vector2.ZERO
+            if distance > 0.0:
+                normalized_offset = displacement / maxf(distance, travel)
+            var clamped_displacement := normalized_offset * travel
+            knob.position = knob_home + clamped_displacement
+            knob_border.position = knob_home + clamped_displacement
+
+            # Match Flutter's 5% dead zone and atan2 direction mapping.
+            if distance > travel * 0.05:
+                var heading_angle := atan2(displacement.y, displacement.x)
+                var heading := Vector3(cos(heading_angle), 0.0, sin(heading_angle)).normalized()
+                desired_direction = heading
                 if turbo_pad:
                     turbo_joystick_direction = heading
-                    desired_direction = heading
                     turbo_joystick_active = true
                     turbo_active = true
                 else:
                     movement_joystick_direction = heading
-                    desired_direction = heading
                     movement_joystick_active = true
-        elif event is InputEventScreenTouch and not event.pressed:
+        elif (event is InputEventScreenTouch and not event.pressed) or (event is InputEventMouseButton and not event.pressed):
             active_touch = -1
-            knob.position = Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
+            knob.position = knob_home
+            knob_border.position = knob_home
             if turbo_pad:
                 turbo_joystick_active = false
                 turbo_active = false
