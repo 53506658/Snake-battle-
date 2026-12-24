@@ -28,6 +28,7 @@ var movement_joystick_direction := Vector3.ZERO
 var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
 var turbo_joystick_active := false
+var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
 var flame_cooldown := 0.0
 var roasted_count := 0
@@ -841,6 +842,7 @@ func _build_hud() -> void:
     add_child(layer)
     var panel := Control.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(panel)
     hud_label = Label.new()
     hud_label.position = Vector2(22, 52)
@@ -1259,70 +1261,103 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
         flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
         knob.add_child(flash)
 
-    var active_touch := -1
-    var travel := (PAD_SIZE - KNOB_SIZE) * 0.5
-    var knob_home := Vector2((PAD_SIZE - KNOB_SIZE) * 0.5, (PAD_SIZE - KNOB_SIZE) * 0.5)
-    pad.gui_input.connect(func(event: InputEvent):
-        var touch_index := -1
-        var local_position := Vector2.ZERO
-        var pressed := false
-        var moved := false
-        if event is InputEventScreenTouch:
-            touch_index = event.index
-            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
-            pressed = event.pressed
-        elif event is InputEventScreenDrag:
-            touch_index = event.index
-            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
-            moved = true
-        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-            touch_index = 0
-            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
-            pressed = event.pressed
-        elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-            touch_index = 0
-            local_position = pad.get_global_transform_with_canvas().affine_inverse() * event.position
-            moved = true
+    # Touch is routed centrally by _input(), so dragging outside the pad
+    # never loses the active finger or leaves the virtual stick stuck.
+    pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    joystick_controls.append({
+        "pad": pad,
+        "knob": knob,
+        "knob_border": knob_border,
+        "home": knob_home,
+        "travel": travel,
+        "turbo": turbo_pad,
+        "active_touch": -1
+    })
 
-        if pressed and active_touch == -1:
+func _input(event: InputEvent) -> void:
+    var touch_index := -1
+    var event_position := Vector2.ZERO
+    var pressed := false
+    var moved := false
+    var released := false
+
+    if event is InputEventScreenTouch:
+        touch_index = event.index
+        event_position = event.position
+        pressed = event.pressed
+        released = not event.pressed
+    elif event is InputEventScreenDrag:
+        touch_index = event.index
+        event_position = event.position
+        moved = true
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        touch_index = -2
+        event_position = event.position
+        pressed = event.pressed
+        released = not event.pressed
+    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        touch_index = -2
+        event_position = event.position
+        moved = true
+    else:
+        return
+
+    for control_index in range(joystick_controls.size()):
+        var control: Dictionary = joystick_controls[control_index]
+        var pad: Control = control["pad"]
+        var local_position: Vector2 = pad.get_global_transform_with_canvas().affine_inverse() * event_position
+        var active_touch := int(control["active_touch"])
+
+        if pressed and active_touch == -1 and Rect2(Vector2.ZERO, pad.size).has_point(local_position):
             active_touch = touch_index
+            control["active_touch"] = active_touch
+
         if active_touch != touch_index:
-            return
+            continue
 
         if pressed or moved:
-            var center := Vector2(PAD_SIZE * 0.5, PAD_SIZE * 0.5)
+            var center := Vector2(pad.size.x * 0.5, pad.size.y * 0.5)
             var displacement := local_position - center
             var distance := displacement.length()
+            var travel_distance := float(control["travel"])
             var normalized_offset := Vector2.ZERO
             if distance > 0.0:
-                normalized_offset = displacement / maxf(distance, travel)
-            var clamped_displacement := normalized_offset * travel
-            knob.position = knob_home + clamped_displacement
-            knob_border.position = knob_home + clamped_displacement
+                normalized_offset = displacement / maxf(distance, travel_distance)
+            var clamped_displacement := normalized_offset * travel_distance
+            var home: Vector2 = control["home"]
+            var knob: Control = control["knob"]
+            var knob_border: Control = control["knob_border"]
+            knob.position = home + clamped_displacement
+            knob_border.position = home + clamped_displacement
 
-            # Match Flutter's 5% dead zone and atan2 direction mapping.
-            if distance > travel * 0.05:
+            if distance > travel_distance * 0.05:
                 var heading_angle := atan2(displacement.y, displacement.x)
                 var heading := Vector3(cos(heading_angle), 0.0, sin(heading_angle)).normalized()
                 desired_direction = heading
-                if turbo_pad:
+                if bool(control["turbo"]):
                     turbo_joystick_direction = heading
                     turbo_joystick_active = true
                     turbo_active = true
                 else:
                     movement_joystick_direction = heading
                     movement_joystick_active = true
-        elif (event is InputEventScreenTouch and not event.pressed) or (event is InputEventMouseButton and not event.pressed):
-            active_touch = -1
-            knob.position = knob_home
-            knob_border.position = knob_home
-            if turbo_pad:
+        elif released:
+            control["active_touch"] = -1
+            var home: Vector2 = control["home"]
+            var knob: Control = control["knob"]
+            var knob_border: Control = control["knob_border"]
+            knob.position = home
+            knob_border.position = home
+            if bool(control["turbo"]):
                 turbo_joystick_active = false
                 turbo_active = false
             else:
                 movement_joystick_active = false
-        pad.accept_event()
-    )
+
+        joystick_controls[control_index] = control
+        get_viewport().set_input_as_handled()
+        return
+
 
 func _process(delta: float) -> void:
     if player == null or game_over:
