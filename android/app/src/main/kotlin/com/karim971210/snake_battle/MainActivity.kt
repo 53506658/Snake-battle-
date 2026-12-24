@@ -6,6 +6,17 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var pendingGodotResult: MethodChannel.Result? = null
+    private val godotRequestCode = 4821
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == godotRequestCode) {
+            pendingGodotResult?.success(null)
+            pendingGodotResult = null
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
@@ -35,8 +46,12 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_ad_allowed", call.argument<Boolean>("adAllowed") ?: false)
                             putExtra("battle_extra_lives", call.argument<Int>("extraLives") ?: 0)
                         }
-                        startActivity(intent)
-                        result.success(null)
+                        if (pendingGodotResult != null) {
+                            result.error("GODOT_ALREADY_RUNNING", "A Battle session is already active.", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingGodotResult = result
+                        startActivityForResult(intent, godotRequestCode)
                     } catch (error: Exception) {
                         result.error("GODOT_LAUNCH_FAILED", error.message, null)
                     }
