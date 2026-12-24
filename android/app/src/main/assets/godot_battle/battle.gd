@@ -13,6 +13,10 @@ var player: Node3D
 var player_segments: Array[int] = []
 var player_body_mesh: MeshInstance3D
 var player_dragon_visual: Node3D
+var wing_skeleton: Skeleton3D
+var wing_bones: Array[Dictionary] = []
+var wing_phase := 0.0
+var has_flight_animation := false
 var player_path: Array[Vector3] = []
 var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
@@ -537,25 +541,66 @@ func _player_dragon_model_for_id(dragon_id: String) -> String:
 
 func _play_dragon_animation(visual: Node3D) -> void:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
-    if animation_player == null:
-        return
-    var clips := animation_player.get_animation_list()
-    # GLB importers often prefix clip names (for example Armature|Walk).
-    # Match the motion name instead of requiring an exact clip-name match.
-    for motion in ["walk", "run", "fly", "swim", "move", "locomotion"]:
+    has_flight_animation = false
+    if animation_player != null:
+        var clips := animation_player.get_animation_list()
+        # Prefer an actual flight clip so the model's authored wing motion is used.
         for clip in clips:
-            if String(clip).to_lower().contains(motion):
+            var lower_name := String(clip).to_lower()
+            if lower_name.contains("fly") or lower_name.contains("flight"):
                 animation_player.play(clip)
                 animation_player.advance(0.0)
-                return
-    # Prefer a non-static animation over an arbitrary first clip.
-    for clip in clips:
-        var lower_name := String(clip).to_lower()
-        if lower_name.contains("idle") or lower_name.contains("breath"):
-            animation_player.play(clip)
-            return
-    if not clips.is_empty():
-        animation_player.play(clips[0])
+                has_flight_animation = true
+                break
+        if not has_flight_animation:
+            for motion in ["walk", "run", "swim", "move", "locomotion"]:
+                for clip in clips:
+                    if String(clip).to_lower().contains(motion):
+                        animation_player.play(clip)
+                        animation_player.advance(0.0)
+                        break
+                if animation_player.is_playing():
+                    break
+            if not animation_player.is_playing():
+                for clip in clips:
+                    var lower_name := String(clip).to_lower()
+                    if lower_name.contains("idle") or lower_name.contains("breath"):
+                        animation_player.play(clip)
+                        break
+                if not animation_player.is_playing() and not clips.is_empty():
+                    animation_player.play(clips[0])
+    _setup_procedural_wings(visual)
+
+func _setup_procedural_wings(visual: Node3D) -> void:
+    wing_skeleton = visual.find_child("*", "Skeleton3D", true, false) as Skeleton3D
+    wing_bones.clear()
+    if wing_skeleton == null:
+        return
+    for bone_index in range(wing_skeleton.get_bone_count()):
+        var bone_name := wing_skeleton.get_bone_name(bone_index).to_lower()
+        if bone_name.contains("wing") and (bone_name.contains("left") or bone_name.contains("right") or bone_name.ends_with("_l") or bone_name.ends_with("_r")):
+            wing_bones.append({
+                "index": bone_index,
+                "base": wing_skeleton.get_bone_pose_rotation(bone_index),
+                "side": -1.0 if (bone_name.contains("left") or bone_name.ends_with("_l")) else 1.0
+            })
+    if wing_bones.is_empty():
+        push_warning("[DRAGON_WINGS] No named wing bones found; using authored animation if available.")
+    else:
+        print("[DRAGON_WINGS] Procedural wing bones ready: ", wing_bones.size())
+
+func _animate_procedural_wings(delta: float) -> void:
+    if has_flight_animation or wing_skeleton == null or wing_bones.is_empty():
+        return
+    wing_phase = fposmod(wing_phase + delta * (TAU * (2.0 if turbo_active else 1.25)), TAU)
+    # Smooth, broad downstroke and a quicker recovery stroke.
+    var flap := sin(wing_phase) * 0.62
+    for wing_data in wing_bones:
+        var bone_index: int = wing_data["index"]
+        var base_rotation: Quaternion = wing_data["base"]
+        var side: float = wing_data["side"]
+        var flap_rotation := Quaternion(Vector3.RIGHT, flap * side)
+        wing_skeleton.set_bone_pose_rotation(bone_index, base_rotation * flap_rotation)
 
 func _add_player_segment() -> void:
     # Logical growth only. The visible body is one continuous procedural mesh.
@@ -1176,6 +1221,7 @@ func _process(delta: float) -> void:
     flame_cooldown = maxf(0.0, flame_cooldown - delta)
     revive_invulnerability = maxf(0.0, revive_invulnerability - delta)
     _update_player(delta)
+    _animate_procedural_wings(delta)
     _update_enemies(delta)
     _check_food()
     _check_enemy_combat()
