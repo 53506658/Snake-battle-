@@ -596,7 +596,7 @@ class _StartScreenState extends State<StartScreen> {
         child: Column(
           children: [
             SizedBox(
-              height: 50,
+              height: 40,
               width: double.infinity,
               child: _startingGame
                   ? const SizedBox.shrink()
@@ -1956,7 +1956,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
-          const adHeight = 50.0;
+          const adHeight = 40.0;
           final boardWidth = constraints.maxWidth;
           final boardTop = topSafeInset + adHeight;
           final boardHeight =
