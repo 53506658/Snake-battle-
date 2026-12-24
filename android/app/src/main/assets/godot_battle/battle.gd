@@ -58,6 +58,7 @@ const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/e
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
 var lives := 1
+var revive_invulnerability := 0.0
 var game_over := false
 
 func _ready() -> void:
@@ -1137,6 +1138,7 @@ func _process(delta: float) -> void:
     if player == null or game_over:
         return
     flame_cooldown = maxf(0.0, flame_cooldown - delta)
+    revive_invulnerability = maxf(0.0, revive_invulnerability - delta)
     _update_player(delta)
     _update_enemies(delta)
     _check_food()
@@ -1229,6 +1231,8 @@ func _check_food() -> void:
             _spawn_food()
 
 func _check_enemy_combat() -> void:
+    if revive_invulnerability > 0.0:
+        return
     for i in range(enemies.size() - 1, -1, -1):
         var enemy = enemies[i]
         var root: Node3D = enemy["root"]
@@ -1285,13 +1289,17 @@ func _respawn_player() -> void:
 
 func _save_battle_snapshot() -> void:
     var enemy_states: Array[Dictionary] = []
+    var saved_player_path: Array = []
+    for point in player_path:
+        saved_player_path.append([point.x, point.y, point.z])
     for enemy in enemies:
         var root: Node3D = enemy.get("root")
         if not is_instance_valid(root):
             continue
+        var enemy_direction: Vector3 = enemy.get("direction", Vector3.FORWARD)
         enemy_states.append({
             "position": [root.position.x, root.position.y, root.position.z],
-            "direction": [Vector3(enemy.get("direction", Vector3.FORWARD)).x, Vector3(enemy.get("direction", Vector3.FORWARD)).y, Vector3(enemy.get("direction", Vector3.FORWARD)).z],
+            "direction": [enemy_direction.x, enemy_direction.y, enemy_direction.z],
             "size": int(enemy.get("size", 5)),
             "roasted": bool(enemy.get("roasted", false)),
             "fire_cooldown": float(enemy.get("fire_cooldown", 1.0))
@@ -1304,6 +1312,8 @@ func _save_battle_snapshot() -> void:
         "score": score,
         "player_position": [player.position.x, player.position.y, player.position.z] if is_instance_valid(player) else [0.0, 0.0, 0.0],
         "segments": player_segments.size(),
+        "player_direction": [direction.x, direction.y, direction.z],
+        "player_path": saved_player_path,
         "enemies": enemy_states,
         "foods": food_positions
     }
@@ -1331,9 +1341,18 @@ func _restore_battle_snapshot() -> void:
     for i in range(segment_count):
         player_segments.append(i)
     score = int(snapshot.get("score", 0))
+    var direction_data: Array = snapshot.get("player_direction", [0.0, 0.0, -1.0])
+    if direction_data.size() >= 3:
+        direction = Vector3(float(direction_data[0]), float(direction_data[1]), float(direction_data[2])).normalized()
+        desired_direction = direction
     player_path.clear()
-    for i in range(180):
-        player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(i) * 0.12))
+    var saved_path: Array = snapshot.get("player_path", [])
+    for point in saved_path:
+        if point is Array and point.size() >= 3:
+            player_path.append(Vector3(float(point[0]), float(point[1]), float(point[2])))
+    if player_path.is_empty():
+        for i in range(180):
+            player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(i) * 0.12))
     for enemy in enemies:
         var root: Node3D = enemy.get("root")
         if is_instance_valid(root):
@@ -1368,6 +1387,7 @@ func _restore_battle_snapshot() -> void:
             foods.append(food)
     lives = 1
     extra_lives = 0
+    revive_invulnerability = 3.0
     DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
 
 func _show_game_over() -> void:
