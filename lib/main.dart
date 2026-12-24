@@ -3851,15 +3851,11 @@ class _BattleScreenState extends State<BattleScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_inBattle) return;
-    if (state == AppLifecycleState.resumed) {
-      _inBattle = false;
-      AdService.instance.setGameplayActive(false);
-      _showGameOverDialog();
-    } else if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
-      AdService.instance.setGameplayActive(true);
-    }
+    // Battle runs in a separate Android Activity. A normal app resume (for
+    // example after a notification) is not proof that the match has ended.
+    // Keep fullscreen ads disabled until MainActivity reports that Godot
+    // actually returned through its activity result.
+    if (_inBattle) AdService.instance.setGameplayActive(true);
   }
 
   @override
@@ -3887,6 +3883,13 @@ class _BattleScreenState extends State<BattleScreen>
         'adAllowed': adAllowed,
         'extraLives': extraLives,
       });
+      // MainActivity completes this call only after GodotApp has closed.
+      _inBattle = false;
+      AdService.instance.setGameplayActive(false);
+      if (mounted) {
+        setState(() => _launching = false);
+        await _showGameOverDialog();
+      }
     } on PlatformException catch (error) {
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
