@@ -23,6 +23,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
       'ca-app-pub-1727125738804934/8884599206';
 
   static const Duration _retryDelay = Duration(seconds: 30);
+  static const Duration _bannerLoadTimeout = Duration(seconds: 15);
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
   static const Duration _appOpenCacheDuration = Duration(hours: 4);
   static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
@@ -55,6 +56,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   RewardedAd? _noAdsRewardedAd;
   Completer<void>? _noAdsRewardedLoadCompleter;
   Timer? _bannerRetryTimer;
+  Timer? _bannerLoadTimeoutTimer;
+  BannerAd? _pendingBannerAd;
   Timer? _rewardedRetryTimer;
   Completer<void>? _rewardedLoadCompleter;
 
@@ -264,12 +267,24 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         request: const AdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (loadedAd) {
+            if (!identical(_pendingBannerAd, loadedAd) || _usingYandexBanner) {
+              unawaited(loadedAd.dispose());
+              return;
+            }
+            _bannerLoadTimeoutTimer?.cancel();
+            _pendingBannerAd = null;
             _isLoadingBanner = false;
             _bannerRetryTimer?.cancel();
             _bannerAd.value = loadedAd as BannerAd;
             debugPrint('AdMob banner loaded successfully.');
           },
           onAdFailedToLoad: (failedAd, error) {
+            if (!identical(_pendingBannerAd, failedAd)) {
+              unawaited(failedAd.dispose());
+              return;
+            }
+            _bannerLoadTimeoutTimer?.cancel();
+            _pendingBannerAd = null;
             _isLoadingBanner = false;
             debugPrint('AdMob banner failed to load: $error; switching to Yandex fallback.');
             unawaited(failedAd.dispose());
@@ -277,15 +292,34 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
           },
         ),
       );
+      _pendingBannerAd = ad;
+      _bannerLoadTimeoutTimer?.cancel();
+      _bannerLoadTimeoutTimer = Timer(_bannerLoadTimeout, () {
+        if (!identical(_pendingBannerAd, ad)) return;
+        _pendingBannerAd = null;
+        _isLoadingBanner = false;
+        debugPrint('AdMob banner timed out after $_bannerLoadTimeout; switching to Yandex fallback.');
+        unawaited(ad.dispose());
+        _activateYandexBannerFallback(context);
+      });
       await ad.load();
     } catch (error, stackTrace) {
+      _bannerLoadTimeoutTimer?.cancel();
+      final pending = _pendingBannerAd;
+      _pendingBannerAd = null;
       _isLoadingBanner = false;
+      if (pending != null) unawaited(pending.dispose());
       debugPrint('AdMob banner request failed: $error\\n$stackTrace; switching to Yandex fallback.');
       _activateYandexBannerFallback(context);
     }
   }
 
   void _activateYandexBannerFallback(BuildContext context) {
+    _bannerLoadTimeoutTimer?.cancel();
+    _isLoadingBanner = false;
+    final pending = _pendingBannerAd;
+    _pendingBannerAd = null;
+    if (pending != null) unawaited(pending.dispose());
     if (!context.mounted) return;
     if (!_usingYandexBanner) {
       _usingYandexBanner = true;
@@ -583,13 +617,17 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     _appOpenRetryTimer?.cancel();
     _appOpenDeadlineTimer?.cancel();
     _bannerRetryTimer?.cancel();
+    _bannerLoadTimeoutTimer?.cancel();
     _rewardedRetryTimer?.cancel();
     final banner = _bannerAd.value;
+    final pendingBanner = _pendingBannerAd;
+    _pendingBannerAd = null;
     _bannerAd.value = null;
     _bannerAd.dispose();
     _bannerFallbackVersion.dispose();
     _yandexFallback.dispose();
     if (banner != null) unawaited(banner.dispose());
+    if (pendingBanner != null) unawaited(pendingBanner.dispose());
     final rewarded = _rewardedAd;
     _rewardedAd = null;
     if (rewarded != null) unawaited(rewarded.dispose());
