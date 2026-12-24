@@ -909,8 +909,9 @@ func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, 
     if not is_instance_valid(body) or path.size() < 2:
         return
     var samples: Array[Vector3] = []
-    var spacing := 0.20
-    var target_distance := 0.10
+    # Dense path samples keep the long body visibly curved through turns.
+    var spacing := 0.12
+    var target_distance := 0.06
     var travelled := 0.0
     for i in range(1, path.size()):
         var from_point: Vector3 = path[i - 1]
@@ -926,7 +927,7 @@ func _update_dragon_body(body: MeshInstance3D, path: Array, body_length: float, 
     if samples.size() < 2:
         return
 
-    const SIDES := 10
+    const SIDES := 12
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var indices := PackedInt32Array()
@@ -1357,9 +1358,11 @@ func _update_player(delta: float) -> void:
     if player_dragon_visual:
         var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
         player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
-        # Make banking, pitch and wing-flight body motion clearly visible on mobile.
-        var bank_target := -turn_amount * 0.52
-        var pitch_target := sin(player_motion_time * 2.0) * 0.075
+        # Keep the animated head/wing rig mostly level. The long body is a
+        # separate trail mesh and bends along player_path instead of rolling
+        # together with the head as one rigid block.
+        var bank_target := -turn_amount * 0.14
+        var pitch_target := sin(player_motion_time * 2.0) * 0.035
         player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank_target, 1.0 - exp(-8.0 * delta))
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch_target, 1.0 - exp(-5.0 * delta))
         player_dragon_visual.position.y = 0.14 + sin(player_motion_time * 2.4) * 0.20
