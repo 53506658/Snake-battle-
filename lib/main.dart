@@ -327,6 +327,20 @@ class BattleWorldPack {
   final Color color;
   const BattleWorldPack({required this.id, required this.name, required this.description, required this.preview, required this.price, required this.icon, required this.color});
 }
+Color _bannerBackgroundColor(String backgroundId) {
+  switch (backgroundId) {
+    case 'forest': return Colors.green.shade900;
+    case 'desert': return Colors.orange.shade900;
+    case 'city': return Colors.blueGrey.shade900;
+    case 'night': return Colors.indigo.shade900;
+    case 'space': return Colors.purple.shade900;
+    case 'ocean': return Colors.blue.shade900;
+    case 'volcano': return Colors.red.shade900;
+    case 'iceworld': return Colors.cyan.shade900;
+    default: return Colors.teal.shade900;
+  }
+}
+
 class GameSettings {
   static int totalPoints = 0;
   static int coins = 0;
@@ -595,7 +609,8 @@ class _StartScreenState extends State<StartScreen> {
         ),
         child: Column(
           children: [
-            SizedBox(
+            Container(
+              color: _bannerBackgroundColor(GameSettings.currentBackground),
               height: 40,
               width: double.infinity,
               child: _startingGame
@@ -2356,6 +2371,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                   alignment: Alignment.center,
                   children: [
                     Positioned.fill(
+                      child: ColoredBox(color: _getBackgroundColor()),
+                    ),
+                    Positioned.fill(
                       child: AdService.instance.buildBannerAd(context),
                     ),
                   ],
@@ -2548,28 +2566,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   double _wrapCoordinate(double coordinate, double extent) =>
       (coordinate % extent + extent) % extent;
 
-  Color _getBackgroundColor() {
-    switch (GameSettings.currentBackground) {
-      case 'forest':
-        return Colors.green.shade900;
-      case 'desert':
-        return Colors.orange.shade900;
-      case 'city':
-        return Colors.blueGrey.shade900;
-      case 'night':
-        return Colors.indigo.shade900;
-      case 'space':
-        return Colors.purple.shade900;
-      case 'ocean':
-        return Colors.blue.shade900;
-      case 'volcano':
-        return Colors.red.shade900;
-      case 'iceworld':
-        return Colors.cyan.shade900;
-      default:
-        return Colors.teal.shade900;
-    }
-  }
+  Color _getBackgroundColor() =>
+      _bannerBackgroundColor(GameSettings.currentBackground);
 }
 
 class GamePainter extends CustomPainter {
@@ -3942,10 +3940,9 @@ class _BattleScreenState extends State<BattleScreen>
           SafeArea(
             child: Column(
               children: [
-                SizedBox(
-                  // Yandex's native banner format requires 50 dp minimum;
-                  // AdMob keeps its own requested 40 dp creative centered here.
-                  height: 50,
+                Container(
+                  color: _bannerBackgroundColor(GameSettings.currentBackground),
+                  height: 40,
                   width: double.infinity,
                   child: AdService.instance.buildBannerAd(context),
                 ),
