@@ -641,7 +641,7 @@ func _play_dragon_animation(visual: Node3D) -> void:
             if lower_name.contains("fly") or lower_name.contains("flight"):
                 var flight_animation := animation_player.get_animation(clip)
                 if flight_animation != null:
-                    flight_animation.loop_mode = Animation.LOOP
+                    flight_animation.loop_mode = Animation.LOOP_LINEAR
                 animation_player.play(clip)
                 animation_player.advance(0.0)
                 player_has_flight_clip = true
@@ -652,7 +652,7 @@ func _play_dragon_animation(visual: Node3D) -> void:
                     if String(clip).to_lower().contains(motion):
                         var motion_animation := animation_player.get_animation(clip)
                         if motion_animation != null:
-                            motion_animation.loop_mode = Animation.LOOP
+                            motion_animation.loop_mode = Animation.LOOP_LINEAR
                         animation_player.play(clip)
                         animation_player.advance(0.0)
                         break
@@ -664,13 +664,13 @@ func _play_dragon_animation(visual: Node3D) -> void:
                     if lower_name.contains("idle") or lower_name.contains("breath"):
                         var idle_animation := animation_player.get_animation(clip)
                         if idle_animation != null:
-                            idle_animation.loop_mode = Animation.LOOP
+                            idle_animation.loop_mode = Animation.LOOP_LINEAR
                         animation_player.play(clip)
                         break
                 if not animation_player.is_playing() and not clips.is_empty():
                     var first_animation := animation_player.get_animation(clips[0])
                     if first_animation != null:
-                        first_animation.loop_mode = Animation.LOOP
+                        first_animation.loop_mode = Animation.LOOP_LINEAR
                     animation_player.play(clips[0])
     # Enemy dragons must not overwrite the player's wing-animation state.
     if is_player_visual:
