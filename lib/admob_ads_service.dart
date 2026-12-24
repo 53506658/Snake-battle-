@@ -263,7 +263,10 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
 
       final ad = BannerAd(
         adUnitId: bannerAdUnitId,
-        size: AdSize.banner,
+        size: AdSize(
+          width: MediaQuery.sizeOf(context).width.truncate(),
+          height: 40,
+        ),
         request: const AdRequest(),
         listener: BannerAdListener(
           onAdLoaded: (loadedAd) {
