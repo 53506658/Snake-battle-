@@ -15,7 +15,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
-import java.util.concurrent.atomic.AtomicBoolean
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -30,7 +29,6 @@ class GodotApp : GodotActivity() {
     private var transitionOverlay: ImageView? = null
     private val transitionHandler = Handler(Looper.getMainLooper())
     private var transitionStartedAt = 0L
-    private var transitionCheckRunning = false
     private val transitionCheck = object : Runnable {
         override fun run() {
             checkForRenderedBattleFrame()
@@ -105,7 +103,6 @@ class GodotApp : GodotActivity() {
             overlay.bringToFront()
             transitionOverlay = overlay
             transitionStartedAt = android.os.SystemClock.elapsedRealtime()
-            transitionCheckRunning = true
             transitionHandler.postDelayed(transitionCheck, 180L)
         } catch (error: Exception) {
             Log.w("GodotApp", "Could not show battle transition background", error)
@@ -114,7 +111,6 @@ class GodotApp : GodotActivity() {
 
     private fun checkForRenderedBattleFrame() {
         val overlay = transitionOverlay ?: run {
-            transitionCheckRunning = false
             return
         }
         val elapsed = android.os.SystemClock.elapsedRealtime() - transitionStartedAt
@@ -134,9 +130,7 @@ class GodotApp : GodotActivity() {
             transitionHandler.postDelayed(transitionCheck, 180L)
             return
         }
-        val width = minOf(surface.width, 160)
-        val height = minOf(surface.height, 160)
-        val sample = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val sample = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
         try {
             PixelCopy.request(surface, sample, { result ->
                 if (result == PixelCopy.SUCCESS && containsRenderedScene(sample)) {
@@ -182,7 +176,6 @@ class GodotApp : GodotActivity() {
     }
 
     private fun removeBattleTransitionBackground() {
-        transitionCheckRunning = false
         transitionHandler.removeCallbacks(transitionCheck)
         val overlay = transitionOverlay ?: return
         transitionOverlay = null
