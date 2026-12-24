@@ -22,6 +22,8 @@ var foods: Array[Node3D] = []
 var enemies: Array[Dictionary] = []
 var direction := Vector3.FORWARD
 var desired_direction := Vector3.FORWARD
+var previous_direction := Vector3.FORWARD
+var player_motion_time := 0.0
 var movement_joystick_direction := Vector3.ZERO
 var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
@@ -147,15 +149,50 @@ func _build_world() -> void:
     environment.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.12, 0.24, 0.38)
-    sky_material.sky_horizon_color = Color(0.62, 0.72, 0.78)
-    sky_material.ground_bottom_color = Color(0.07, 0.09, 0.08)
-    sky_material.ground_horizon_color = Color(0.35, 0.40, 0.36)
+    # Give each arena a distinct atmospheric backdrop instead of one generic sky.
+    match selected_world_id:
+        "snowy_mountains":
+            sky_material.sky_top_color = Color(0.20, 0.34, 0.52)
+            sky_material.sky_horizon_color = Color(0.76, 0.84, 0.91)
+            sky_material.ground_bottom_color = Color(0.48, 0.57, 0.65)
+            sky_material.ground_horizon_color = Color(0.70, 0.77, 0.82)
+            environment.ambient_light_color = Color(0.68, 0.78, 0.92)
+            environment.fog_light_color = Color(0.68, 0.78, 0.88)
+        "desert", "farm_village":
+            sky_material.sky_top_color = Color(0.38, 0.48, 0.66)
+            sky_material.sky_horizon_color = Color(0.92, 0.68, 0.42)
+            sky_material.ground_bottom_color = Color(0.28, 0.22, 0.16)
+            sky_material.ground_horizon_color = Color(0.70, 0.49, 0.30)
+            environment.ambient_light_color = Color(0.88, 0.72, 0.54)
+            environment.fog_light_color = Color(0.72, 0.55, 0.37)
+        "river_waterfall", "brazilian_wetlands", "tropical_forest":
+            sky_material.sky_top_color = Color(0.08, 0.25, 0.36)
+            sky_material.sky_horizon_color = Color(0.52, 0.70, 0.66)
+            sky_material.ground_bottom_color = Color(0.06, 0.12, 0.10)
+            sky_material.ground_horizon_color = Color(0.24, 0.39, 0.29)
+            environment.ambient_light_color = Color(0.58, 0.74, 0.66)
+            environment.fog_light_color = Color(0.38, 0.55, 0.46)
+        "bridges_dam", "railway_tunnel":
+            sky_material.sky_top_color = Color(0.16, 0.22, 0.31)
+            sky_material.sky_horizon_color = Color(0.58, 0.60, 0.57)
+            sky_material.ground_bottom_color = Color(0.10, 0.11, 0.12)
+            sky_material.ground_horizon_color = Color(0.34, 0.36, 0.35)
+            environment.ambient_light_color = Color(0.66, 0.69, 0.70)
+            environment.fog_light_color = Color(0.42, 0.46, 0.48)
+        _:
+            sky_material.sky_top_color = Color(0.12, 0.24, 0.38)
+            sky_material.sky_horizon_color = Color(0.62, 0.72, 0.78)
+            sky_material.ground_bottom_color = Color(0.07, 0.09, 0.08)
+            sky_material.ground_horizon_color = Color(0.35, 0.40, 0.36)
+            environment.ambient_light_color = Color(0.62, 0.68, 0.76)
+            environment.fog_light_color = Color(0.48, 0.58, 0.62)
     sky.sky_material = sky_material
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.62, 0.68, 0.76)
-    environment.ambient_light_energy = 0.85
+    environment.ambient_light_energy = 0.90
+    environment.fog_enabled = true
+    environment.fog_density = 0.0035
+    environment.fog_sky_affect = 0.35
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
@@ -1238,17 +1275,24 @@ func _update_player(delta: float) -> void:
     )
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    var steering_blend := 1.0 - exp(-20.0 * delta)
+    var steering_blend := 1.0 - exp(-12.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.2 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
     player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
     var target_yaw := atan2(-direction.x, -direction.z)
-    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-18.0 * delta))
+    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-10.0 * delta))
+    player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
+    var turn_amount := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
+    previous_direction = direction
     if player_dragon_visual:
         var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
         player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
+        # A subtle banking turn and breathing flight motion make the dragon feel alive.
+        var bank_target := -turn_amount * 0.24
+        player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank_target, 1.0 - exp(-7.0 * delta))
+        player_dragon_visual.position.y = 0.12 + sin(player_motion_time * 2.0) * 0.10
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
@@ -1518,9 +1562,12 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
 
 func _update_camera(delta: float) -> void:
-    var target := player.position + Vector3(0, 21, 9.5)
-    camera.position = camera.position.lerp(target, minf(1.0, delta * 3.5))
-    camera.look_at(player.position, Vector3.UP)
+    # Stay behind the dragon's current heading, so turns remain readable on screen.
+    var follow_offset := -direction.normalized() * 10.5 + Vector3(0, 21.5, 0)
+    var target := player.position + follow_offset
+    camera.position = camera.position.lerp(target, 1.0 - exp(-3.8 * delta))
+    var look_target := player.position + direction.normalized() * 2.2 + Vector3(0, 0.7, 0)
+    camera.look_at(look_target, Vector3.UP)
 
 
 func _read_launch_options() -> void:
