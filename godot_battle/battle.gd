@@ -302,6 +302,10 @@ func _terrain_height(x: float, z: float) -> float:
     # Periodic, low rolling terrain keeps the wrap seam visually continuous.
     return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 0.20
 
+func _flight_height_at(x: float, z: float) -> float:
+    # Flight altitude is measured above the local terrain, not world Y=0.
+    return _terrain_height(x, z) + FLIGHT_ALTITUDE
+
 func _create_terrain_mesh() -> ArrayMesh:
     var surface := SurfaceTool.new()
     surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1666,7 +1670,7 @@ func _on_land_pressed() -> void:
         print("[DRAGON_FLIGHT] Landing armed; move either joystick forward to dive.")
 
 func _on_takeoff_pressed() -> void:
-    if flight_state != DragonFlightState.FLYING:
+    if flight_state == DragonFlightState.GROUNDED or flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.LANDING_ARMED:
         flight_state = DragonFlightState.TAKING_OFF
         print("[DRAGON_FLIGHT] Takeoff requested; landing cancelled.")
 
@@ -1711,7 +1715,8 @@ func _update_landing_pose(delta: float) -> void:
     var blend := 1.0 - exp(-7.0 * delta)
     var extend := 0.0
     if flight_state == DragonFlightState.DESCENDING:
-        extend = clampf(1.0 - player.position.y / 3.2, 0.0, 1.0)
+        var ground_y := _terrain_height(player.position.x, player.position.z)
+        extend = clampf(1.0 - (player.position.y - ground_y) / 3.2, 0.0, 1.0)
     elif flight_state == DragonFlightState.GROUNDED:
         extend = 1.0
     for leg in player_leg_bones:
@@ -1770,11 +1775,12 @@ func _update_player(delta: float) -> void:
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
-            player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 4.0)
+            player.position.y = move_toward(player.position.y, _flight_height_at(player.position.x, player.position.z), delta * 4.0)
         DragonFlightState.DESCENDING:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
-            player.position.y = move_toward(player.position.y, player_ground_height + 0.48, delta * 2.65)
-            if player.position.y <= player_ground_height + 0.58:
+            # Descend continuously to the terrain; only snap the final few centimetres.
+            player.position.y = move_toward(player.position.y, player_ground_height, delta * 2.65)
+            if player.position.y <= player_ground_height + 0.06:
                 player.position.y = player_ground_height
                 flight_state = DragonFlightState.GROUNDED
                 _play_player_motion_clip(player_ground_clip)
@@ -1783,9 +1789,10 @@ func _update_player(delta: float) -> void:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = player_ground_height
         DragonFlightState.TAKING_OFF:
-            player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 5.2)
-            if player.position.y >= FLIGHT_ALTITUDE - 0.08:
-                player.position.y = FLIGHT_ALTITUDE
+            var takeoff_height := _flight_height_at(player.position.x, player.position.z)
+            player.position.y = move_toward(player.position.y, takeoff_height, delta * 5.2)
+            if player.position.y >= takeoff_height - 0.08:
+                player.position.y = takeoff_height
                 flight_state = DragonFlightState.FLYING
                 _play_player_motion_clip(player_flight_clip)
                 print("[DRAGON_FLIGHT] Takeoff complete.")
@@ -1815,7 +1822,8 @@ func _update_player(delta: float) -> void:
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
         if flight_state == DragonFlightState.DESCENDING:
-            var progress := clampf(1.0 - player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0)
+            var ground_y := _terrain_height(player.position.x, player.position.z)
+            var progress := clampf(1.0 - (player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
             pitch = -0.20 - progress * 0.18
             bob = sin(player_motion_time * 7.0) * 0.035
         elif flight_state == DragonFlightState.GROUNDED:
@@ -1978,7 +1986,7 @@ func _spawn_enemy() -> void:
 
 func _respawn_player() -> void:
     player.position = _random_world_position()
-    player.position.y = FLIGHT_ALTITUDE
+    player.position.y = _flight_height_at(player.position.x, player.position.z)
     flight_state = DragonFlightState.FLYING
     player_path.clear()
     for j in range(120):
@@ -2166,9 +2174,13 @@ func _update_camera(delta: float) -> void:
     if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
         camera_height = 15.5
     elif flight_state == DragonFlightState.DESCENDING:
-        camera_height = lerpf(15.5, 10.5, clampf(1.0 - player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0))
+        var ground_y := _terrain_height(player.position.x, player.position.z)
+        var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
+        camera_height = lerpf(10.5, 15.5, altitude_progress)
     elif flight_state == DragonFlightState.TAKING_OFF:
-        camera_height = lerpf(10.5, 15.5, clampf(player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0))
+        var ground_y := _terrain_height(player.position.x, player.position.z)
+        var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
+        camera_height = lerpf(10.5, 15.5, altitude_progress)
     var follow_offset := Vector3(0.0, camera_height, 13.0)
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
