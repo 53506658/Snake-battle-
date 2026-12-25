@@ -3992,13 +3992,11 @@ class _BattleScreenState extends State<BattleScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          ColoredBox(color: world.color),
-          Image.asset(
-            world.preview,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => ColoredBox(color: world.color),
-          ),
-          const ColoredBox(color: Color(0x55000710)),
+          // Battle uses its own arena color and preview only. Snake store
+          // backgrounds (assets/background/1.jpg ... 6.jpg) never paint this
+          // screen, preventing the selected Snake background from bleeding
+          // underneath or overlapping the Battle menu.
+          ColoredBox(color: const Color(0xFF07111F)),
           SafeArea(
             child: Column(
               children: [
@@ -4028,6 +4026,24 @@ class _BattleScreenState extends State<BattleScreen>
                     ),
                     const SizedBox(width: 48),
                   ],
+                ),
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      height: 150,
+                      width: double.infinity,
+                      color: world.color,
+                      child: Image.asset(
+                        world.preview,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            Center(child: Icon(world.icon, color: Colors.white, size: 64)),
+                      ),
+                    ),
+                  ),
                 ),
                 const Spacer(),
                 const Icon(Icons.local_fire_department,
