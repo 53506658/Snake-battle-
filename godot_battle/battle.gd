@@ -7,6 +7,9 @@ const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 14.0
 const FLAME_RANGE := 6.5
 const FLAME_COOLDOWN := 3.6
+const FLIGHT_ALTITUDE := 7.0
+const GROUND_DRAGON_SPEED := 7.2
+enum DragonFlightState { FLYING, LANDING_ARMED, DESCENDING, GROUNDED, TAKING_OFF }
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
@@ -30,6 +33,12 @@ var movement_joystick_active := false
 var turbo_joystick_active := false
 var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
+var flight_state: DragonFlightState = DragonFlightState.FLYING
+var player_ground_height := 0.0
+var player_leg_bones: Array[Dictionary] = []
+var player_animation_player: AnimationPlayer
+var player_flight_clip := ""
+var player_ground_clip := ""
 var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
@@ -622,10 +631,13 @@ func _build_player() -> void:
     player = Node3D.new()
     player.name = "PlayerDragon"
     add_child(player)
-    player.position = Vector3.ZERO
+    player.position = Vector3(0.0, FLIGHT_ALTITUDE, 0.0)
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
+        player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+        _cache_player_motion_clips()
+        _collect_player_leg_bones()
     if player_dragon_visual != null and selected_dragon_id == "wyvern":
         # Only the starter Wyvern receives the Emerald tint. Purchased dragon
         # packs retain their authored colors, independent of Snake skin selection.
@@ -638,7 +650,7 @@ func _build_player() -> void:
         _add_player_segment()
     player_path.clear()
     for i in range(180):
-        player_path.append(Vector3(0, 0.48, float(i) * 0.12))
+        player_path.append(Vector3(0, FLIGHT_ALTITUDE + 0.48, float(i) * 0.12))
     if player_dragon_visual != null:
         # Keep the animated head and wings from the imported dragon, but replace
         # its rigid, root-rotating body segments with a body that follows the
@@ -789,9 +801,21 @@ func _setup_procedural_wings(visual: Node3D) -> void:
 func _animate_procedural_wings(delta: float) -> void:
     if has_flight_animation or wing_skeleton == null or wing_bones.is_empty():
         return
-    wing_phase = fposmod(wing_phase + delta * (TAU * (2.0 if turbo_active else 1.25)), TAU)
-    # Smooth, broad downstroke and a quicker recovery stroke.
-    var flap := sin(wing_phase) * 0.62
+    var rate := 1.25
+    var strength := 0.62
+    if flight_state == DragonFlightState.DESCENDING:
+        rate = 2.8
+        strength = 0.78
+    elif flight_state == DragonFlightState.GROUNDED:
+        rate = 0.35
+        strength = 0.18
+    elif flight_state == DragonFlightState.TAKING_OFF:
+        rate = 3.0
+        strength = 0.82
+    elif turbo_active:
+        rate = 2.0
+    wing_phase = fposmod(wing_phase + delta * TAU * rate, TAU)
+    var flap := sin(wing_phase) * strength
     for wing_data in wing_bones:
         var bone_index: int = wing_data["index"]
         var base_rotation: Quaternion = wing_data["base"]
@@ -976,8 +1000,7 @@ func _build_hud() -> void:
     _make_joystick(panel, false)
     _make_joystick(panel, true)
     _make_flame_button(panel)
-    # Flight mode controls are visual placeholders for now; input behavior
-    # will be connected after the landing/takeoff control design is finalized.
+    # Flight controls remain beside their corresponding movement circles.
     _make_flight_mode_button(
         panel,
         "TakeOffButton",
@@ -1090,7 +1113,10 @@ func _make_flight_mode_button(
     button.add_theme_stylebox_override("pressed", pressed)
 
     parent.add_child(button)
-    # Intentionally no pressed signal yet: the user will define the behavior.
+    if button_name == "LandButton":
+        button.pressed.connect(_on_land_pressed)
+    elif button_name == "TakeOffButton":
+        button.pressed.connect(_on_takeoff_pressed)
 
 func _get_dragon_body_color(node: Node) -> Color:
     var stack: Array[Node] = [node]
@@ -1516,7 +1542,6 @@ func _input(event: InputEvent) -> void:
     var pressed := false
     var moved := false
     var released := false
-
     if event is InputEventScreenTouch:
         touch_index = event.index
         event_position = event.position
@@ -1537,20 +1562,16 @@ func _input(event: InputEvent) -> void:
         moved = true
     else:
         return
-
     for control_index in range(joystick_controls.size()):
         var control: Dictionary = joystick_controls[control_index]
         var pad: Control = control["pad"]
         var local_position: Vector2 = pad.get_global_transform_with_canvas().affine_inverse() * event_position
         var active_touch := int(control["active_touch"])
-
         if pressed and active_touch == -1 and Rect2(Vector2.ZERO, pad.size).has_point(local_position):
             active_touch = touch_index
             control["active_touch"] = active_touch
-
         if active_touch != touch_index:
             continue
-
         if pressed or moved:
             var center := Vector2(pad.size.x * 0.5, pad.size.y * 0.5)
             var displacement := local_position - center
@@ -1565,18 +1586,19 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home + clamped_displacement
             knob_border.position = home + clamped_displacement
-
+            var heading := Vector3.ZERO
             if distance > travel_distance * 0.05:
-                var heading_angle := atan2(displacement.y, displacement.x)
-                var heading := Vector3(cos(heading_angle), 0.0, sin(heading_angle)).normalized()
-                desired_direction = heading
-                if bool(control["turbo"]):
-                    turbo_joystick_direction = heading
-                    turbo_joystick_active = true
-                    turbo_active = true
-                else:
-                    movement_joystick_direction = heading
-                    movement_joystick_active = true
+                # Up on screen maps to forward (-Z); both pads can steer together.
+                var angle := atan2(displacement.y, displacement.x)
+                heading = Vector3(cos(angle), 0.0, sin(angle)).normalized()
+            if bool(control["turbo"]):
+                turbo_joystick_direction = heading
+                turbo_joystick_active = heading.length_squared() > 0.0
+                turbo_active = turbo_joystick_active
+            else:
+                movement_joystick_direction = heading
+                movement_joystick_active = heading.length_squared() > 0.0
+            _refresh_combined_joystick_direction()
         elif released:
             control["active_touch"] = -1
             var home: Vector2 = control["home"]
@@ -1586,14 +1608,87 @@ func _input(event: InputEvent) -> void:
             knob_border.position = home
             if bool(control["turbo"]):
                 turbo_joystick_active = false
+                turbo_joystick_direction = Vector3.ZERO
                 turbo_active = false
             else:
                 movement_joystick_active = false
-
+                movement_joystick_direction = Vector3.ZERO
+            _refresh_combined_joystick_direction()
         joystick_controls[control_index] = control
         get_viewport().set_input_as_handled()
-        return
 
+func _refresh_combined_joystick_direction() -> void:
+    var combined := Vector3.ZERO
+    if movement_joystick_active:
+        combined += movement_joystick_direction
+    if turbo_joystick_active:
+        combined += turbo_joystick_direction
+    if combined.length_squared() > 0.001:
+        desired_direction = combined.normalized()
+
+func _on_land_pressed() -> void:
+    if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.TAKING_OFF:
+        flight_state = DragonFlightState.LANDING_ARMED
+        print("[DRAGON_FLIGHT] Landing armed; move either joystick forward to dive.")
+
+func _on_takeoff_pressed() -> void:
+    if flight_state != DragonFlightState.FLYING:
+        flight_state = DragonFlightState.TAKING_OFF
+        print("[DRAGON_FLIGHT] Takeoff requested; landing cancelled.")
+
+func _cache_player_motion_clips() -> void:
+    if not is_instance_valid(player_animation_player):
+        return
+    for clip in player_animation_player.get_animation_list():
+        var clip_name := String(clip).to_lower()
+        if player_flight_clip.is_empty() and (clip_name.contains("fly") or clip_name.contains("flight")):
+            player_flight_clip = String(clip)
+        if player_ground_clip.is_empty() and (clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("idle")):
+            player_ground_clip = String(clip)
+    _play_player_motion_clip(player_flight_clip)
+
+func _play_player_motion_clip(clip_name: String) -> void:
+    if not is_instance_valid(player_animation_player) or clip_name.is_empty():
+        return
+    if player_animation_player.current_animation == clip_name and player_animation_player.is_playing():
+        return
+    var animation := player_animation_player.get_animation(clip_name)
+    if animation != null:
+        animation.loop_mode = Animation.LOOP_LINEAR
+        player_animation_player.play(clip_name)
+
+func _collect_player_leg_bones() -> void:
+    player_leg_bones.clear()
+    if player_dragon_visual == null:
+        return
+    var skeleton_nodes := player_dragon_visual.find_children("*", "Skeleton3D", true, false)
+    if skeleton_nodes.is_empty():
+        return
+    var skeleton := skeleton_nodes[0] as Skeleton3D
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        if bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh"):
+            player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": -1.0 if bone_name.contains("left") or bone_name.ends_with("_l") else 1.0})
+    print("[DRAGON_LANDING] Leg pose bones detected: ", player_leg_bones.size())
+
+func _update_landing_pose(delta: float) -> void:
+    if player_leg_bones.is_empty():
+        return
+    var blend := 1.0 - exp(-7.0 * delta)
+    var extend := 0.0
+    if flight_state == DragonFlightState.DESCENDING:
+        extend = clampf(1.0 - player.position.y / 3.2, 0.0, 1.0)
+    elif flight_state == DragonFlightState.GROUNDED:
+        extend = 1.0
+    for leg in player_leg_bones:
+        var skeleton := leg["skeleton"] as Skeleton3D
+        if not is_instance_valid(skeleton):
+            continue
+        var index := int(leg["index"])
+        var base: Quaternion = leg["base"]
+        var side := float(leg["side"])
+        var target := base * Quaternion(Vector3.RIGHT, -0.62 * extend * side)
+        skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, blend))
 
 func _process(delta: float) -> void:
     if player == null or game_over:
@@ -1609,48 +1704,83 @@ func _process(delta: float) -> void:
     _update_hud()
 
 func _update_player(delta: float) -> void:
-    var keyboard := Vector2(
-        Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
-        Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
-    )
+    var keyboard := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
+    var input_active := movement_joystick_active or turbo_joystick_active or keyboard.length() > 0.08
+    var forward := Vector3(-sin(player.rotation.y), 0.0, -cos(player.rotation.y)).normalized()
+    if flight_state == DragonFlightState.LANDING_ARMED and input_active and desired_direction.dot(forward) > 0.62:
+        flight_state = DragonFlightState.DESCENDING
+        print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
+
     var steering_blend := 1.0 - exp(-12.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.2 if turbo_active else 1.0
-    player.position += direction * PLAYER_SPEED * speed_multiplier * delta
-    # Seamless world wrap: no invisible wall or forced turn at the arena edge.
-    var wrap_offset := Vector3.ZERO
+    var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
+    if flight_state == DragonFlightState.GROUNDED:
+        speed_multiplier = 1.0
+    player.position += direction * speed * speed_multiplier * delta
+
+    match flight_state:
+        DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
+            player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 4.0)
+        DragonFlightState.DESCENDING:
+            player.position.y = move_toward(player.position.y, player_ground_height + 0.48, delta * 2.65)
+            if player.position.y <= player_ground_height + 0.58:
+                player.position.y = player_ground_height
+                flight_state = DragonFlightState.GROUNDED
+                _play_player_motion_clip(player_ground_clip)
+                print("[DRAGON_FLIGHT] Ground contact; walking controls active.")
+        DragonFlightState.GROUNDED:
+            player.position.y = player_ground_height
+        DragonFlightState.TAKING_OFF:
+            player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 5.2)
+            if player.position.y >= FLIGHT_ALTITUDE - 0.08:
+                player.position.y = FLIGHT_ALTITUDE
+                flight_state = DragonFlightState.FLYING
+                _play_player_motion_clip(player_flight_clip)
+                print("[DRAGON_FLIGHT] Takeoff complete.")
+
+    var wrap := Vector3.ZERO
     if player.position.x > WORLD_SIZE:
-        wrap_offset.x = -WORLD_SIZE * 2.0
+        wrap.x = -WORLD_SIZE * 2.0
     elif player.position.x < -WORLD_SIZE:
-        wrap_offset.x = WORLD_SIZE * 2.0
+        wrap.x = WORLD_SIZE * 2.0
     if player.position.z > WORLD_SIZE:
-        wrap_offset.z = -WORLD_SIZE * 2.0
+        wrap.z = -WORLD_SIZE * 2.0
     elif player.position.z < -WORLD_SIZE:
-        wrap_offset.z = WORLD_SIZE * 2.0
-    if wrap_offset != Vector3.ZERO:
-        player.position += wrap_offset
-        for path_index in range(player_path.size()):
-            player_path[path_index] += wrap_offset
-    var target_yaw := atan2(-direction.x, -direction.z)
-    player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-10.0 * delta))
+        wrap.z = WORLD_SIZE * 2.0
+    if wrap != Vector3.ZERO:
+        player.position += wrap
+        for i in range(player_path.size()):
+            player_path[i] += wrap
+
+    var yaw := atan2(-direction.x, -direction.z)
+    player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
     player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
-    var turn_amount := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
+    var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
     previous_direction = direction
     if player_dragon_visual:
-        # Keep the head/wing rig at a fixed proportion. Growth belongs to
-        # the independently generated body trail, never a stretched rigid GLB.
         player_dragon_visual.scale = Vector3.ONE * 1.50
-        # Keep the animated head/wing rig mostly level. The long body is a
-        # separate trail mesh and bends along player_path instead of rolling
-        # together with the head as one rigid block.
-        var bank_target := -turn_amount * 0.14
-        var pitch_target := sin(player_motion_time * 2.0) * 0.035
-        player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank_target, 1.0 - exp(-8.0 * delta))
-        player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch_target, 1.0 - exp(-5.0 * delta))
-        player_dragon_visual.position.y = 0.14 + sin(player_motion_time * 2.4) * 0.20
-    player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
+        var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
+        var pitch := sin(player_motion_time * 2.0) * 0.035
+        var bob := sin(player_motion_time * 2.4) * 0.20
+        if flight_state == DragonFlightState.DESCENDING:
+            var progress := clampf(1.0 - player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0)
+            pitch = -0.20 - progress * 0.18
+            bob = sin(player_motion_time * 7.0) * 0.035
+        elif flight_state == DragonFlightState.GROUNDED:
+            pitch = 0.08
+            bob = sin(player_motion_time * 5.0) * 0.025
+        elif flight_state == DragonFlightState.TAKING_OFF:
+            pitch = 0.20
+            bob = sin(player_motion_time * 8.0) * 0.04
+        player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank, 1.0 - exp(-8.0 * delta))
+        player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch, 1.0 - exp(-5.0 * delta))
+        player_dragon_visual.position.y = 0.14 + bob
+
+    _update_landing_pose(delta)
+    player_path.push_front(Vector3(player.position.x, player.position.y + 0.48, player.position.z))
     var body_length := float(player_segments.size() + 2) * SEGMENT_SPACING
     var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
@@ -1779,10 +1909,11 @@ func _spawn_enemy() -> void:
 
 func _respawn_player() -> void:
     player.position = _random_world_position()
-    player.position.y = 0.0
+    player.position.y = FLIGHT_ALTITUDE
+    flight_state = DragonFlightState.FLYING
     player_path.clear()
     for j in range(120):
-        player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(j) * 0.12))
+        player_path.append(Vector3(player.position.x, player.position.y + 0.48, player.position.z + float(j) * 0.12))
 
 func _save_battle_snapshot() -> void:
     var enemy_states: Array[Dictionary] = []
@@ -1899,6 +2030,7 @@ func _show_game_over() -> void:
     turbo_active = false
     movement_joystick_active = false
     turbo_joystick_active = false
+    flight_state = DragonFlightState.GROUNDED
 
     var layer := CanvasLayer.new()
     add_child(layer)
@@ -1949,10 +2081,17 @@ func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
     # dragon's heading made the camera turn with it, hiding its full turns.
     # A fixed trailing offset lets the complete body rotation stay visible.
-    var follow_offset := Vector3(0.0, 15.5, 13.0)
+    var camera_height := 11.0
+    if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
+        camera_height = 15.5
+    elif flight_state == DragonFlightState.DESCENDING:
+        camera_height = lerpf(15.5, 10.5, clampf(1.0 - player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0))
+    elif flight_state == DragonFlightState.TAKING_OFF:
+        camera_height = lerpf(10.5, 15.5, clampf(player.position.y / FLIGHT_ALTITUDE, 0.0, 1.0))
+    var follow_offset := Vector3(0.0, camera_height, 13.0)
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
-    var look_target := player.position + Vector3(0, 0.55, 0)
+    var look_target := player.position + Vector3(0, 0.75, 0)
     camera.look_at(look_target, Vector3.UP)
 
 
