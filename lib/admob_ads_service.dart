@@ -190,61 +190,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    // Defense in depth: never present an App Open fullscreen ad.
-    return;
-    // ignore: dead_code
-    if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
-      return;
-    }
-    final ad = _appOpenAd;
-    if (ad == null) {
-      _loadAppOpenAd();
-      return;
-    }
-    final loadedAt = _appOpenLoadedAt;
-    if (loadedAt == null ||
-        DateTime.now().difference(loadedAt) > _appOpenCacheDuration) {
-      _appOpenAd = null;
-      _appOpenLoadedAt = null;
-      unawaited(ad.dispose());
-      _loadAppOpenAd();
-      return;
-    }
-
-    _appOpenAd = null;
-    _appOpenLoadedAt = null;
-    _isShowingAppOpen = true;
-    _isShowingFullscreenAd = true;
-    var wasShown = false;
-
-    void finish() {
-      if (!_isShowingAppOpen) return;
-      _isShowingAppOpen = false;
-      _isShowingFullscreenAd = false;
-      if (wasShown) AdService.instance.notifyAdClosed();
-      unawaited(ad.dispose());
-      _loadAppOpenAd();
-    }
-
-    ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
-      onAdShowedFullScreenContent: (_) {
-        wasShown = true;
-        _lastAppOpenShownAt = DateTime.now();
-        AdService.instance.notifyAdOpened();
-      },
-      onAdDismissedFullScreenContent: (_) => finish(),
-      onAdFailedToShowFullScreenContent: (_, error) {
-        debugPrint('AdMob app-open ad failed to show: $error');
-        finish();
-      },
-    );
-
-    unawaited(
-      ad.show().catchError((Object error, StackTrace stackTrace) {
-        debugPrint('AdMob app-open show failed: $error\n$stackTrace');
-        finish();
-      }),
-    );
+    // App Open ads are intentionally disabled for this release.
+    // Do not show fullscreen ads on foreground transitions.
   }
 
   @override
