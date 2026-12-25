@@ -2670,7 +2670,7 @@ class GamePainter extends CustomPainter {
     if (image != null) {
       final imageSize = Size(image.width.toDouble(), image.height.toDouble());
       final worldPixelSize = Size(worldSize.width, worldSize.height);
-      final fittedSizes = applyBoxFit(BoxFit.cover, imageSize, worldPixelSize);
+      final fittedSizes = applyBoxFit(BoxFit.fill, imageSize, worldPixelSize);
       final sourceRect = Alignment.center.inscribe(
         fittedSizes.source,
         Offset.zero & imageSize,
@@ -3552,7 +3552,8 @@ class _StoreScreenState extends State<StoreScreen> {
     final selected = GameSettings.selectedBattleWorldId == world.id;
     return Card(color: Colors.black54, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(fit: StackFit.expand, children: [
-        Image.asset(world.preview, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: world.color)),
+        ColoredBox(color: world.color),
+        Image.asset(world.preview, fit: BoxFit.contain, errorBuilder: (_, __, ___) => ColoredBox(color: world.color)),
         const ColoredBox(color: Color(0x55000000)),
         Center(child: Icon(world.icon, size: 58, color: Colors.white.withValues(alpha: 0.94))),
       ]))),
@@ -3605,10 +3606,11 @@ class _StoreScreenState extends State<StoreScreen> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    const ColoredBox(color: Colors.blueGrey),
                     Image.asset(
                       pack.asset,
-                      fit: BoxFit.cover,
-                      // Store cards are small previews; never decode multi-megapixel
+                      fit: BoxFit.contain,
+                      // Show the complete background artwork without cropping.
                       // backgrounds at their original resolution.
                       cacheWidth: 512,
                       cacheHeight: 256,
@@ -3984,9 +3986,10 @@ class _BattleScreenState extends State<BattleScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
+          ColoredBox(color: world.color),
           Image.asset(
             world.preview,
-            fit: BoxFit.cover,
+            fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => ColoredBox(color: world.color),
           ),
           const ColoredBox(color: Color(0xB9000710)),
