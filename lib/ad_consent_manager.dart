@@ -21,6 +21,8 @@ class AdConsentManager {
 
   static Future<bool> _requestConsent() async {
     final completed = Completer<void>();
+    Timer? updateTimeout;
+    var updateResolved = false;
 
     void finishAfterRefresh() {
       unawaited(() async {
@@ -29,10 +31,30 @@ class AdConsentManager {
       }());
     }
 
+    void finishWithoutGoogleResponse() {
+      if (updateResolved || completed.isCompleted) return;
+      updateResolved = true;
+      updateTimeout?.cancel();
+      unawaited(() async {
+        await _refreshState();
+        // A missing/failed Google response is not proof of consent, even if
+        // an old cached status exists. Route this launch to Yandex instead.
+        _canRequestAds = false;
+        if (!completed.isCompleted) completed.complete();
+      }());
+    }
+
     try {
+      updateTimeout = Timer(const Duration(seconds: 8), () {
+        debugPrint('[AdsConsent] Google consent-info update timed out; using Yandex fallback.');
+        finishWithoutGoogleResponse();
+      });
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
         () {
+          if (updateResolved || completed.isCompleted) return;
+          updateResolved = true;
+          updateTimeout?.cancel();
           try {
             ConsentForm.loadAndShowConsentFormIfRequired((formError) {
               if (formError != null) {
@@ -52,17 +74,19 @@ class AdConsentManager {
           }
         },
         (error) {
+          if (updateResolved || completed.isCompleted) return;
+          updateResolved = true;
+          updateTimeout?.cancel();
           debugPrint(
             '[AdsConsent] Consent information update failed: '
             '${error.errorCode} ${error.message}',
           );
-          // UMP may still have a valid consent decision from the last session.
-          finishAfterRefresh();
+          finishWithoutGoogleResponse();
         },
       );
     } catch (error, stackTrace) {
       debugPrint('[AdsConsent] Consent flow failed: $error\n$stackTrace');
-      finishAfterRefresh();
+      finishWithoutGoogleResponse();
     }
 
     await completed.future;
