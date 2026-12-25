@@ -1510,7 +1510,7 @@ func _update_player(delta: float) -> void:
     if player_dragon_visual:
         # Keep the head/wing rig at a fixed proportion. Growth belongs to
         # the independently generated body trail, never a stretched rigid GLB.
-        player_dragon_visual.scale = Vector3.ONE * 1.68
+        player_dragon_visual.scale = Vector3.ONE * 1.50
         # Keep the animated head/wing rig mostly level. The long body is a
         # separate trail mesh and bends along player_path instead of rolling
         # together with the head as one rigid block.
