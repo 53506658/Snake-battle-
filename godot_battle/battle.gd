@@ -37,7 +37,7 @@ var hud_label: Label
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
-var selected_skin_color := Color(0.55, 0.16, 0.9)
+var selected_skin_color := Color(0.298, 0.686, 0.314)
 var selected_background_id := "forest"
 var selected_world_id := "tropical_forest"
 var nature_scenes: Dictionary = {}
@@ -599,16 +599,31 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     return visual
 
 func _apply_skin_tint_recursive(node: Node) -> void:
+    # GLB dragons can contain a scene-wide material override as well as
+    # per-surface materials. A per-surface override alone does not win over
+    # MeshInstance3D.material_override, which left the player dragon white.
     for child in node.get_children():
         if child is MeshInstance3D:
             var mesh_instance := child as MeshInstance3D
-            if mesh_instance.mesh:
+            if mesh_instance.mesh != null:
+                var global_material := mesh_instance.material_override
+                mesh_instance.material_override = null
                 for surface_index in range(mesh_instance.mesh.get_surface_count()):
-                    var source_material := mesh_instance.get_active_material(surface_index)
-                    if source_material is StandardMaterial3D:
-                        var tinted := (source_material as StandardMaterial3D).duplicate() as StandardMaterial3D
-                        tinted.albedo_color = tinted.albedo_color.lerp(selected_skin_color, 0.38)
-                        mesh_instance.set_surface_override_material(surface_index, tinted)
+                    var source_material: Material = global_material
+                    if source_material == null:
+                        source_material = mesh_instance.get_active_material(surface_index)
+                    var tinted := StandardMaterial3D.new()
+                    if source_material is BaseMaterial3D:
+                        tinted = (source_material as BaseMaterial3D).duplicate() as StandardMaterial3D
+                    # Keep the imported albedo texture/detail, but replace its
+                    # near-white multiplier with the selected skin color.
+                    # This makes Emerald visibly green instead of a pale tint.
+                    tinted.albedo_color = selected_skin_color
+                    tinted.roughness = maxf(tinted.roughness, 0.48)
+                    mesh_instance.set_surface_override_material(surface_index, tinted)
+                print("[BATTLE_DRAGON] Applied skin tint to ", mesh_instance.name,
+                    " surfaces=", mesh_instance.mesh.get_surface_count(),
+                    " color=", selected_skin_color.to_html(false))
         _apply_skin_tint_recursive(child)
 
 func _player_dragon_model_for_id(dragon_id: String) -> String:
