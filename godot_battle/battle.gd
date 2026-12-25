@@ -1682,8 +1682,23 @@ func _show_game_over() -> void:
     subtitle.add_theme_color_override("font_color", Color.WHITE)
     layer.add_child(subtitle)
 
-    # Return to Flutter, where HOME / RETRY / WATCH AD are shown.
-    get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
+    # Close only the embedded Godot Activity so Android returns to MainActivity.
+    # MainActivity then completes the pending Flutter channel call and Flutter
+    # displays HOME / RETRY / WATCH AD +1 LIFE.
+    get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
+
+func _finish_godot_activity_for_flutter() -> void:
+    if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+        var android_runtime = Engine.get_singleton("AndroidRuntime")
+        var activity = android_runtime.getActivity() if android_runtime else null
+        if activity:
+            var finish_callable := func():
+                activity.setResult(-1) # Activity.RESULT_OK
+                activity.finish()
+            activity.runOnUiThread(android_runtime.createRunnableFromGodotCallable(finish_callable))
+            return
+    # Desktop/editor fallback; Android uses the explicit Activity finish above.
+    get_tree().quit()
 
 func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
