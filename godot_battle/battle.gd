@@ -1279,7 +1279,6 @@ func _fire_flame() -> void:
     var roasted_indices: Array[int] = []
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
-        _animate_enemy_procedural_wings(enemy, delta)
         if bool(enemy["roasted"]):
             continue
         var root: Node3D = enemy["root"]
@@ -1562,6 +1561,7 @@ func _update_player(delta: float) -> void:
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
         var enemy: Dictionary = enemies[i]
+        _animate_enemy_procedural_wings(enemy, delta)
         if bool(enemy["roasted"]):
             continue
         var root: Node3D = enemy["root"]
