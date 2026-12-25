@@ -1113,7 +1113,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     if target_is_player:
         if lives > 1:
             lives -= 1
-            extra_lives = lives - 3
+            extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             _respawn_player()
@@ -1527,7 +1527,7 @@ func _check_enemy_combat() -> void:
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
-            extra_lives = lives - 3
+            extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
             _respawn_player()
         else:
