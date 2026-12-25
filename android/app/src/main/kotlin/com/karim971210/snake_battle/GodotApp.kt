@@ -187,16 +187,19 @@ class GodotApp : GodotActivity() {
         }.start()
     }
 
+    // The in-game ad banner follows the selected Battle arena palette.
+    // Keep this independent from battle_background_id: that legacy extra is
+    // reserved for the existing transition artwork and its color treatment.
     private fun bannerBackgroundColor(): Int {
-        return when (intent.getStringExtra("battle_background_id") ?: "forest") {
-            "desert" -> Color.rgb(92, 48, 18)
-            "city" -> Color.rgb(38, 50, 56)
-            "night" -> Color.rgb(26, 35, 75)
-            "space" -> Color.rgb(49, 27, 76)
-            "ocean" -> Color.rgb(13, 55, 92)
-            "volcano" -> Color.rgb(92, 24, 20)
-            "iceworld" -> Color.rgb(0, 70, 82)
-            else -> Color.rgb(20, 65, 36)
+        return when (intent.getStringExtra("battle_world_id") ?: "tropical_forest") {
+            "tropical_forest" -> Color.rgb(23, 107, 58)   // #176B3A
+            "farm_village" -> Color.rgb(139, 99, 60)      // #8B633C
+            "snowy_mountains" -> Color.rgb(82, 127, 158)  // #527F9E
+            "river_waterfall" -> Color.rgb(36, 126, 155)  // #247E9B
+            "bridges_dam" -> Color.rgb(104, 116, 122)     // #68747A
+            "railway_tunnel" -> Color.rgb(117, 97, 75)    // #75614B
+            "brazilian_wetlands" -> Color.rgb(71, 123, 54) // #477B36
+            else -> Color.rgb(23, 107, 58)
         }
     }
 
