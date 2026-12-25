@@ -1708,11 +1708,19 @@ func _update_player(delta: float) -> void:
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
     var input_active := movement_joystick_active or turbo_joystick_active or keyboard.length() > 0.08
-    var forward := Vector3(-sin(player.rotation.y), 0.0, -cos(player.rotation.y)).normalized()
-    if flight_state == DragonFlightState.LANDING_ARMED and input_active and desired_direction.dot(forward) > 0.62:
+    # Forward is the player's agreed screen-up control direction, not the current yaw.
+    var forward_input := desired_direction.dot(Vector3(0.0, 0.0, -1.0))
+    if flight_state == DragonFlightState.LANDING_ARMED and input_active and forward_input > 0.62:
         flight_state = DragonFlightState.DESCENDING
         print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
 
+    if is_instance_valid(player_animation_player) and has_flight_animation:
+        if flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
+            player_animation_player.speed_scale = 1.75
+        elif flight_state == DragonFlightState.GROUNDED:
+            player_animation_player.speed_scale = 0.65
+        else:
+            player_animation_player.speed_scale = 1.0
     var steering_blend := 1.0 - exp(-12.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.2 if turbo_active else 1.0
@@ -1963,7 +1971,8 @@ func _restore_battle_snapshot() -> void:
     var snapshot: Dictionary = parsed
     var player_position: Array = snapshot.get("player_position", [0.0, 0.0, 0.0])
     if player_position.size() >= 3:
-        player.position = Vector3(float(player_position[0]), float(player_position[1]), float(player_position[2]))
+        player.position = Vector3(float(player_position[0]), maxf(FLIGHT_ALTITUDE, float(player_position[1])), float(player_position[2]))
+        flight_state = DragonFlightState.FLYING
     player_segments.clear()
     var segment_count := maxi(10, int(snapshot.get("segments", 10)))
     for i in range(segment_count):
