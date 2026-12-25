@@ -612,14 +612,19 @@ func _apply_skin_tint_recursive(node: Node) -> void:
                     var source_material: Material = global_material
                     if source_material == null:
                         source_material = mesh_instance.get_active_material(surface_index)
-                    var tinted := StandardMaterial3D.new()
+                    var tinted: Material = StandardMaterial3D.new()
                     if source_material is BaseMaterial3D:
-                        tinted = (source_material as BaseMaterial3D).duplicate() as StandardMaterial3D
-                    # Keep the imported albedo texture/detail, but replace its
-                    # near-white multiplier with the selected skin color.
-                    # This makes Emerald visibly green instead of a pale tint.
-                    tinted.albedo_color = selected_skin_color
-                    tinted.roughness = maxf(tinted.roughness, 0.48)
+                        var base_tinted := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
+                        if base_tinted != null:
+                            base_tinted.albedo_color = selected_skin_color
+                            base_tinted.roughness = maxf(base_tinted.roughness, 0.48)
+                            tinted = base_tinted
+                    else:
+                        var fallback_material := tinted as StandardMaterial3D
+                        fallback_material.albedo_color = selected_skin_color
+                        fallback_material.roughness = 0.62
+                    # Keep imported texture/detail while replacing the pale
+                    # multiplier with the selected skin color.
                     mesh_instance.set_surface_override_material(surface_index, tinted)
                 print("[BATTLE_DRAGON] Applied skin tint to ", mesh_instance.name,
                     " surfaces=", mesh_instance.mesh.get_surface_count(),
