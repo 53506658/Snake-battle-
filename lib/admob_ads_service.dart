@@ -142,12 +142,11 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _loadAppOpenAd() {
-    if (kIsWeb ||
-        _isLoadingAppOpen ||
-        _appOpenAd != null ||
-        _isShowingAppOpen) {
-      return;
-    }
+    // App Open ads are disabled to guarantee they never interrupt Snake or
+    // Godot Battle gameplay. Banner and rewarded formats remain available.
+    debugPrint('[AdMob] App-open ads disabled; gameplay must never be interrupted.');
+    return;
+  }
     _isLoadingAppOpen = true;
     unawaited(
       AppOpenAd.load(
@@ -191,6 +190,9 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
+    // Defense in depth: never present an App Open fullscreen ad.
+    return;
+    // ignore: dead_code
     if (_gameplayActive || AdService.instance.isAdFreeActive || _isShowingAppOpen || _isShowingFullscreenAd || !_appIsForeground) {
       return;
     }
