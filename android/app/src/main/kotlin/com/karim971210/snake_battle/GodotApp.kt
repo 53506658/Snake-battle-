@@ -227,6 +227,8 @@ class GodotApp : GodotActivity() {
         bannerContainer = overlay
 
         val banner = AdView(this)
+        // Apply the selected arena palette to the actual banner view as well as its container.
+        banner.setBackgroundColor(bannerBackgroundColor())
         banner.adUnitId = getString(R.string.banner_ad_unit_id)
         banner.setAdSize(AdSize.getInlineAdaptiveBannerAdSize(widthDp, bannerHeightDp))
         banner.adListener = object : AdListener() {
