@@ -371,16 +371,60 @@ class GameSettings {
       selectedBattleDragonId = p.getString('sb_battle_dragon') ?? selectedBattleDragonId;
       selectedBattleMusicId = p.getString('sb_battle_music') ?? selectedBattleMusicId;
       selectedBattleWorldId = p.getString('sb_battle_world') ?? selectedBattleWorldId;
-      for (final id in p.getStringList('sb_unlocked_battle_worlds') ?? const ['tropical_forest']) { unlockedBattleWorlds[id] = true; }
-      for (final id in p.getStringList('sb_unlocked_skins') ?? const ['default']) { unlockedSkins[id] = true; }
-      for (final id in p.getStringList('sb_unlocked_backgrounds') ?? const ['forest']) { unlockedBackgrounds[id] = true; }
-      for (final id in p.getStringList('sb_unlocked_battle_dragons') ?? const ['wyvern']) { unlockedBattleDragons[id] = true; }
-      for (final id in p.getStringList('sb_unlocked_battle_music') ?? const ['dragon_dance']) { unlockedBattleMusic[id] = true; }
-      if (!unlockedSkins.containsKey(currentSkinId)) currentSkinId = 'default';
-      if (!unlockedBackgrounds.containsKey(currentBackground)) currentBackground = 'forest';
-      if (!unlockedBattleDragons.containsKey(selectedBattleDragonId)) selectedBattleDragonId = 'wyvern';
-      if (!unlockedBattleMusic.containsKey(selectedBattleMusicId)) selectedBattleMusicId = 'dragon_dance';
-      if (!unlockedBattleWorlds.containsKey(selectedBattleWorldId)) selectedBattleWorldId = 'tropical_forest';
+      // Rebuild ownership from known catalog IDs only. This prevents stale or
+      // invalid preference values from unlocking nonexistent store entries.
+      unlockedSkins
+        ..clear()
+        ..addAll({'default': true});
+      unlockedBackgrounds
+        ..clear()
+        ..addAll({'forest': true});
+      unlockedBattleDragons
+        ..clear()
+        ..addAll({'wyvern': true});
+      unlockedBattleMusic
+        ..clear()
+        ..addAll({'dragon_dance': true});
+      unlockedBattleWorlds
+        ..clear()
+        ..addAll({'tropical_forest': true});
+
+      for (final id in p.getStringList('sb_unlocked_skins') ?? const <String>[]) {
+        if (skins.any((item) => item.id == id)) unlockedSkins[id] = true;
+      }
+      for (final id in p.getStringList('sb_unlocked_backgrounds') ?? const <String>[]) {
+        if (backgrounds.any((item) => item.id == id)) unlockedBackgrounds[id] = true;
+      }
+      for (final id in p.getStringList('sb_unlocked_battle_dragons') ?? const <String>[]) {
+        if (battleDragons.any((item) => item.id == id)) unlockedBattleDragons[id] = true;
+      }
+      for (final id in p.getStringList('sb_unlocked_battle_music') ?? const <String>[]) {
+        if (battleMusic.any((item) => item.id == id)) unlockedBattleMusic[id] = true;
+      }
+      for (final id in p.getStringList('sb_unlocked_battle_worlds') ?? const <String>[]) {
+        if (battleWorlds.any((item) => item.id == id)) unlockedBattleWorlds[id] = true;
+      }
+
+      if (!skins.any((item) => item.id == currentSkinId) ||
+          !(unlockedSkins[currentSkinId] ?? false)) {
+        currentSkinId = 'default';
+      }
+      if (!backgrounds.any((item) => item.id == currentBackground) ||
+          !(unlockedBackgrounds[currentBackground] ?? false)) {
+        currentBackground = 'forest';
+      }
+      if (!battleDragons.any((item) => item.id == selectedBattleDragonId) ||
+          !(unlockedBattleDragons[selectedBattleDragonId] ?? false)) {
+        selectedBattleDragonId = 'wyvern';
+      }
+      if (!battleMusic.any((item) => item.id == selectedBattleMusicId) ||
+          !(unlockedBattleMusic[selectedBattleMusicId] ?? false)) {
+        selectedBattleMusicId = 'dragon_dance';
+      }
+      if (!battleWorlds.any((item) => item.id == selectedBattleWorldId) ||
+          !(unlockedBattleWorlds[selectedBattleWorldId] ?? false)) {
+        selectedBattleWorldId = 'tropical_forest';
+      }
     } catch (error) { debugPrint('Game progress load failed: $error'); }
   }
   static Future<void> save() async {
@@ -3180,8 +3224,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ..addAll({'forest': true});
       GameSettings.selectedBattleDragonId = 'wyvern';
       GameSettings.selectedBattleMusicId = 'dragon_dance';
+      GameSettings.selectedBattleWorldId = 'tropical_forest';
       GameSettings.unlockedBattleDragons..clear()..addAll({'wyvern': true});
       GameSettings.unlockedBattleMusic..clear()..addAll({'dragon_dance': true});
+      GameSettings.unlockedBattleWorlds..clear()..addAll({'tropical_forest': true});
     });
     unawaited(GameSettings.save());
     ScaffoldMessenger.of(context).showSnackBar(
