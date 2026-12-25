@@ -63,6 +63,11 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   Future<void> _initialize() async {
     try {
+      // Yandex is allowed to request ads in privacy-restricted mode when
+      // Google UMP is declined or unavailable. This explicitly disables
+      // processing personal data for ad targeting; it is not user consent.
+      await YandexAds.setUserConsent(false);
+      debugPrint('[YandexAds] User consent=false; privacy-limited ad requests enabled.');
       await YandexAds.initialize();
       _appIsForeground =
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
