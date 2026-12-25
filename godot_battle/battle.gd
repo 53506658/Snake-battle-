@@ -5,7 +5,7 @@ const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 14.0
-const FLAME_RANGE := 6.5
+const FLAME_RANGE := 12.0
 const FLAME_COOLDOWN := 3.6
 const FLIGHT_ALTITUDE := 7.0
 const GROUND_DRAGON_SPEED := 7.2
@@ -1874,8 +1874,9 @@ func _update_enemies(delta: float) -> void:
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
-        var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else bot_direction
-        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and bot_direction.normalized().dot(attack_direction) > 0.45:
+        var horizontal_attack := Vector3(to_target.x, 0.0, to_target.z).normalized()
+        var horizontal_facing := Vector3(bot_direction.x, 0.0, bot_direction.z).normalized()
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and horizontal_facing.dot(horizontal_attack) > 0.45:
             enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
             _enemy_breathe_fire(enemy, target_root, target_is_player)
 
@@ -1932,9 +1933,13 @@ func _spawn_enemy() -> void:
         fallback.position.y = 0.65
         root.add_child(fallback)
     var count := rng.randi_range(5, 14)
+    var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
+    var airborne := root.position.y > enemy_ground_y + 2.0
     enemies.append({
         "root": root,
         "visual": visual,
+        "airborne": airborne,
+        "base_altitude": root.position.y,
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
         "wing_phase": rng.randf_range(0.0, TAU),
@@ -1968,6 +1973,7 @@ func _save_battle_snapshot() -> void:
         enemy_states.append({
             "position": [root.position.x, root.position.y, root.position.z],
             "direction": [enemy_direction.x, enemy_direction.y, enemy_direction.z],
+            "airborne": bool(enemy.get("airborne", false)),
             "size": int(enemy.get("size", 5)),
             "roasted": bool(enemy.get("roasted", false)),
             "fire_cooldown": float(enemy.get("fire_cooldown", 1.0))
@@ -2047,6 +2053,9 @@ func _restore_battle_snapshot() -> void:
                 restored_root.position = _random_enemy_spawn_position()
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
+        var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
+        restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_root.position.y > restored_ground_y + 2.0))
+        restored_enemy["base_altitude"] = restored_root.position.y
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
         restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
         restored_enemy["fire_cooldown"] = float(saved_enemy_state.get("fire_cooldown", 1.0))
