@@ -612,8 +612,19 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
-    # The imported dragon model supplies its own connected body; no separate
-    # ground-level trail mesh is generated beneath the flying dragon.
+    if player_dragon_visual != null:
+        # Keep the animated head and wings from the imported dragon, but replace
+        # its rigid, root-rotating body segments with a body that follows the
+        # player's world-space movement trail.
+        var body_color := _get_dragon_body_color(player_dragon_visual)
+        _hide_embedded_dragon_body(player_dragon_visual)
+        player_body_mesh = _create_dragon_body_mesh(body_color)
+        _update_dragon_body(
+            player_body_mesh,
+            player_path,
+            float(player_segments.size() + 2) * SEGMENT_SPACING,
+            0.46
+        )
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -935,6 +946,20 @@ func _make_flame_button(parent: Control) -> void:
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
+
+func _get_dragon_body_color(node: Node) -> Color:
+    var stack: Array[Node] = [node]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if String(mesh_instance.name).begins_with("Body_Segment_") and mesh_instance.mesh != null:
+                var material := mesh_instance.get_active_material(0) as BaseMaterial3D
+                if material != null:
+                    return material.albedo_color
+        for child in current.get_children():
+            stack.append(child)
+    return selected_skin_color
 
 func _hide_embedded_dragon_body(node: Node) -> void:
     # The source GLB contains decorative spherical body pieces. Hide them:
@@ -1469,8 +1494,9 @@ func _update_player(delta: float) -> void:
     var turn_amount := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
     previous_direction = direction
     if player_dragon_visual:
-        var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
-        player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
+        # Keep the head/wing rig at a fixed proportion. Growth belongs to
+        # the independently generated body trail, never a stretched rigid GLB.
+        player_dragon_visual.scale = Vector3.ONE * 1.68
         # Keep the animated head/wing rig mostly level. The long body is a
         # separate trail mesh and bends along player_path instead of rolling
         # together with the head as one rigid block.
@@ -1480,9 +1506,12 @@ func _update_player(delta: float) -> void:
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch_target, 1.0 - exp(-5.0 * delta))
         player_dragon_visual.position.y = 0.14 + sin(player_motion_time * 2.4) * 0.20
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
-    var needed := (player_segments.size() + 8) * 5
+    var body_length := float(player_segments.size() + 2) * SEGMENT_SPACING
+    var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
+    if player_body_mesh != null:
+        _update_dragon_body(player_body_mesh, player_path, body_length, 0.46)
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
