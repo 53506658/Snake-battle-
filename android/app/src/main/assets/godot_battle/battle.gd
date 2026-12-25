@@ -1330,6 +1330,8 @@ func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
     )
 
 func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_player: bool) -> void:
+    if game_over:
+        return
     # Ignore overlapping fire hits while the player is recovering.
     if target_is_player and revive_invulnerability > 0.0:
         return
@@ -1730,6 +1732,9 @@ func _process(delta: float) -> void:
     _update_player(delta)
     _animate_procedural_wings(delta)
     _update_enemies(delta)
+    # Enemy fire can end the round; do not run collision/HUD updates afterward.
+    if game_over:
+        return
     _check_food()
     _check_enemy_combat()
     _update_camera(delta)
@@ -1893,6 +1898,8 @@ func _update_enemies(delta: float) -> void:
         if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and horizontal_facing.dot(horizontal_attack) > 0.45:
             enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
             _enemy_breathe_fire(enemy, target_root, target_is_player)
+            if game_over:
+                return
 
 func _check_food() -> void:
     for i in range(foods.size() - 1, -1, -1):
@@ -1906,7 +1913,7 @@ func _check_food() -> void:
             _spawn_food()
 
 func _check_enemy_combat() -> void:
-    if revive_invulnerability > 0.0:
+    if game_over or revive_invulnerability > 0.0:
         return
     for i in range(enemies.size() - 1, -1, -1):
         var enemy = enemies[i]
@@ -1932,6 +1939,7 @@ func _check_enemy_combat() -> void:
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
             lives = 0
             _show_game_over()
+            return
 
 func _spawn_enemy() -> void:
     var root := Node3D.new()
@@ -2092,8 +2100,12 @@ func _restore_battle_snapshot() -> void:
     DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
 
 func _show_game_over() -> void:
-    _save_battle_snapshot()
+    # A single terminal transition prevents duplicate overlays and timers when
+    # several enemies reach the player in the same frame.
+    if game_over:
+        return
     game_over = true
+    _save_battle_snapshot()
     turbo_active = false
     movement_joystick_active = false
     turbo_joystick_active = false
