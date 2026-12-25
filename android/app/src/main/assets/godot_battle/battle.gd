@@ -115,7 +115,9 @@ func _create_terrain_texture() -> Texture2D:
         "snowy_mountains":
             base_color = Color(0.72, 0.77, 0.81)
         "river_waterfall":
-            base_color = Color(0.34, 0.43, 0.34)
+            base_color = Color(0.28, 0.48, 0.52)
+        "tropical_forest":
+            base_color = Color(0.43, 0.53, 0.32)
         "bridges_dam":
             base_color = Color(0.43, 0.43, 0.39)
         "railway_tunnel":
@@ -217,12 +219,13 @@ func _build_world() -> void:
             environment.ambient_light_color = Color(0.88, 0.72, 0.54)
             environment.fog_light_color = Color(0.72, 0.55, 0.37)
         "river_waterfall", "brazilian_wetlands", "tropical_forest":
-            sky_material.sky_top_color = Color(0.08, 0.25, 0.36)
-            sky_material.sky_horizon_color = Color(0.52, 0.70, 0.66)
-            sky_material.ground_bottom_color = Color(0.06, 0.12, 0.10)
-            sky_material.ground_horizon_color = Color(0.24, 0.39, 0.29)
-            environment.ambient_light_color = Color(0.58, 0.74, 0.66)
-            environment.fog_light_color = Color(0.38, 0.55, 0.46)
+            # Bright open sky replaces the dark green horizon and green fog.
+            sky_material.sky_top_color = Color(0.30, 0.55, 0.78)
+            sky_material.sky_horizon_color = Color(0.76, 0.86, 0.91)
+            sky_material.ground_bottom_color = Color(0.34, 0.43, 0.40)
+            sky_material.ground_horizon_color = Color(0.62, 0.72, 0.66)
+            environment.ambient_light_color = Color(0.78, 0.82, 0.78)
+            environment.fog_light_color = Color(0.66, 0.76, 0.82)
         "bridges_dam", "railway_tunnel":
             sky_material.sky_top_color = Color(0.16, 0.22, 0.31)
             sky_material.sky_horizon_color = Color(0.58, 0.60, 0.57)
@@ -242,7 +245,7 @@ func _build_world() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_energy = 0.90
     environment.fog_enabled = true
-    environment.fog_density = 0.0035
+    environment.fog_density = 0.0012
     environment.fog_sky_affect = 0.35
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
@@ -612,8 +615,19 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
-    # The imported dragon model supplies its own connected body; no separate
-    # ground-level trail mesh is generated beneath the flying dragon.
+    if player_dragon_visual != null:
+        # Keep the animated head and wings from the imported dragon, but replace
+        # its rigid, root-rotating body segments with a body that follows the
+        # player's world-space movement trail.
+        var body_color := _get_dragon_body_color(player_dragon_visual)
+        _hide_embedded_dragon_body(player_dragon_visual)
+        player_body_mesh = _create_dragon_body_mesh(body_color)
+        _update_dragon_body(
+            player_body_mesh,
+            player_path,
+            float(player_segments.size() + 2) * SEGMENT_SPACING,
+            0.46
+        )
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -766,7 +780,7 @@ func _build_enemies() -> void:
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
-        root.position = _random_world_position()
+        root.position = _random_enemy_spawn_position()
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
         if visual == null:
@@ -883,6 +897,20 @@ func _random_world_position() -> Vector3:
         rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     )
 
+func _random_enemy_spawn_position() -> Vector3:
+    # Spawn opponents around the player, not at arbitrary coordinates across
+    # the enormous arena. This keeps them in the active camera area and spreads
+    # them across the full screen instead of clustering along its lower edge.
+    var center := player.global_position if is_instance_valid(player) else Vector3.ZERO
+    var angle := rng.randf_range(0.0, TAU)
+    var radius := rng.randf_range(25.0, 42.0)
+    var offset := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    var candidate := center + offset
+    candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
+    candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
+    candidate.y = 0.18
+    return candidate
+
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
@@ -935,6 +963,20 @@ func _make_flame_button(parent: Control) -> void:
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
+
+func _get_dragon_body_color(node: Node) -> Color:
+    var stack: Array[Node] = [node]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if String(mesh_instance.name).begins_with("Body_Segment_") and mesh_instance.mesh != null:
+                var material := mesh_instance.get_active_material(0) as BaseMaterial3D
+                if material != null:
+                    return material.albedo_color
+        for child in current.get_children():
+            stack.append(child)
+    return selected_skin_color
 
 func _hide_embedded_dragon_body(node: Node) -> void:
     # The source GLB contains decorative spherical body pieces. Hide them:
@@ -1469,8 +1511,9 @@ func _update_player(delta: float) -> void:
     var turn_amount := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
     previous_direction = direction
     if player_dragon_visual:
-        var grown_length := 1.30 + maxf(0.0, float(player_segments.size() - 10)) * 0.022
-        player_dragon_visual.scale = Vector3(1.68, 1.68, grown_length * 1.28)
+        # Keep the head/wing rig at a fixed proportion. Growth belongs to
+        # the independently generated body trail, never a stretched rigid GLB.
+        player_dragon_visual.scale = Vector3.ONE * 1.50
         # Keep the animated head/wing rig mostly level. The long body is a
         # separate trail mesh and bends along player_path instead of rolling
         # together with the head as one rigid block.
@@ -1480,9 +1523,12 @@ func _update_player(delta: float) -> void:
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch_target, 1.0 - exp(-5.0 * delta))
         player_dragon_visual.position.y = 0.14 + sin(player_motion_time * 2.4) * 0.20
     player_path.push_front(Vector3(player.position.x, 0.48, player.position.z))
-    var needed := (player_segments.size() + 8) * 5
+    var body_length := float(player_segments.size() + 2) * SEGMENT_SPACING
+    var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
+    if player_body_mesh != null:
+        _update_dragon_body(player_body_mesh, player_path, body_length, 0.46)
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
@@ -1551,7 +1597,7 @@ func _check_enemy_combat() -> void:
     for i in range(enemies.size() - 1, -1, -1):
         var enemy = enemies[i]
         var root: Node3D = enemy["root"]
-        if player.position.distance_to(root.position) > 1.35:
+        if player.global_position.distance_to(root.global_position) > 3.2:
             continue
         var enemy_size: int = enemy["size"]
         if player_segments.size() >= enemy_size:
@@ -1577,7 +1623,7 @@ func _spawn_enemy() -> void:
     var root := Node3D.new()
     root.name = "EnemyDragon"
     add_child(root)
-    root.position = _random_world_position()
+    root.position = _random_enemy_spawn_position()
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual == null:
@@ -1684,7 +1730,13 @@ func _restore_battle_snapshot() -> void:
         var enemy_direction_data: Array = saved_enemy_state.get("direction", [0.0, 0.0, -1.0])
         var restored_root: Node3D = restored_enemy["root"]
         if position_data.size() >= 3:
-            restored_root.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+            var saved_position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+            # Discard stale/off-screen enemy coordinates from older snapshots.
+            # Keep saved positions only when they are still near the resumed player.
+            if saved_position.distance_to(player.position) <= 58.0:
+                restored_root.position = saved_position
+            else:
+                restored_root.position = _random_enemy_spawn_position()
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
@@ -1751,16 +1803,11 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
 
 func _finish_godot_activity_for_flutter() -> void:
-    if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
-        var android_runtime = Engine.get_singleton("AndroidRuntime")
-        var activity = android_runtime.getActivity() if android_runtime else null
-        if activity:
-            var finish_callable := func():
-                activity.setResult(-1) # Activity.RESULT_OK
-                activity.finish()
-            activity.runOnUiThread(android_runtime.createRunnableFromGodotCallable(finish_callable))
-            return
-    # Desktop/editor fallback; Android uses the explicit Activity finish above.
+    # Exit through Godot's own lifecycle instead of calling Activity.finish()
+    # from the AndroidRuntime bridge. Finishing the Activity directly can
+    # destroy the native Godot renderer while its main loop is still active,
+    # briefly reveal Flutter, then crash during surface/engine teardown.
+    # Godot's orderly quit closes GodotApp and returns control to MainActivity.
     get_tree().quit()
 
 func _update_camera(delta: float) -> void:
