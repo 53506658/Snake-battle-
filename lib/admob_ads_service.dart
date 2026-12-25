@@ -142,11 +142,12 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _loadAppOpenAd() {
-    // App Open ads are disabled to guarantee they never interrupt Snake or
-    // Godot Battle gameplay. Banner and rewarded formats remain available.
-    debugPrint('[AdMob] App-open ads disabled; gameplay must never be interrupted.');
-    return;
-  }
+    if (kIsWeb ||
+        _isLoadingAppOpen ||
+        _appOpenAd != null ||
+        _isShowingAppOpen) {
+      return;
+    }
     _isLoadingAppOpen = true;
     unawaited(
       AppOpenAd.load(
@@ -159,15 +160,22 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
             _appOpenAd = ad;
             _appOpenLoadedAt = DateTime.now();
             debugPrint('AdMob app-open ad loaded successfully.');
-            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
+            // Only show for the same eligible foreground event. A load that
+            // completes after gameplay begins or after the deadline is cached
+            // for a future eligible return; it must never interrupt a game.
+            if (_appIsForeground &&
+                !_gameplayActive &&
+                !AdService.instance.isAdFreeActive &&
+                _shouldShowAppOpenWhenLoaded) {
               _shouldShowAppOpenWhenLoaded = false;
+              _appOpenDeadlineTimer?.cancel();
               _showAppOpenAd();
             }
           },
           onAdFailedToLoad: (error) {
             _isLoadingAppOpen = false;
             debugPrint('AdMob app-open ad failed to load: $error');
-            if (_appIsForeground && !_gameplayActive && _shouldShowAppOpenWhenLoaded) {
+            if (_appIsForeground && !_gameplayActive) {
               _shouldShowAppOpenWhenLoaded = false;
             }
             _scheduleAppOpenRetry();
@@ -175,8 +183,8 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
         ),
       ).catchError((Object error, StackTrace stackTrace) {
         _isLoadingAppOpen = false;
-        debugPrint('AdMob app-open request failed: $error\n$stackTrace');
-        if (_appIsForeground && _shouldShowAppOpenWhenLoaded) {
+        debugPrint('AdMob app-open request failed: $error\\n$stackTrace');
+        if (_appIsForeground && !_gameplayActive) {
           _shouldShowAppOpenWhenLoaded = false;
         }
         _scheduleAppOpenRetry();
@@ -190,8 +198,62 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   }
 
   void _showAppOpenAd() {
-    // App Open ads are intentionally disabled for this release.
-    // Do not show fullscreen ads on foreground transitions.
+    if (_gameplayActive ||
+        AdService.instance.isAdFreeActive ||
+        _isShowingAppOpen ||
+        _isShowingFullscreenAd ||
+        !_appIsForeground) {
+      return;
+    }
+    final ad = _appOpenAd;
+    if (ad == null) {
+      _loadAppOpenAd();
+      return;
+    }
+    final loadedAt = _appOpenLoadedAt;
+    if (loadedAt == null ||
+        DateTime.now().difference(loadedAt) > _appOpenCacheDuration) {
+      _appOpenAd = null;
+      _appOpenLoadedAt = null;
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+      return;
+    }
+
+    _appOpenAd = null;
+    _appOpenLoadedAt = null;
+    _isShowingAppOpen = true;
+    _isShowingFullscreenAd = true;
+    var wasShown = false;
+
+    void finish() {
+      if (!_isShowingAppOpen) return;
+      _isShowingAppOpen = false;
+      _isShowingFullscreenAd = false;
+      if (wasShown) AdService.instance.notifyAdClosed();
+      unawaited(ad.dispose());
+      _loadAppOpenAd();
+    }
+
+    ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
+      onAdShowedFullScreenContent: (_) {
+        wasShown = true;
+        _lastAppOpenShownAt = DateTime.now();
+        AdService.instance.notifyAdOpened();
+      },
+      onAdDismissedFullScreenContent: (_) => finish(),
+      onAdFailedToShowFullScreenContent: (_, error) {
+        debugPrint('AdMob app-open ad failed to show: $error');
+        finish();
+      },
+    );
+
+    unawaited(
+      ad.show().catchError((Object error, StackTrace stackTrace) {
+        debugPrint('AdMob app-open show failed: $error\\n$stackTrace');
+        finish();
+      }),
+    );
   }
 
   @override
