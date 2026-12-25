@@ -777,7 +777,7 @@ func _build_enemies() -> void:
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
-        root.position = _random_world_position()
+        root.position = _random_enemy_spawn_position()
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
         if visual == null:
@@ -893,6 +893,20 @@ func _random_world_position() -> Vector3:
         0.18,
         rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     )
+
+func _random_enemy_spawn_position() -> Vector3:
+    # Spawn opponents around the player, not at arbitrary coordinates across
+    # the enormous arena. This keeps them in the active camera area and spreads
+    # them across the full screen instead of clustering along its lower edge.
+    var center := player.global_position if is_instance_valid(player) else Vector3.ZERO
+    var angle := rng.randf_range(0.0, TAU)
+    var radius := rng.randf_range(25.0, 42.0)
+    var offset := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    var candidate := center + offset
+    candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
+    candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
+    candidate.y = 0.18
+    return candidate
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
@@ -1606,7 +1620,7 @@ func _spawn_enemy() -> void:
     var root := Node3D.new()
     root.name = "EnemyDragon"
     add_child(root)
-    root.position = _random_world_position()
+    root.position = _random_enemy_spawn_position()
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual == null:
@@ -1713,7 +1727,13 @@ func _restore_battle_snapshot() -> void:
         var enemy_direction_data: Array = saved_enemy_state.get("direction", [0.0, 0.0, -1.0])
         var restored_root: Node3D = restored_enemy["root"]
         if position_data.size() >= 3:
-            restored_root.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+            var saved_position := Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+            # Discard stale/off-screen enemy coordinates from older snapshots.
+            # Keep saved positions only when they are still near the resumed player.
+            if saved_position.distance_to(player.position) <= 58.0:
+                restored_root.position = saved_position
+            else:
+                restored_root.position = _random_enemy_spawn_position()
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
