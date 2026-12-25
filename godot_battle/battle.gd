@@ -108,37 +108,25 @@ func _create_terrain_texture() -> Texture2D:
     noise.seed = rng.randi()
     noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
     noise.frequency = 0.055
-    var base_color := Color(0.34, 0.43, 0.31)
-    # The selected Battle background controls the actual 3D ground palette.
-    match selected_background_id:
-        "forest":
+    var base_color := Color(0.30, 0.43, 0.25)
+    # Battle ground colors follow only the seven Battle world packs.
+    match selected_world_id:
+        "tropical_forest":
             base_color = Color(0.30, 0.43, 0.25)
-        "desert":
-            base_color = Color(0.66, 0.48, 0.29)
-        "city":
-            base_color = Color(0.39, 0.42, 0.45)
-        "night":
-            base_color = Color(0.12, 0.17, 0.25)
-        "space":
-            base_color = Color(0.19, 0.20, 0.34)
-        "ocean":
-            base_color = Color(0.12, 0.39, 0.43)
+        "farm_village":
+            base_color = Color(0.48, 0.40, 0.28)
+        "snowy_mountains":
+            base_color = Color(0.72, 0.77, 0.81)
+        "river_waterfall":
+            base_color = Color(0.28, 0.48, 0.52)
+        "bridges_dam":
+            base_color = Color(0.43, 0.43, 0.39)
+        "railway_tunnel":
+            base_color = Color(0.40, 0.36, 0.29)
+        "brazilian_wetlands":
+            base_color = Color(0.39, 0.44, 0.30)
         _:
-            match selected_world_id:
-                "farm_village":
-                    base_color = Color(0.48, 0.40, 0.28)
-                "snowy_mountains":
-                    base_color = Color(0.72, 0.77, 0.81)
-                "river_waterfall":
-                    base_color = Color(0.28, 0.48, 0.52)
-                "tropical_forest":
-                    base_color = Color(0.43, 0.53, 0.32)
-                "bridges_dam":
-                    base_color = Color(0.43, 0.43, 0.39)
-                "railway_tunnel":
-                    base_color = Color(0.40, 0.36, 0.29)
-                "brazilian_wetlands":
-                    base_color = Color(0.39, 0.44, 0.30)
+            base_color = Color(0.30, 0.43, 0.25)
     var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
     for y in range(128):
         for x in range(128):
@@ -211,6 +199,10 @@ func _build_world() -> void:
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
     sun.light_energy = 1.35
+    if selected_world_id == "railway_tunnel":
+        sun.light_energy = 0.92
+    elif selected_world_id == "snowy_mountains":
+        sun.light_energy = 1.48
     sun.shadow_enabled = true
     add_child(sun)
 
@@ -219,50 +211,57 @@ func _build_world() -> void:
     environment.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    # Each of the six selectable backgrounds now changes the live 3D sky.
-    match selected_background_id:
-        "forest":
+    # Sky, horizon, ambient light and fog follow the selected Battle world.
+    match selected_world_id:
+        "tropical_forest":
             sky_material.sky_top_color = Color(0.20, 0.43, 0.63)
             sky_material.sky_horizon_color = Color(0.70, 0.82, 0.86)
             sky_material.ground_bottom_color = Color(0.20, 0.30, 0.22)
             sky_material.ground_horizon_color = Color(0.49, 0.60, 0.45)
             environment.ambient_light_color = Color(0.72, 0.80, 0.70)
             environment.fog_light_color = Color(0.63, 0.74, 0.76)
-        "desert":
-            sky_material.sky_top_color = Color(0.38, 0.53, 0.72)
-            sky_material.sky_horizon_color = Color(0.96, 0.72, 0.47)
-            sky_material.ground_bottom_color = Color(0.38, 0.27, 0.17)
-            sky_material.ground_horizon_color = Color(0.79, 0.57, 0.35)
-            environment.ambient_light_color = Color(0.91, 0.78, 0.62)
-            environment.fog_light_color = Color(0.82, 0.64, 0.43)
-        "city":
-            sky_material.sky_top_color = Color(0.17, 0.25, 0.36)
-            sky_material.sky_horizon_color = Color(0.62, 0.68, 0.72)
-            sky_material.ground_bottom_color = Color(0.17, 0.19, 0.22)
-            sky_material.ground_horizon_color = Color(0.40, 0.43, 0.46)
-            environment.ambient_light_color = Color(0.70, 0.74, 0.79)
-            environment.fog_light_color = Color(0.56, 0.62, 0.69)
-        "night":
-            sky_material.sky_top_color = Color(0.015, 0.025, 0.075)
-            sky_material.sky_horizon_color = Color(0.12, 0.16, 0.28)
-            sky_material.ground_bottom_color = Color(0.025, 0.035, 0.08)
-            sky_material.ground_horizon_color = Color(0.10, 0.13, 0.22)
-            environment.ambient_light_color = Color(0.30, 0.36, 0.55)
-            environment.fog_light_color = Color(0.16, 0.20, 0.34)
-        "space":
-            sky_material.sky_top_color = Color(0.008, 0.008, 0.035)
-            sky_material.sky_horizon_color = Color(0.12, 0.09, 0.24)
-            sky_material.ground_bottom_color = Color(0.025, 0.02, 0.07)
-            sky_material.ground_horizon_color = Color(0.13, 0.10, 0.25)
-            environment.ambient_light_color = Color(0.40, 0.34, 0.58)
-            environment.fog_light_color = Color(0.22, 0.17, 0.38)
-        "ocean":
-            sky_material.sky_top_color = Color(0.10, 0.43, 0.67)
-            sky_material.sky_horizon_color = Color(0.70, 0.88, 0.91)
-            sky_material.ground_bottom_color = Color(0.06, 0.23, 0.30)
-            sky_material.ground_horizon_color = Color(0.30, 0.61, 0.65)
-            environment.ambient_light_color = Color(0.67, 0.83, 0.86)
-            environment.fog_light_color = Color(0.51, 0.76, 0.82)
+        "farm_village":
+            sky_material.sky_top_color = Color(0.34, 0.58, 0.78)
+            sky_material.sky_horizon_color = Color(0.88, 0.78, 0.59)
+            sky_material.ground_bottom_color = Color(0.31, 0.23, 0.15)
+            sky_material.ground_horizon_color = Color(0.62, 0.49, 0.32)
+            environment.ambient_light_color = Color(0.88, 0.80, 0.67)
+            environment.fog_light_color = Color(0.78, 0.70, 0.56)
+        "snowy_mountains":
+            sky_material.sky_top_color = Color(0.24, 0.43, 0.67)
+            sky_material.sky_horizon_color = Color(0.76, 0.84, 0.91)
+            sky_material.ground_bottom_color = Color(0.48, 0.56, 0.66)
+            sky_material.ground_horizon_color = Color(0.78, 0.84, 0.90)
+            environment.ambient_light_color = Color(0.78, 0.84, 0.92)
+            environment.fog_light_color = Color(0.70, 0.79, 0.89)
+        "river_waterfall":
+            sky_material.sky_top_color = Color(0.13, 0.42, 0.66)
+            sky_material.sky_horizon_color = Color(0.66, 0.84, 0.88)
+            sky_material.ground_bottom_color = Color(0.10, 0.29, 0.32)
+            sky_material.ground_horizon_color = Color(0.31, 0.57, 0.57)
+            environment.ambient_light_color = Color(0.67, 0.82, 0.83)
+            environment.fog_light_color = Color(0.53, 0.73, 0.78)
+        "bridges_dam":
+            sky_material.sky_top_color = Color(0.25, 0.39, 0.54)
+            sky_material.sky_horizon_color = Color(0.70, 0.76, 0.77)
+            sky_material.ground_bottom_color = Color(0.24, 0.27, 0.27)
+            sky_material.ground_horizon_color = Color(0.48, 0.52, 0.49)
+            environment.ambient_light_color = Color(0.74, 0.78, 0.76)
+            environment.fog_light_color = Color(0.62, 0.70, 0.72)
+        "railway_tunnel":
+            sky_material.sky_top_color = Color(0.17, 0.23, 0.32)
+            sky_material.sky_horizon_color = Color(0.57, 0.56, 0.49)
+            sky_material.ground_bottom_color = Color(0.18, 0.16, 0.13)
+            sky_material.ground_horizon_color = Color(0.39, 0.34, 0.27)
+            environment.ambient_light_color = Color(0.63, 0.62, 0.56)
+            environment.fog_light_color = Color(0.49, 0.48, 0.43)
+        "brazilian_wetlands":
+            sky_material.sky_top_color = Color(0.16, 0.39, 0.56)
+            sky_material.sky_horizon_color = Color(0.69, 0.78, 0.70)
+            sky_material.ground_bottom_color = Color(0.17, 0.25, 0.18)
+            sky_material.ground_horizon_color = Color(0.39, 0.52, 0.36)
+            environment.ambient_light_color = Color(0.70, 0.79, 0.68)
+            environment.fog_light_color = Color(0.58, 0.70, 0.64)
         _:
             sky_material.sky_top_color = Color(0.20, 0.43, 0.63)
             sky_material.sky_horizon_color = Color(0.70, 0.82, 0.86)
@@ -381,17 +380,13 @@ func _build_3d_environment_props() -> void:
     crystal_material.albedo_color = Color(0.25, 0.62, 0.78)
     crystal_material.metallic = 0.22
     crystal_material.roughness = 0.28
-    crystal_material.emission_enabled = selected_background_id in ["night", "space", "iceworld"]
+    crystal_material.emission_enabled = selected_world_id == "snowy_mountains"
     crystal_material.emission = Color(0.08, 0.28, 0.55)
     crystal_material.emission_energy_multiplier = 0.65
 
-    var forest_theme := selected_background_id == "forest"
-    var city_theme := selected_background_id == "city"
-    var crystal_theme := selected_background_id in ["night", "space"]
-    var ocean_theme := selected_background_id == "ocean"
-    var prop_count := 220
-    if city_theme:
-        prop_count = 110
+    var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
+    var crystal_theme := selected_world_id == "snowy_mountains"
+    var prop_count := 120
     for i in range(prop_count):
         var x := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
         var z := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
@@ -404,33 +399,20 @@ func _build_3d_environment_props() -> void:
             var trunk_height := rng.randf_range(0.82, 1.2)
             trunks.append(Transform3D(Basis().scaled(Vector3.ONE * trunk_height), position + Vector3.UP * 1.35))
             crowns.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6)))
-        elif city_theme:
-            var height := rng.randf_range(2.2, 7.5)
-            structures.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(1.3, 2.7), height, rng.randf_range(1.3, 2.7))), position + Vector3.UP * height * 0.5))
         elif crystal_theme:
             var height_scale := rng.randf_range(0.65, 1.5)
             structures.append(Transform3D(Basis().scaled(Vector3.ONE * height_scale), position + Vector3.UP * 1.6))
-        elif ocean_theme:
-            var reef_scale := Vector3(rng.randf_range(1.0, 2.4), rng.randf_range(0.35, 0.9), rng.randf_range(1.0, 2.2))
-            rocks.append(Transform3D(Basis().scaled(reef_scale), position + Vector3.UP * 0.30))
         else:
             var rock_scale := Vector3(rng.randf_range(0.9, 2.3), rng.randf_range(0.55, 1.5), rng.randf_range(0.8, 2.0))
             rocks.append(Transform3D(Basis().scaled(rock_scale), position + Vector3.UP * 0.45))
-            if selected_background_id == "desert" and i % 5 == 0:
+            if selected_world_id == "brazilian_wetlands" and i % 5 == 0:
                 trunks.append(Transform3D(Basis().scaled(Vector3(0.42, 1.6, 0.42)), position + Vector3.UP * 1.0))
 
     if forest_theme:
         _add_multimesh_props(trunk_mesh, trunk_material, trunks, "ForestTreeTrunks")
         _add_multimesh_props(crown_mesh, crown_material, crowns, "ForestTreeCanopies")
-    elif city_theme:
-        _add_multimesh_props(building_mesh, structure_material, structures, "DistantCityBuildings")
     elif crystal_theme:
         _add_multimesh_props(crystal_mesh, crystal_material, structures, "CrystalRockFormations")
-    elif ocean_theme:
-        var reef_material := StandardMaterial3D.new()
-        reef_material.albedo_color = Color(0.10, 0.34, 0.39)
-        reef_material.roughness = 0.82
-        _add_multimesh_props(rock_mesh, reef_material, rocks, "OceanReefFormations")
     else:
         _add_multimesh_props(rock_mesh, rock_material, rocks, "ScatteredRockFormations")
         if selected_background_id == "desert":
