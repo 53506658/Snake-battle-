@@ -3635,7 +3635,12 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            const Text(
+              'Snake gameplay background',
+              style: TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -3726,7 +3731,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), foregroundColor: _storeTab == i ? Colors.white : Colors.white70, backgroundColor: _storeTab == i ? Colors.green.shade700 : Colors.transparent, side: const BorderSide(color: Colors.white24)),
                     onPressed: () => setState(() => _storeTab = i),
-                    child: Text(['COLORS', 'BACKGROUNDS', 'DRAGONS', 'MUSIC', 'ARENAS'][i]),
+                    child: Text(['SNAKE COLORS', 'SNAKE BACKGROUNDS', 'BATTLE DRAGONS', 'BATTLE MUSIC', 'BATTLE ARENAS'][i]),
                   ),
                 ],
               ])),
@@ -3755,7 +3760,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
-                        ['Colors', 'Backgrounds', 'Dragons', 'Music', 'Battle Arenas'][_storeTab],
+                        ['Snake Colors', 'Snake Backgrounds', 'Battle Dragons', 'Battle Music', 'Battle Arenas'][_storeTab],
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 16,
