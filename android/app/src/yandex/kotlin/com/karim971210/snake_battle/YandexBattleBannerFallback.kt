@@ -34,6 +34,8 @@ object YandexBattleBannerFallback {
                     }) return@runOnUiThread
 
                 val banner = BannerAdView(activity)
+                // Match the visible Yandex banner view to the Battle arena container.
+                banner.setBackgroundColor(container.solidColor)
                 banner.setAdSize(BannerAdSize.inline(activity, widthDp, 40))
                 banner.setBannerAdEventListener(object : BannerAdEventListener {
                     override fun onAdLoaded() {
