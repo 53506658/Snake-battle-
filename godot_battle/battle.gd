@@ -633,11 +633,8 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     return visual
 
 func _apply_skin_tint_recursive(node: Node) -> void:
-    # Apply the starter emerald tint to every mesh, including a mesh used as
-    # the imported scene root. Clear scene-wide overrides before setting each
-    # surface so a white GLB material cannot mask the selected dragon color.
-    var applied_meshes := 0
-    var applied_surfaces := 0
+    # Tint every mesh, including a mesh used as the imported scene root.
+    # Remove scene-wide overrides so they cannot mask the starter's emerald color.
     if node is MeshInstance3D:
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh != null:
@@ -647,25 +644,18 @@ func _apply_skin_tint_recursive(node: Node) -> void:
                 var source_material: Material = global_material
                 if source_material == null:
                     source_material = mesh_instance.get_active_material(surface_index)
-                var tinted := StandardMaterial3D.new()
+                var tinted_material: BaseMaterial3D = StandardMaterial3D.new()
                 if source_material is BaseMaterial3D:
-                    var base_tinted := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
-                    if base_tinted != null:
-                        base_tinted.albedo_color = Color(0.298, 0.686, 0.314)
-                        base_tinted.roughness = maxf(base_tinted.roughness, 0.48)
-                        tinted = base_tinted as StandardMaterial3D if base_tinted is StandardMaterial3D else tinted
-                if tinted.albedo_color.a < 0.99:
-                    tinted.albedo_color.a = 1.0
-                else:
-                    tinted.albedo_color = Color(0.298, 0.686, 0.314)
-                mesh_instance.set_surface_override_material(surface_index, tinted)
-                applied_surfaces += 1
-            applied_meshes += 1
+                    var duplicated := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
+                    if duplicated != null:
+                        tinted_material = duplicated
+                tinted_material.albedo_color = Color(0.298, 0.686, 0.314, 1.0)
+                tinted_material.roughness = maxf(tinted_material.roughness, 0.48)
+                mesh_instance.set_surface_override_material(surface_index, tinted_material)
+            print("[BATTLE_DRAGON] Emerald tint applied: ", mesh_instance.name,
+                " surfaces=", mesh_instance.mesh.get_surface_count(), " color=#4caf50")
     for child in node.get_children():
         _apply_skin_tint_recursive(child)
-    if node == player_dragon_visual:
-        print("[BATTLE_DRAGON] Emerald tint applied meshes=", applied_meshes,
-            " surfaces=", applied_surfaces, " color=#4caf50")
 
 func _player_dragon_model_for_id(dragon_id: String) -> String:
     var models := {
