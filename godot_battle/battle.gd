@@ -4,9 +4,9 @@ const WORLD_SIZE := 180.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
-const PLAYER_SPEED := 10.5
-const FLAME_RANGE := 8.0
-const FLAME_COOLDOWN := 2.0
+const PLAYER_SPEED := 14.0
+const FLAME_RANGE := 6.5
+const FLAME_COOLDOWN := 3.6
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
@@ -64,7 +64,7 @@ const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extra
 const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
-var lives := 1
+var lives := 3
 var revive_invulnerability := 0.0
 var game_over := false
 
@@ -72,7 +72,7 @@ func _ready() -> void:
     rng.randomize()
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
-    lives = 1 + extra_lives
+    lives = 3 + extra_lives
     if extra_lives == 0 and FileAccess.file_exists("user://battle_revive.json"):
         DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
     var loading_layer := _show_loading_screen()
@@ -568,7 +568,7 @@ func _build_player() -> void:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
         player.add_child(fallback)
-    for i in range(10):
+    for i in range(12):
         _add_player_segment()
     player_path.clear()
     for i in range(180):
@@ -1091,6 +1091,9 @@ func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
     )
 
 func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_player: bool) -> void:
+    # Ignore overlapping fire hits while the player is recovering.
+    if target_is_player and revive_invulnerability > 0.0:
+        return
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
@@ -1110,7 +1113,8 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     if target_is_player:
         if lives > 1:
             lives -= 1
-            extra_lives = lives - 1
+            extra_lives = lives - 3
+            revive_invulnerability = 2.8
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             _respawn_player()
         else:
@@ -1477,7 +1481,7 @@ func _update_enemies(delta: float) -> void:
         elif rng.randf() < 0.012:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * 5.4 * delta
+        root.position += bot_direction * 4.4 * delta
         root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
@@ -1523,7 +1527,8 @@ func _check_enemy_combat() -> void:
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
-            extra_lives = lives - 1
+            extra_lives = lives - 3
+            revive_invulnerability = 2.8
             _respawn_player()
         else:
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
