@@ -190,24 +190,46 @@ class AdService {
     if (provider == 'yandex') {
       // Direct Yandex Mobile Ads is not gated by Google's UMP flow.
       _adService = YandexAdService();
+      await _adService.initialize();
     } else if (provider == 'admob') {
-      // Google UMP consent is required only for Google Mobile Ads requests.
-      if (!await AdConsentManager.requestConsent()) {
-        debugPrint('[Ads] AdMob startup skipped: UMP does not allow ad requests.');
-        _adService = NoAdService();
-        _providerVersion.value++;
-        return;
+      // UMP controls Google requests only. If Google consent is unavailable
+      // or AdMob cannot initialize, keep ads available through direct Yandex.
+      final canUseAdMob = await AdConsentManager.requestConsent();
+      if (!canUseAdMob) {
+        debugPrint('[Ads] AdMob requests unavailable under UMP; activating direct Yandex provider.');
+        await _activateYandexProvider('UMP does not allow AdMob requests');
+      } else {
+        try {
+          _adService = AdMobAdService();
+          await _adService.initialize();
+        } catch (error, stackTrace) {
+          debugPrint('[Ads] AdMob initialization failed; activating Yandex provider: $error\\n$stackTrace');
+          await _activateYandexProvider('AdMob initialization failed');
+        }
       }
-      _adService = AdMobAdService();
     } else {
       _adService = NoAdService();
     }
     // Preserve the current screen state even when ad SDK initialization
     // finishes after gameplay has already started.
     _adService.setGameplayActive(_gameplayActive);
-    await _adService.initialize();
-    _adService.setGameplayActive(_gameplayActive);
     _providerVersion.value++;
+  }
+
+  Future<void> _activateYandexProvider(String reason) async {
+    debugPrint('[Ads] Starting direct Yandex fallback: $reason.');
+    final yandex = YandexAdService();
+    yandex.setGameplayActive(_gameplayActive);
+    try {
+      await yandex.initialize();
+      _adService = yandex;
+      debugPrint('[Ads] Direct Yandex provider is ready.');
+    } catch (error, stackTrace) {
+      yandex.dispose();
+      _adService = NoAdService();
+      debugPrint('[Ads] Direct Yandex fallback initialization failed: $error\\n$stackTrace');
+    }
+  }
   }
 
   void disableAds() {
