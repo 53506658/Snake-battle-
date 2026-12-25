@@ -984,7 +984,8 @@ func _random_enemy_spawn_position() -> Vector3:
     # them across the full screen instead of clustering along its lower edge.
     var center := player.global_position if is_instance_valid(player) else Vector3.ZERO
     var angle := rng.randf_range(0.0, TAU)
-    var radius := rng.randf_range(25.0, 42.0)
+    # Keep opponents inside the active arena view so they are visible and can engage sooner.
+    var radius := rng.randf_range(16.0, 24.0)
     var offset := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
     var candidate := center + offset
     candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
@@ -1238,7 +1239,7 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     var particles := GPUParticles3D.new()
     particles.name = "VisibleDragonFire"
     particles.amount = amount
-    particles.lifetime = 0.65
+    particles.lifetime = 0.82
     particles.one_shot = true
     particles.explosiveness = 0.82
     particles.emitting = false
@@ -1246,13 +1247,15 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     var process_material := ParticleProcessMaterial.new()
     process_material.direction = Vector3(0.0, 0.05, -1.0)
     process_material.spread = 22.0
-    process_material.initial_velocity_min = 7.0
-    process_material.initial_velocity_max = 11.0
+    process_material.initial_velocity_min = 9.0
+    process_material.initial_velocity_max = 13.0
     process_material.gravity = Vector3(0.0, 0.15, 0.0)
     process_material.scale_min = 0.45
     process_material.scale_max = 1.0
     process_material.color = Color(1.0, 0.30, 0.025, 1.0)
     particles.process_material = process_material
+    # The flame travels forward beyond the default 4m particle culling box.
+    particles.visibility_aabb = AABB(Vector3(-4.0, -4.0, -16.0), Vector3(8.0, 8.0, 20.0))
 
     var flame_mesh := SphereMesh.new()
     flame_mesh.radius = 0.20
@@ -2039,7 +2042,7 @@ func _restore_battle_snapshot() -> void:
             player_path.append(Vector3(float(saved_path_point[0]), float(saved_path_point[1]), float(saved_path_point[2])))
     if player_path.is_empty():
         for i in range(180):
-            player_path.append(Vector3(player.position.x, 0.48, player.position.z + float(i) * 0.12))
+            player_path.append(Vector3(player.position.x, player.position.y + 0.48, player.position.z + float(i) * 0.12))
     for existing_enemy in enemies:
         var existing_root: Node3D = existing_enemy.get("root")
         if is_instance_valid(existing_root):
@@ -2065,7 +2068,9 @@ func _restore_battle_snapshot() -> void:
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
         var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
-        restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_root.position.y > restored_ground_y + 2.0))
+        # Position is authoritative: if an old/off-screen enemy was respawned,
+        # do not retain its previous air/ground flag.
+        restored_enemy["airborne"] = restored_root.position.y > restored_ground_y + 2.0
         restored_enemy["base_altitude"] = restored_root.position.y
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
         restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
