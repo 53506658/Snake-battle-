@@ -194,7 +194,16 @@ class AdService {
     } else if (provider == 'admob') {
       // UMP controls Google requests only. If Google consent is unavailable
       // or AdMob cannot initialize, keep ads available through direct Yandex.
-      final canUseAdMob = await AdConsentManager.requestConsent();
+      // Never let an unanswered UMP flow block ad startup indefinitely.
+      // A timeout is treated as no Google consent and routes to privacy-limited
+      // Yandex requests; it does not grant consent to either network.
+      final canUseAdMob = await AdConsentManager.requestConsent().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () {
+          debugPrint('[Ads] Google UMP timed out; switching to Yandex.');
+          return false;
+        },
+      );
       if (!canUseAdMob) {
         debugPrint('[Ads] AdMob requests unavailable under UMP; activating direct Yandex provider.');
         await _activateYandexProvider('UMP does not allow AdMob requests');
