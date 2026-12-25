@@ -1737,6 +1737,8 @@ func _process(delta: float) -> void:
         return
     _check_food()
     _check_enemy_combat()
+    if game_over:
+        return
     _update_camera(delta)
     _update_hud()
 
