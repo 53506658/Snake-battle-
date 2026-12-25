@@ -1,12 +1,12 @@
 extends Node3D
 
-const WORLD_SIZE := 180.0
+const WORLD_SIZE := 420.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
-const PLAYER_SPEED := 10.5
-const FLAME_RANGE := 8.0
-const FLAME_COOLDOWN := 2.0
+const PLAYER_SPEED := 14.0
+const FLAME_RANGE := 6.5
+const FLAME_COOLDOWN := 3.6
 
 var rng := RandomNumberGenerator.new()
 var player: Node3D
@@ -37,7 +37,7 @@ var hud_label: Label
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
-var selected_skin_color := Color(0.55, 0.16, 0.9)
+var selected_skin_color := Color(0.298, 0.686, 0.314)
 var selected_background_id := "forest"
 var selected_world_id := "tropical_forest"
 var nature_scenes: Dictionary = {}
@@ -64,7 +64,7 @@ const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extra
 const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
-var lives := 1
+var lives := 3
 var revive_invulnerability := 0.0
 var game_over := false
 
@@ -72,7 +72,7 @@ func _ready() -> void:
     rng.randomize()
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
-    lives = 1 + extra_lives
+    lives = 3 + extra_lives
     if extra_lives == 0 and FileAccess.file_exists("user://battle_revive.json"):
         DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
     var loading_layer := _show_loading_screen()
@@ -252,27 +252,25 @@ func _build_world() -> void:
     camera.position = Vector3(0, 25, 12)
     camera.rotation_degrees = Vector3(-64, 0, 0)
     camera.current = true
-    camera.far = 260.0
+    camera.far = 700.0
     add_child(camera)
 
 func _terrain_height(x: float, z: float) -> float:
-    var edge := maxf(absf(x), absf(z))
-    var ridge := pow(clampf((edge - 112.0) / 68.0, 0.0, 1.0), 2.0) * 5.5
-    var rolling := sin(x * 0.035) * cos(z * 0.028) * 0.20
-    return ridge + rolling
+    # Periodic, low rolling terrain keeps the wrap seam visually continuous.
+    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 0.20
 
 func _create_terrain_mesh() -> ArrayMesh:
     var surface := SurfaceTool.new()
     surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-    const GRID := 84
-    const HALF := 180.0
-    const STEP := (HALF * 2.0) / float(GRID)
+    const GRID := 168
+    var half := WORLD_SIZE
+    var step := (half * 2.0) / float(GRID)
     for z_index in range(GRID):
         for x_index in range(GRID):
-            var x0 := -HALF + float(x_index) * STEP
-            var x1 := x0 + STEP
-            var z0 := -HALF + float(z_index) * STEP
-            var z1 := z0 + STEP
+            var x0 := -half + float(x_index) * step
+            var x1 := x0 + step
+            var z0 := -half + float(z_index) * step
+            var z1 := z0 + step
             var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
             var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
             var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
@@ -356,12 +354,12 @@ func _build_3d_environment_props() -> void:
     var forest_theme := selected_background_id == "forest"
     var city_theme := selected_background_id == "city"
     var crystal_theme := selected_background_id in ["night", "space", "iceworld"]
-    var prop_count := 76
+    var prop_count := 220
     if city_theme:
-        prop_count = 38
+        prop_count = 110
     for i in range(prop_count):
-        var x := rng.randf_range(-166.0, 166.0)
-        var z := rng.randf_range(-166.0, 166.0)
+        var x := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
+        var z := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
         if Vector2(x, z).length() < 19.0:
             x += 27.0 if x >= 0.0 else -27.0
             z += 27.0 if z >= 0.0 else -27.0
@@ -441,6 +439,42 @@ const NATURE_WORLD_SCENES := {
     "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
 }
 
+func _disable_decorative_collisions(node: Node) -> void:
+    if node is CollisionObject3D:
+        var collision_object := node as CollisionObject3D
+        collision_object.collision_layer = 0
+        collision_object.collision_mask = 0
+    if node is Area3D:
+        var area := node as Area3D
+        area.monitoring = false
+        area.monitorable = false
+    for child in node.get_children():
+        _disable_decorative_collisions(child)
+
+func _settle_nature_model_on_ground(model: Node3D, x: float, z: float) -> void:
+    # Imported GLBs often have their origin at the model center, not at its feet.
+    # Measure their actual transformed mesh bounds and align the lowest point to terrain.
+    var lowest_y := INF
+    var stack: Array[Node] = [model]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var bounds := mesh_instance.get_aabb()
+                for corner_index in range(8):
+                    var corner := Vector3(
+                        bounds.position.x + (bounds.size.x if (corner_index & 1) != 0 else 0.0),
+                        bounds.position.y + (bounds.size.y if (corner_index & 2) != 0 else 0.0),
+                        bounds.position.z + (bounds.size.z if (corner_index & 4) != 0 else 0.0)
+                    )
+                    var world_corner := mesh_instance.global_transform * corner
+                    lowest_y = minf(lowest_y, world_corner.y)
+        for child in current.get_children():
+            stack.append(child)
+    if is_finite(lowest_y):
+        model.position.y += _terrain_height(x, z) - lowest_y
+
 func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
     var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
     if packed == null:
@@ -452,16 +486,20 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
         push_warning("[BATTLE_WORLD] Model root is not Node3D: " + model_name)
         return
     var model := instance as Node3D
-    model.position = Vector3(x, _terrain_height(x, z) - 0.15, z)
+    model.position = Vector3(x, _terrain_height(x, z), z)
     model.rotation.y = yaw
     model.scale = Vector3.ONE * scale_factor
     _repair_missing_model_materials(model, model_name)
+    _disable_decorative_collisions(model)
     add_child(model)
+    _settle_nature_model_on_ground(model, x, z)
 
-func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
+func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 26.0) -> void:
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
-        var radius := rng.randf_range(min_radius, 158.0)
+        # Keep a clear spawn/play corridor, put most scenery near the camera,
+        # and retain a lighter distant layer so the world does not look empty.
+        var radius := rng.randf_range(min_radius, 145.0) if rng.randf() < 0.72 else rng.randf_range(145.0, WORLD_SIZE * 0.82)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -470,14 +508,14 @@ func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
     match selected_world_id:
         "tropical_forest":
-            _scatter_nature_model("tropical_tree", 13, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 7, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 7, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 5, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 12, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 18, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 7, 0.72, 1.0)
-            _scatter_nature_model("reeds", 7, 0.90, 1.15)
+            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
+            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
+            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
+            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
+            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
+            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
+            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
+            _scatter_nature_model("reeds", 12, 0.90, 1.15)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
@@ -488,14 +526,14 @@ func _build_nature_world() -> void:
             _place_nature_model("farm_windmill", 0.0, -104.0, 1.1)
             _place_nature_model("water_tank_tower", 98.0, -30.0, 1.0)
             _place_nature_model("farm_gate", -8.0, 62.0, 1.0)
-            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
-            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
-            _scatter_nature_model("grass_tuft_green", 18, 0.90, 1.20)
-            _scatter_nature_model("wire_fence", 12, 0.85, 1.05)
+            _scatter_nature_model("broadleaf_tree", 18, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 20, 0.90, 1.20)
+            _scatter_nature_model("grass_tuft_green", 28, 0.90, 1.20)
+            _scatter_nature_model("wire_fence", 16, 0.85, 1.05)
         "snowy_mountains":
-            _scatter_nature_model("pine_tree_snowy", 22, 0.88, 1.18)
-            _scatter_nature_model("rock_snowy", 13, 0.85, 1.25)
-            _scatter_nature_model("bush_snowy", 10, 0.85, 1.15)
+            _scatter_nature_model("pine_tree_snowy", 30, 0.88, 1.18)
+            _scatter_nature_model("rock_snowy", 18, 0.85, 1.25)
+            _scatter_nature_model("bush_snowy", 16, 0.85, 1.15)
             _place_nature_model("mountain_cabin_snowy", 54.0, -70.0, 1.15)
             _place_nature_model("stone_shelter_snowy", -68.0, 48.0, 1.0)
             _place_nature_model("stone_shelter_snowy", 72.0, 52.0, 0.92, PI * 0.5)
@@ -503,19 +541,19 @@ func _build_nature_world() -> void:
             _place_nature_model("pond_with_pier", -52.0, -72.0, 1.2, 0.25)
             _place_nature_model("waterfall", 48.0, -100.0, 1.15, PI)
             _place_nature_model("wooden_bridge", 0.0, 72.0, 1.2)
-            _scatter_nature_model("reeds", 18, 0.90, 1.25)
-            _scatter_nature_model("rock_large", 10, 0.80, 1.20)
-            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
-            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+            _scatter_nature_model("reeds", 26, 0.90, 1.25)
+            _scatter_nature_model("rock_large", 15, 0.80, 1.20)
+            _scatter_nature_model("broadleaf_tree", 18, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 20, 0.90, 1.20)
         "bridges_dam":
             _place_nature_model("concrete_dam", 0.0, -105.0, 1.15)
             _place_nature_model("concrete_bridge", -62.0, 54.0, 1.15, PI * 0.5)
             _place_nature_model("stone_arch_bridge", 62.0, 58.0, 1.0, PI * 0.5)
             _place_nature_model("stone_retaining_wall", -104.0, -20.0, 1.0)
             _place_nature_model("stone_retaining_wall", 104.0, 20.0, 1.0, PI)
-            _scatter_nature_model("rock_large", 16, 0.85, 1.25)
-            _scatter_nature_model("pine_tree", 10, 0.90, 1.10)
-            _scatter_nature_model("grass_tuft_green", 16, 0.90, 1.20)
+            _scatter_nature_model("rock_large", 22, 0.85, 1.25)
+            _scatter_nature_model("pine_tree", 16, 0.90, 1.10)
+            _scatter_nature_model("grass_tuft_green", 24, 0.90, 1.20)
         "railway_tunnel":
             _place_nature_model("tunnel_portal", 0.0, -112.0, 1.15)
             _place_nature_model("railway_track_wooden_sleepers", 0.0, -58.0, 1.0)
@@ -523,16 +561,16 @@ func _build_nature_world() -> void:
             _place_nature_model("level_crossing_signal", 10.0, 24.0, 1.0)
             _place_nature_model("telegraph_pole", -18.0, -62.0, 1.0)
             _place_nature_model("wooden_utility_pole", 18.0, 72.0, 1.0)
-            _scatter_nature_model("pine_tree", 13, 0.85, 1.15)
-            _scatter_nature_model("bush_green", 10, 0.90, 1.15)
-            _scatter_nature_model("rock", 12, 0.90, 1.25)
+            _scatter_nature_model("pine_tree", 20, 0.85, 1.15)
+            _scatter_nature_model("bush_green", 18, 0.90, 1.15)
+            _scatter_nature_model("rock", 18, 0.90, 1.25)
         "brazilian_wetlands":
-            _scatter_nature_model("buriti_palm", 14, 0.85, 1.15)
-            _scatter_nature_model("cecropia_tree", 10, 0.90, 1.15)
-            _scatter_nature_model("banana_plant", 8, 0.90, 1.15)
-            _scatter_nature_model("bush_dark", 14, 0.90, 1.20)
-            _scatter_nature_model("reeds", 14, 0.90, 1.20)
-            _scatter_nature_model("rock", 12, 0.85, 1.20)
+            _scatter_nature_model("buriti_palm", 20, 0.85, 1.15)
+            _scatter_nature_model("cecropia_tree", 15, 0.90, 1.15)
+            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_dark", 20, 0.90, 1.20)
+            _scatter_nature_model("reeds", 22, 0.90, 1.20)
+            _scatter_nature_model("rock", 16, 0.85, 1.20)
             _place_nature_model("thatched_hut", -56.0, -72.0, 1.15)
             _place_nature_model("pond_with_pier", 54.0, -84.0, 1.0, PI)
             _place_nature_model("termite_mound", 74.0, 56.0, 1.1)
@@ -561,25 +599,21 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
-    if player_dragon_visual != null:
+    if player_dragon_visual != null and selected_dragon_id == "wyvern":
+        # Only the starter Wyvern receives the Emerald tint. Purchased dragon
+        # packs retain their authored colors, independent of Snake skin selection.
         _apply_skin_tint_recursive(player_dragon_visual)
-        _hide_embedded_dragon_body(player_dragon_visual)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
         player.add_child(fallback)
-    for i in range(10):
+    for i in range(12):
         _add_player_segment()
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
-    player_body_mesh = _create_dragon_body_mesh(selected_skin_color)
-    _update_dragon_body(
-        player_body_mesh,
-        player_path,
-        float(player_segments.size()) * SEGMENT_SPACING,
-        0.48
-    )
+    # The imported dragon model supplies its own connected body; no separate
+    # ground-level trail mesh is generated beneath the flying dragon.
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -599,16 +633,36 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     return visual
 
 func _apply_skin_tint_recursive(node: Node) -> void:
+    # GLB dragons can contain a scene-wide material override as well as
+    # per-surface materials. A per-surface override alone does not win over
+    # MeshInstance3D.material_override, which left the player dragon white.
     for child in node.get_children():
         if child is MeshInstance3D:
             var mesh_instance := child as MeshInstance3D
-            if mesh_instance.mesh:
+            if mesh_instance.mesh != null:
+                var global_material := mesh_instance.material_override
+                mesh_instance.material_override = null
                 for surface_index in range(mesh_instance.mesh.get_surface_count()):
-                    var source_material := mesh_instance.get_active_material(surface_index)
-                    if source_material is StandardMaterial3D:
-                        var tinted := (source_material as StandardMaterial3D).duplicate() as StandardMaterial3D
-                        tinted.albedo_color = tinted.albedo_color.lerp(selected_skin_color, 0.38)
-                        mesh_instance.set_surface_override_material(surface_index, tinted)
+                    var source_material: Material = global_material
+                    if source_material == null:
+                        source_material = mesh_instance.get_active_material(surface_index)
+                    var tinted: Material = StandardMaterial3D.new()
+                    if source_material is BaseMaterial3D:
+                        var base_tinted := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
+                        if base_tinted != null:
+                            base_tinted.albedo_color = selected_skin_color
+                            base_tinted.roughness = maxf(base_tinted.roughness, 0.48)
+                            tinted = base_tinted
+                    else:
+                        var fallback_material := tinted as StandardMaterial3D
+                        fallback_material.albedo_color = selected_skin_color
+                        fallback_material.roughness = 0.62
+                    # Keep imported texture/detail while replacing the pale
+                    # multiplier with the selected skin color.
+                    mesh_instance.set_surface_override_material(surface_index, tinted)
+                print("[BATTLE_DRAGON] Applied skin tint to ", mesh_instance.name,
+                    " surfaces=", mesh_instance.mesh.get_surface_count(),
+                    " color=", selected_skin_color.to_html(false))
         _apply_skin_tint_recursive(child)
 
 func _player_dragon_model_for_id(dragon_id: String) -> String:
@@ -832,9 +886,9 @@ func _spawn_food() -> void:
 
 func _random_world_position() -> Vector3:
     return Vector3(
-        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46),
+        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76),
         0.18,
-        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     )
 
 func _build_hud() -> void:
@@ -1071,6 +1125,9 @@ func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
     )
 
 func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_player: bool) -> void:
+    # Ignore overlapping fire hits while the player is recovering.
+    if target_is_player and revive_invulnerability > 0.0:
+        return
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
@@ -1090,7 +1147,8 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     if target_is_player:
         if lives > 1:
             lives -= 1
-            extra_lives = lives - 1
+            extra_lives = maxi(0, lives - 3)
+            revive_invulnerability = 2.8
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             _respawn_player()
         else:
@@ -1399,8 +1457,20 @@ func _update_player(delta: float) -> void:
     direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.2 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
-    player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-    player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    # Seamless world wrap: no invisible wall or forced turn at the arena edge.
+    var wrap_offset := Vector3.ZERO
+    if player.position.x > WORLD_SIZE:
+        wrap_offset.x = -WORLD_SIZE * 2.0
+    elif player.position.x < -WORLD_SIZE:
+        wrap_offset.x = WORLD_SIZE * 2.0
+    if player.position.z > WORLD_SIZE:
+        wrap_offset.z = -WORLD_SIZE * 2.0
+    elif player.position.z < -WORLD_SIZE:
+        wrap_offset.z = WORLD_SIZE * 2.0
+    if wrap_offset != Vector3.ZERO:
+        player.position += wrap_offset
+        for path_index in range(player_path.size()):
+            player_path[path_index] += wrap_offset
     var target_yaw := atan2(-direction.x, -direction.z)
     player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-10.0 * delta))
     player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
@@ -1421,13 +1491,6 @@ func _update_player(delta: float) -> void:
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
-    if player_body_mesh:
-        _update_dragon_body(
-            player_body_mesh,
-            player_path,
-            float(player_segments.size()) * SEGMENT_SPACING,
-            0.48
-        )
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
@@ -1457,9 +1520,16 @@ func _update_enemies(delta: float) -> void:
         elif rng.randf() < 0.012:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * 5.4 * delta
-        root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        root.position += bot_direction * 4.4 * delta
+        # Enemies use the same open-world wrap instead of turning at a wall.
+        if root.position.x > WORLD_SIZE:
+            root.position.x -= WORLD_SIZE * 2.0
+        elif root.position.x < -WORLD_SIZE:
+            root.position.x += WORLD_SIZE * 2.0
+        if root.position.z > WORLD_SIZE:
+            root.position.z -= WORLD_SIZE * 2.0
+        elif root.position.z < -WORLD_SIZE:
+            root.position.z += WORLD_SIZE * 2.0
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
         root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
         var visual: Node3D = enemy["visual"]
@@ -1503,7 +1573,8 @@ func _check_enemy_combat() -> void:
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
-            extra_lives = lives - 1
+            extra_lives = maxi(0, lives - 3)
+            revive_invulnerability = 2.8
             _respawn_player()
         else:
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
@@ -1682,8 +1753,23 @@ func _show_game_over() -> void:
     subtitle.add_theme_color_override("font_color", Color.WHITE)
     layer.add_child(subtitle)
 
-    # Return to Flutter, where HOME / RETRY / WATCH AD are shown.
-    get_tree().create_timer(1.25).timeout.connect(func(): get_tree().quit())
+    # Close only the embedded Godot Activity so Android returns to MainActivity.
+    # MainActivity then completes the pending Flutter channel call and Flutter
+    # displays HOME / RETRY / WATCH AD +1 LIFE.
+    get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
+
+func _finish_godot_activity_for_flutter() -> void:
+    if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
+        var android_runtime = Engine.get_singleton("AndroidRuntime")
+        var activity = android_runtime.getActivity() if android_runtime else null
+        if activity:
+            var finish_callable := func():
+                activity.setResult(-1) # Activity.RESULT_OK
+                activity.finish()
+            activity.runOnUiThread(android_runtime.createRunnableFromGodotCallable(finish_callable))
+            return
+    # Desktop/editor fallback; Android uses the explicit Activity finish above.
+    get_tree().quit()
 
 func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
