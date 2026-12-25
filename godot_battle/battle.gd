@@ -98,7 +98,7 @@ func _show_loading_screen() -> CanvasLayer:
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     background.texture = load(_background_file_for_id(selected_background_id)) as Texture2D
     layer.add_child(background)
     return layer
@@ -633,37 +633,39 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     return visual
 
 func _apply_skin_tint_recursive(node: Node) -> void:
-    # GLB dragons can contain a scene-wide material override as well as
-    # per-surface materials. A per-surface override alone does not win over
-    # MeshInstance3D.material_override, which left the player dragon white.
+    # Apply the starter emerald tint to every mesh, including a mesh used as
+    # the imported scene root. Clear scene-wide overrides before setting each
+    # surface so a white GLB material cannot mask the selected dragon color.
+    var applied_meshes := 0
+    var applied_surfaces := 0
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            var global_material := mesh_instance.material_override
+            mesh_instance.material_override = null
+            for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                var source_material: Material = global_material
+                if source_material == null:
+                    source_material = mesh_instance.get_active_material(surface_index)
+                var tinted := StandardMaterial3D.new()
+                if source_material is BaseMaterial3D:
+                    var base_tinted := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
+                    if base_tinted != null:
+                        base_tinted.albedo_color = Color(0.298, 0.686, 0.314)
+                        base_tinted.roughness = maxf(base_tinted.roughness, 0.48)
+                        tinted = base_tinted as StandardMaterial3D if base_tinted is StandardMaterial3D else tinted
+                if tinted.albedo_color.a < 0.99:
+                    tinted.albedo_color.a = 1.0
+                else:
+                    tinted.albedo_color = Color(0.298, 0.686, 0.314)
+                mesh_instance.set_surface_override_material(surface_index, tinted)
+                applied_surfaces += 1
+            applied_meshes += 1
     for child in node.get_children():
-        if child is MeshInstance3D:
-            var mesh_instance := child as MeshInstance3D
-            if mesh_instance.mesh != null:
-                var global_material := mesh_instance.material_override
-                mesh_instance.material_override = null
-                for surface_index in range(mesh_instance.mesh.get_surface_count()):
-                    var source_material: Material = global_material
-                    if source_material == null:
-                        source_material = mesh_instance.get_active_material(surface_index)
-                    var tinted: Material = StandardMaterial3D.new()
-                    if source_material is BaseMaterial3D:
-                        var base_tinted := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
-                        if base_tinted != null:
-                            base_tinted.albedo_color = selected_skin_color
-                            base_tinted.roughness = maxf(base_tinted.roughness, 0.48)
-                            tinted = base_tinted
-                    else:
-                        var fallback_material := tinted as StandardMaterial3D
-                        fallback_material.albedo_color = selected_skin_color
-                        fallback_material.roughness = 0.62
-                    # Keep imported texture/detail while replacing the pale
-                    # multiplier with the selected skin color.
-                    mesh_instance.set_surface_override_material(surface_index, tinted)
-                print("[BATTLE_DRAGON] Applied skin tint to ", mesh_instance.name,
-                    " surfaces=", mesh_instance.mesh.get_surface_count(),
-                    " color=", selected_skin_color.to_html(false))
         _apply_skin_tint_recursive(child)
+    if node == player_dragon_visual:
+        print("[BATTLE_DRAGON] Emerald tint applied meshes=", applied_meshes,
+            " surfaces=", applied_surfaces, " color=#4caf50")
 
 func _player_dragon_model_for_id(dragon_id: String) -> String:
     var models := {
