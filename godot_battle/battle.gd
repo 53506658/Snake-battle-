@@ -560,8 +560,8 @@ func _build_player() -> void:
     player.position = Vector3.ZERO
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
     if player_dragon_visual != null:
+        # Keep the dragon model's own body and tail geometry connected to its head.
         _apply_skin_tint_recursive(player_dragon_visual)
-        _hide_embedded_dragon_body(player_dragon_visual)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -571,13 +571,8 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, 0.48, float(i) * 0.12))
-    player_body_mesh = _create_dragon_body_mesh(selected_skin_color)
-    _update_dragon_body(
-        player_body_mesh,
-        player_path,
-        float(player_segments.size()) * SEGMENT_SPACING,
-        0.48
-    )
+    # The imported dragon model supplies its own connected body; no separate
+    # ground-level trail mesh is generated beneath the flying dragon.
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -1455,13 +1450,6 @@ func _update_player(delta: float) -> void:
     var needed := (player_segments.size() + 8) * 5
     while player_path.size() > needed:
         player_path.pop_back()
-    if player_body_mesh:
-        _update_dragon_body(
-            player_body_mesh,
-            player_path,
-            float(player_segments.size()) * SEGMENT_SPACING,
-            0.48
-        )
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
