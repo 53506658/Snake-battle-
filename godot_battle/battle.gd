@@ -1803,16 +1803,11 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
 
 func _finish_godot_activity_for_flutter() -> void:
-    if OS.get_name() == "Android" and Engine.has_singleton("AndroidRuntime"):
-        var android_runtime = Engine.get_singleton("AndroidRuntime")
-        var activity = android_runtime.getActivity() if android_runtime else null
-        if activity:
-            var finish_callable := func():
-                activity.setResult(-1) # Activity.RESULT_OK
-                activity.finish()
-            activity.runOnUiThread(android_runtime.createRunnableFromGodotCallable(finish_callable))
-            return
-    # Desktop/editor fallback; Android uses the explicit Activity finish above.
+    # Exit through Godot's own lifecycle instead of calling Activity.finish()
+    # from the AndroidRuntime bridge. Finishing the Activity directly can
+    # destroy the native Godot renderer while its main loop is still active,
+    # briefly reveal Flutter, then crash during surface/engine teardown.
+    # Godot's orderly quit closes GodotApp and returns control to MainActivity.
     get_tree().quit()
 
 func _update_camera(delta: float) -> void:
