@@ -2171,15 +2171,11 @@ func _update_camera(delta: float) -> void:
     # dragon's heading made the camera turn with it, hiding its full turns.
     # A fixed trailing offset lets the complete body rotation stay visible.
     var camera_height := 11.0
+    var ground_y := _terrain_height(player.position.x, player.position.z)
+    var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
     if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
         camera_height = 15.5
-    elif flight_state == DragonFlightState.DESCENDING:
-        var ground_y := _terrain_height(player.position.x, player.position.z)
-        var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
-        camera_height = lerpf(10.5, 15.5, altitude_progress)
-    elif flight_state == DragonFlightState.TAKING_OFF:
-        var ground_y := _terrain_height(player.position.x, player.position.z)
-        var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
+    elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
         camera_height = lerpf(10.5, 15.5, altitude_progress)
     var follow_offset := Vector3(0.0, camera_height, 13.0)
     var target := player.position + follow_offset
