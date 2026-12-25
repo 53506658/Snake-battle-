@@ -3926,9 +3926,8 @@ class _BattleScreenState extends State<BattleScreen>
     try {
       final adAllowed = AdService.instance.canRequestAds;
       await _godotChannel.invokeMethod<void>('launchBattle', {
-        'skinId': GameSettings.currentSkinId,
-        'skinColor': GameSettings.currentSkin.color.value,
-        'backgroundId': GameSettings.currentBackground,
+        // Snake skins and the six Snake backgrounds belong to the Snake mode.
+        // Battle receives only its own dragon, soundtrack, and arena selections.
         'dragonId': GameSettings.selectedBattleDragonId,
         'musicId': GameSettings.selectedBattleMusicId,
         'worldId': GameSettings.selectedBattleWorldId,
@@ -3966,28 +3965,31 @@ class _BattleScreenState extends State<BattleScreen>
 
   @override
   Widget build(BuildContext context) {
-    final backgroundIndex = GameSettings.backgrounds.indexWhere(
-      (item) => item.id == GameSettings.currentBackground,
+    final worldIndex = GameSettings.battleWorlds.indexWhere(
+      (item) => item.id == GameSettings.selectedBattleWorldId,
     );
-    final background = GameSettings.backgrounds[
-      backgroundIndex < 0 ? 0 : backgroundIndex
+    final world = GameSettings.battleWorlds[
+      worldIndex < 0 ? 0 : worldIndex
     ];
-    final skin = GameSettings.currentSkin;
+    final dragon = GameSettings.battleDragons.firstWhere(
+      (item) => item.id == GameSettings.selectedBattleDragonId,
+      orElse: () => GameSettings.battleDragons.first,
+    );
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
         children: [
           Image.asset(
-            background.asset,
+            world.preview,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF10232E)),
+            errorBuilder: (_, __, ___) => ColoredBox(color: world.color),
           ),
           const ColoredBox(color: Color(0xB9000710)),
           SafeArea(
             child: Column(
               children: [
                 Container(
-                  color: _bannerBackgroundColor(GameSettings.currentBackground),
+                  color: world.color,
                   height: 40,
                   width: double.infinity,
                   child: AdService.instance.buildBannerAd(context),
@@ -4028,9 +4030,9 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Dragon: ' + GameSettings.battleDragons.firstWhere((d) => d.id == GameSettings.selectedBattleDragonId).name + ' • ' + skin.name + ' • ' + background.name + ' • ' + GameSettings.battleWorlds.firstWhere((w) => w.id == GameSettings.selectedBattleWorldId).name,
+                  'Dragon: ${dragon.name} • Arena: ${world.name}',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: skin.color, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: world.color, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 14),
                 Padding(
