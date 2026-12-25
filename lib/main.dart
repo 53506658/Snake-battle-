@@ -2670,11 +2670,10 @@ class GamePainter extends CustomPainter {
     if (image != null) {
       final imageSize = Size(image.width.toDouble(), image.height.toDouble());
       final worldPixelSize = Size(worldSize.width, worldSize.height);
-      final fittedSizes = applyBoxFit(BoxFit.fill, imageSize, worldPixelSize);
-      final sourceRect = Alignment.center.inscribe(
-        fittedSizes.source,
-        Offset.zero & imageSize,
-      );
+      // Keep the entire selected artwork visible without cropping or
+      // stretching it. Any unused tile area shows the selected background color.
+      final fittedSizes = applyBoxFit(BoxFit.contain, imageSize, worldPixelSize);
+      final sourceRect = Offset.zero & imageSize;
       final worldOrigin = Offset(
         viewportCenter.dx +
             _wrappedDelta(-playerHead.dx, worldSize.width) * cameraZoom +
@@ -2683,24 +2682,31 @@ class GamePainter extends CustomPainter {
             _wrappedDelta(-playerHead.dy, worldSize.height) * cameraZoom +
             shakeOffset,
       );
-      final destinationSize = Size(
+      final tileSize = Size(
         worldSize.width * cameraZoom,
         worldSize.height * cameraZoom,
       );
+      final destinationSize = fittedSizes.destination * cameraZoom;
+      final inset = Offset(
+        (tileSize.width - destinationSize.width) / 2,
+        (tileSize.height - destinationSize.height) / 2,
+      );
       for (var tileX = -1; tileX <= 1; tileX++) {
         for (var tileY = -1; tileY <= 1; tileY++) {
-          final left =
-              (worldOrigin.dx + tileX * destinationSize.width).roundToDouble();
-          final top =
-              (worldOrigin.dy + tileY * destinationSize.height).roundToDouble();
-          final right = (worldOrigin.dx + (tileX + 1) * destinationSize.width)
-              .roundToDouble();
-          final bottom = (worldOrigin.dy + (tileY + 1) * destinationSize.height)
-              .roundToDouble();
+          final tileOrigin = Offset(
+            worldOrigin.dx + tileX * tileSize.width,
+            worldOrigin.dy + tileY * tileSize.height,
+          );
+          final destination = Rect.fromLTWH(
+            tileOrigin.dx + inset.dx,
+            tileOrigin.dy + inset.dy,
+            destinationSize.width,
+            destinationSize.height,
+          );
           canvas.drawImageRect(
             image,
             sourceRect,
-            Rect.fromLTRB(left, top, right, bottom),
+            destination,
             Paint()..filterQuality = FilterQuality.medium,
           );
         }
@@ -3992,7 +3998,7 @@ class _BattleScreenState extends State<BattleScreen>
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => ColoredBox(color: world.color),
           ),
-          const ColoredBox(color: Color(0xB9000710)),
+          const ColoredBox(color: Color(0x55000710)),
           SafeArea(
             child: Column(
               children: [
