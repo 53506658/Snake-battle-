@@ -230,7 +230,6 @@ class AdService {
       debugPrint('[Ads] Direct Yandex fallback initialization failed: $error\\n$stackTrace');
     }
   }
-  }
 
   void disableAds() {
     _adService.dispose();
