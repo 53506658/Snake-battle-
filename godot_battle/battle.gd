@@ -599,9 +599,9 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
-    if player_dragon_visual != null:
-        # Keep the dragon model's own body and tail geometry connected to its head.
-        _apply_skin_tint_recursive(player_dragon_visual)
+    if player_dragon_visual != null and selected_dragon_id == "wyvern":
+        # The default Wyvern uses the Emerald starter tint. Purchased dragon
+        # packs keep their authored colors and materials, independent of Snake skins.
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
