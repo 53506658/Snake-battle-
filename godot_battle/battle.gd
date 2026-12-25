@@ -115,7 +115,9 @@ func _create_terrain_texture() -> Texture2D:
         "snowy_mountains":
             base_color = Color(0.72, 0.77, 0.81)
         "river_waterfall":
-            base_color = Color(0.34, 0.43, 0.34)
+            base_color = Color(0.28, 0.48, 0.52)
+        "tropical_forest":
+            base_color = Color(0.43, 0.53, 0.32)
         "bridges_dam":
             base_color = Color(0.43, 0.43, 0.39)
         "railway_tunnel":
@@ -217,12 +219,13 @@ func _build_world() -> void:
             environment.ambient_light_color = Color(0.88, 0.72, 0.54)
             environment.fog_light_color = Color(0.72, 0.55, 0.37)
         "river_waterfall", "brazilian_wetlands", "tropical_forest":
-            sky_material.sky_top_color = Color(0.08, 0.25, 0.36)
-            sky_material.sky_horizon_color = Color(0.52, 0.70, 0.66)
-            sky_material.ground_bottom_color = Color(0.06, 0.12, 0.10)
-            sky_material.ground_horizon_color = Color(0.24, 0.39, 0.29)
-            environment.ambient_light_color = Color(0.58, 0.74, 0.66)
-            environment.fog_light_color = Color(0.38, 0.55, 0.46)
+            # Bright open sky replaces the dark green horizon and green fog.
+            sky_material.sky_top_color = Color(0.30, 0.55, 0.78)
+            sky_material.sky_horizon_color = Color(0.76, 0.86, 0.91)
+            sky_material.ground_bottom_color = Color(0.34, 0.43, 0.40)
+            sky_material.ground_horizon_color = Color(0.62, 0.72, 0.66)
+            environment.ambient_light_color = Color(0.78, 0.82, 0.78)
+            environment.fog_light_color = Color(0.66, 0.76, 0.82)
         "bridges_dam", "railway_tunnel":
             sky_material.sky_top_color = Color(0.16, 0.22, 0.31)
             sky_material.sky_horizon_color = Color(0.58, 0.60, 0.57)
@@ -242,7 +245,7 @@ func _build_world() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_energy = 0.90
     environment.fog_enabled = true
-    environment.fog_density = 0.0035
+    environment.fog_density = 0.0012
     environment.fog_sky_affect = 0.35
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
