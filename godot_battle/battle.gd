@@ -1276,7 +1276,12 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
 func _spawn_fire_breath() -> void:
     if player == null:
         return
-    var forward := flame_aim_direction.normalized()
+    # Fire breath must travel straight ahead; vertical target differences must not pitch the flame downward.
+    var forward := Vector3(flame_aim_direction.x, 0.0, flame_aim_direction.z).normalized()
+    if forward.length_squared() < 0.001:
+        forward = Vector3(direction.x, 0.0, direction.z).normalized()
+    if forward.length_squared() < 0.001:
+        forward = Vector3.FORWARD
     var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
     var flame := Node3D.new()
     flame.name = "DragonFireBreath"
@@ -1328,9 +1333,14 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
-    var forward := (target_root.global_position - attacker_root.global_position).normalized()
+    # Keep the visible breath level and forward-facing, even when the target is at another altitude.
+    var target_offset := target_root.global_position - attacker_root.global_position
+    var forward := Vector3(target_offset.x, 0.0, target_offset.z).normalized()
     if forward.length_squared() < 0.001:
-        forward = attacker["direction"].normalized()
+        var attacker_direction: Vector3 = attacker["direction"]
+        forward = Vector3(attacker_direction.x, 0.0, attacker_direction.z).normalized()
+    if forward.length_squared() < 0.001:
+        forward = Vector3.FORWARD
     var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
     var flame := Node3D.new()
     flame.name = "EnemyDragonFireBreath"
@@ -1432,7 +1442,8 @@ func _fire_flame() -> void:
         roasted_indices.append(i)
         if distance < closest_aim_distance:
             closest_aim_distance = distance
-            flame_aim_direction = offset.normalized()
+            # Aim the flame horizontally; altitude is handled by hit detection, not visual pitch.
+            flame_aim_direction = horizontal_offset.normalized()
     for i in range(roasted_indices.size() - 1, -1, -1):
         var enemy: Dictionary = enemies[roasted_indices[i]]
         _roast_enemy(enemy)
