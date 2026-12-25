@@ -1973,8 +1973,9 @@ func _restore_battle_snapshot() -> void:
     var snapshot: Dictionary = parsed
     var player_position: Array = snapshot.get("player_position", [0.0, 0.0, 0.0])
     if player_position.size() >= 3:
-        player.position = Vector3(float(player_position[0]), maxf(FLIGHT_ALTITUDE, float(player_position[1])), float(player_position[2]))
-        flight_state = DragonFlightState.FLYING
+        player.position = Vector3(float(player_position[0]), float(player_position[1]), float(player_position[2]))
+        player_ground_height = _terrain_height(player.position.x, player.position.z)
+        flight_state = DragonFlightState.GROUNDED if player.position.y <= player_ground_height + 0.6 else DragonFlightState.FLYING
     player_segments.clear()
     var segment_count := maxi(10, int(snapshot.get("segments", 10)))
     for i in range(segment_count):
