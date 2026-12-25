@@ -1733,6 +1733,7 @@ func _update_player(delta: float) -> void:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
             player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 4.0)
         DragonFlightState.DESCENDING:
+            player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = move_toward(player.position.y, player_ground_height + 0.48, delta * 2.65)
             if player.position.y <= player_ground_height + 0.58:
                 player.position.y = player_ground_height
@@ -1740,6 +1741,7 @@ func _update_player(delta: float) -> void:
                 _play_player_motion_clip(player_ground_clip)
                 print("[DRAGON_FLIGHT] Ground contact; walking controls active.")
         DragonFlightState.GROUNDED:
+            player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = player_ground_height
         DragonFlightState.TAKING_OFF:
             player.position.y = move_toward(player.position.y, FLIGHT_ALTITUDE, delta * 5.2)
