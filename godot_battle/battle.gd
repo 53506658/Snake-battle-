@@ -439,6 +439,42 @@ const NATURE_WORLD_SCENES := {
     "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
 }
 
+func _disable_decorative_collisions(node: Node) -> void:
+    if node is CollisionObject3D:
+        var collision_object := node as CollisionObject3D
+        collision_object.collision_layer = 0
+        collision_object.collision_mask = 0
+    if node is Area3D:
+        var area := node as Area3D
+        area.monitoring = false
+        area.monitorable = false
+    for child in node.get_children():
+        _disable_decorative_collisions(child)
+
+func _settle_nature_model_on_ground(model: Node3D, x: float, z: float) -> void:
+    # Imported GLBs often have their origin at the model center, not at its feet.
+    # Measure their actual transformed mesh bounds and align the lowest point to terrain.
+    var lowest_y := INF
+    var stack: Array[Node] = [model]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var bounds := mesh_instance.get_aabb()
+                for corner_index in range(8):
+                    var corner := Vector3(
+                        bounds.position.x + (bounds.size.x if (corner_index & 1) != 0 else 0.0),
+                        bounds.position.y + (bounds.size.y if (corner_index & 2) != 0 else 0.0),
+                        bounds.position.z + (bounds.size.z if (corner_index & 4) != 0 else 0.0)
+                    )
+                    var world_corner := mesh_instance.global_transform * corner
+                    lowest_y = minf(lowest_y, world_corner.y)
+        for child in current.get_children():
+            stack.append(child)
+    if is_finite(lowest_y):
+        model.position.y += _terrain_height(x, z) - lowest_y
+
 func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
     var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
     if packed == null:
@@ -450,16 +486,20 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
         push_warning("[BATTLE_WORLD] Model root is not Node3D: " + model_name)
         return
     var model := instance as Node3D
-    model.position = Vector3(x, _terrain_height(x, z) - 0.15, z)
+    model.position = Vector3(x, _terrain_height(x, z), z)
     model.rotation.y = yaw
     model.scale = Vector3.ONE * scale_factor
     _repair_missing_model_materials(model, model_name)
+    _disable_decorative_collisions(model)
     add_child(model)
+    _settle_nature_model_on_ground(model, x, z)
 
-func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
+func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 26.0) -> void:
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
-        var radius := rng.randf_range(min_radius, WORLD_SIZE * 0.88)
+        # Keep a clear spawn/play corridor, put most scenery near the camera,
+        # and retain a lighter distant layer so the world does not look empty.
+        var radius := rng.randf_range(min_radius, 145.0) if rng.randf() < 0.72 else rng.randf_range(145.0, WORLD_SIZE * 0.82)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -468,14 +508,14 @@ func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
     match selected_world_id:
         "tropical_forest":
-            _scatter_nature_model("tropical_tree", 13, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 7, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 7, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 5, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 12, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 18, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 7, 0.72, 1.0)
-            _scatter_nature_model("reeds", 7, 0.90, 1.15)
+            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
+            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
+            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
+            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
+            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
+            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
+            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
+            _scatter_nature_model("reeds", 12, 0.90, 1.15)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
@@ -486,14 +526,14 @@ func _build_nature_world() -> void:
             _place_nature_model("farm_windmill", 0.0, -104.0, 1.1)
             _place_nature_model("water_tank_tower", 98.0, -30.0, 1.0)
             _place_nature_model("farm_gate", -8.0, 62.0, 1.0)
-            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
-            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
-            _scatter_nature_model("grass_tuft_green", 18, 0.90, 1.20)
-            _scatter_nature_model("wire_fence", 12, 0.85, 1.05)
+            _scatter_nature_model("broadleaf_tree", 18, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 20, 0.90, 1.20)
+            _scatter_nature_model("grass_tuft_green", 28, 0.90, 1.20)
+            _scatter_nature_model("wire_fence", 16, 0.85, 1.05)
         "snowy_mountains":
-            _scatter_nature_model("pine_tree_snowy", 22, 0.88, 1.18)
-            _scatter_nature_model("rock_snowy", 13, 0.85, 1.25)
-            _scatter_nature_model("bush_snowy", 10, 0.85, 1.15)
+            _scatter_nature_model("pine_tree_snowy", 30, 0.88, 1.18)
+            _scatter_nature_model("rock_snowy", 18, 0.85, 1.25)
+            _scatter_nature_model("bush_snowy", 16, 0.85, 1.15)
             _place_nature_model("mountain_cabin_snowy", 54.0, -70.0, 1.15)
             _place_nature_model("stone_shelter_snowy", -68.0, 48.0, 1.0)
             _place_nature_model("stone_shelter_snowy", 72.0, 52.0, 0.92, PI * 0.5)
@@ -501,19 +541,19 @@ func _build_nature_world() -> void:
             _place_nature_model("pond_with_pier", -52.0, -72.0, 1.2, 0.25)
             _place_nature_model("waterfall", 48.0, -100.0, 1.15, PI)
             _place_nature_model("wooden_bridge", 0.0, 72.0, 1.2)
-            _scatter_nature_model("reeds", 18, 0.90, 1.25)
-            _scatter_nature_model("rock_large", 10, 0.80, 1.20)
-            _scatter_nature_model("broadleaf_tree", 12, 0.90, 1.15)
-            _scatter_nature_model("bush_green", 12, 0.90, 1.20)
+            _scatter_nature_model("reeds", 26, 0.90, 1.25)
+            _scatter_nature_model("rock_large", 15, 0.80, 1.20)
+            _scatter_nature_model("broadleaf_tree", 18, 0.90, 1.15)
+            _scatter_nature_model("bush_green", 20, 0.90, 1.20)
         "bridges_dam":
             _place_nature_model("concrete_dam", 0.0, -105.0, 1.15)
             _place_nature_model("concrete_bridge", -62.0, 54.0, 1.15, PI * 0.5)
             _place_nature_model("stone_arch_bridge", 62.0, 58.0, 1.0, PI * 0.5)
             _place_nature_model("stone_retaining_wall", -104.0, -20.0, 1.0)
             _place_nature_model("stone_retaining_wall", 104.0, 20.0, 1.0, PI)
-            _scatter_nature_model("rock_large", 16, 0.85, 1.25)
-            _scatter_nature_model("pine_tree", 10, 0.90, 1.10)
-            _scatter_nature_model("grass_tuft_green", 16, 0.90, 1.20)
+            _scatter_nature_model("rock_large", 22, 0.85, 1.25)
+            _scatter_nature_model("pine_tree", 16, 0.90, 1.10)
+            _scatter_nature_model("grass_tuft_green", 24, 0.90, 1.20)
         "railway_tunnel":
             _place_nature_model("tunnel_portal", 0.0, -112.0, 1.15)
             _place_nature_model("railway_track_wooden_sleepers", 0.0, -58.0, 1.0)
@@ -521,16 +561,16 @@ func _build_nature_world() -> void:
             _place_nature_model("level_crossing_signal", 10.0, 24.0, 1.0)
             _place_nature_model("telegraph_pole", -18.0, -62.0, 1.0)
             _place_nature_model("wooden_utility_pole", 18.0, 72.0, 1.0)
-            _scatter_nature_model("pine_tree", 13, 0.85, 1.15)
-            _scatter_nature_model("bush_green", 10, 0.90, 1.15)
-            _scatter_nature_model("rock", 12, 0.90, 1.25)
+            _scatter_nature_model("pine_tree", 20, 0.85, 1.15)
+            _scatter_nature_model("bush_green", 18, 0.90, 1.15)
+            _scatter_nature_model("rock", 18, 0.90, 1.25)
         "brazilian_wetlands":
-            _scatter_nature_model("buriti_palm", 14, 0.85, 1.15)
-            _scatter_nature_model("cecropia_tree", 10, 0.90, 1.15)
-            _scatter_nature_model("banana_plant", 8, 0.90, 1.15)
-            _scatter_nature_model("bush_dark", 14, 0.90, 1.20)
-            _scatter_nature_model("reeds", 14, 0.90, 1.20)
-            _scatter_nature_model("rock", 12, 0.85, 1.20)
+            _scatter_nature_model("buriti_palm", 20, 0.85, 1.15)
+            _scatter_nature_model("cecropia_tree", 15, 0.90, 1.15)
+            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
+            _scatter_nature_model("bush_dark", 20, 0.90, 1.20)
+            _scatter_nature_model("reeds", 22, 0.90, 1.20)
+            _scatter_nature_model("rock", 16, 0.85, 1.20)
             _place_nature_model("thatched_hut", -56.0, -72.0, 1.15)
             _place_nature_model("pond_with_pier", 54.0, -84.0, 1.0, PI)
             _place_nature_model("termite_mound", 74.0, 56.0, 1.1)
