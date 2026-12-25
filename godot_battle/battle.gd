@@ -1594,7 +1594,7 @@ func _check_enemy_combat() -> void:
     for i in range(enemies.size() - 1, -1, -1):
         var enemy = enemies[i]
         var root: Node3D = enemy["root"]
-        if player.position.distance_to(root.position) > 1.35:
+        if player.global_position.distance_to(root.global_position) > 3.2:
             continue
         var enemy_size: int = enemy["size"]
         if player_segments.size() >= enemy_size:
