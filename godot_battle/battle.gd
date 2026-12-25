@@ -1,6 +1,6 @@
 extends Node3D
 
-const WORLD_SIZE := 180.0
+const WORLD_SIZE := 420.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
 const SEGMENT_SPACING := 0.72
@@ -252,27 +252,25 @@ func _build_world() -> void:
     camera.position = Vector3(0, 25, 12)
     camera.rotation_degrees = Vector3(-64, 0, 0)
     camera.current = true
-    camera.far = 260.0
+    camera.far = 700.0
     add_child(camera)
 
 func _terrain_height(x: float, z: float) -> float:
-    var edge := maxf(absf(x), absf(z))
-    var ridge := pow(clampf((edge - 112.0) / 68.0, 0.0, 1.0), 2.0) * 5.5
-    var rolling := sin(x * 0.035) * cos(z * 0.028) * 0.20
-    return ridge + rolling
+    # Periodic, low rolling terrain keeps the wrap seam visually continuous.
+    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 0.20
 
 func _create_terrain_mesh() -> ArrayMesh:
     var surface := SurfaceTool.new()
     surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-    const GRID := 84
-    const HALF := 180.0
-    const STEP := (HALF * 2.0) / float(GRID)
+    const GRID := 168
+    var half := WORLD_SIZE
+    var step := (half * 2.0) / float(GRID)
     for z_index in range(GRID):
         for x_index in range(GRID):
-            var x0 := -HALF + float(x_index) * STEP
-            var x1 := x0 + STEP
-            var z0 := -HALF + float(z_index) * STEP
-            var z1 := z0 + STEP
+            var x0 := -half + float(x_index) * step
+            var x1 := x0 + step
+            var z0 := -half + float(z_index) * step
+            var z1 := z0 + step
             var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
             var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
             var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
@@ -356,12 +354,12 @@ func _build_3d_environment_props() -> void:
     var forest_theme := selected_background_id == "forest"
     var city_theme := selected_background_id == "city"
     var crystal_theme := selected_background_id in ["night", "space", "iceworld"]
-    var prop_count := 76
+    var prop_count := 220
     if city_theme:
-        prop_count = 38
+        prop_count = 110
     for i in range(prop_count):
-        var x := rng.randf_range(-166.0, 166.0)
-        var z := rng.randf_range(-166.0, 166.0)
+        var x := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
+        var z := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
         if Vector2(x, z).length() < 19.0:
             x += 27.0 if x >= 0.0 else -27.0
             z += 27.0 if z >= 0.0 else -27.0
@@ -461,7 +459,7 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
 func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 30.0) -> void:
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
-        var radius := rng.randf_range(min_radius, 158.0)
+        var radius := rng.randf_range(min_radius, WORLD_SIZE * 0.88)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -852,9 +850,9 @@ func _spawn_food() -> void:
 
 func _random_world_position() -> Vector3:
     return Vector3(
-        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46),
+        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76),
         0.18,
-        rng.randf_range(-WORLD_SIZE * 0.46, WORLD_SIZE * 0.46)
+        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     )
 
 func _build_hud() -> void:
@@ -1423,8 +1421,20 @@ func _update_player(delta: float) -> void:
     direction = direction.slerp(desired_direction, steering_blend).normalized()
     var speed_multiplier := 2.2 if turbo_active else 1.0
     player.position += direction * PLAYER_SPEED * speed_multiplier * delta
-    player.position.x = clampf(player.position.x, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-    player.position.z = clampf(player.position.z, -WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+    # Seamless world wrap: no invisible wall or forced turn at the arena edge.
+    var wrap_offset := Vector3.ZERO
+    if player.position.x > WORLD_SIZE:
+        wrap_offset.x = -WORLD_SIZE * 2.0
+    elif player.position.x < -WORLD_SIZE:
+        wrap_offset.x = WORLD_SIZE * 2.0
+    if player.position.z > WORLD_SIZE:
+        wrap_offset.z = -WORLD_SIZE * 2.0
+    elif player.position.z < -WORLD_SIZE:
+        wrap_offset.z = WORLD_SIZE * 2.0
+    if wrap_offset != Vector3.ZERO:
+        player.position += wrap_offset
+        for path_index in range(player_path.size()):
+            player_path[path_index] += wrap_offset
     var target_yaw := atan2(-direction.x, -direction.z)
     player.rotation.y = lerp_angle(player.rotation.y, target_yaw, 1.0 - exp(-10.0 * delta))
     player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
@@ -1482,8 +1492,15 @@ func _update_enemies(delta: float) -> void:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         enemy["direction"] = bot_direction
         root.position += bot_direction * 4.4 * delta
-        root.position.x = clampf(root.position.x, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
-        root.position.z = clampf(root.position.z, -WORLD_SIZE * 0.47, WORLD_SIZE * 0.47)
+        # Enemies use the same open-world wrap instead of turning at a wall.
+        if root.position.x > WORLD_SIZE:
+            root.position.x -= WORLD_SIZE * 2.0
+        elif root.position.x < -WORLD_SIZE:
+            root.position.x += WORLD_SIZE * 2.0
+        if root.position.z > WORLD_SIZE:
+            root.position.z -= WORLD_SIZE * 2.0
+        elif root.position.z < -WORLD_SIZE:
+            root.position.z += WORLD_SIZE * 2.0
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
         root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
         var visual: Node3D = enemy["visual"]
