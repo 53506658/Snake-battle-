@@ -200,7 +200,7 @@ func _build_world() -> void:
     arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
     arena_material.roughness = 0.98
     floor.material_override = arena_material
-    floor.position.y = -0.15
+    floor.position.y = 0.0
     add_child(floor)
     _build_nature_world()
     # Add background-specific 3D scenery to the live arena, not just the loading image.
