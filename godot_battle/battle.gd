@@ -35,6 +35,7 @@ var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
 var flight_state: DragonFlightState = DragonFlightState.FLYING
 var player_ground_height := 0.0
+var flame_aim_direction := Vector3.FORWARD
 var player_leg_bones: Array[Dictionary] = []
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
@@ -830,9 +831,11 @@ func _animate_enemy_procedural_wings(enemy: Dictionary, delta: float) -> void:
     var bones: Array = enemy.get("wing_bones", [])
     if not is_instance_valid(skeleton) or bones.is_empty():
         return
-    var phase := fposmod(float(enemy.get("wing_phase", 0.0)) + delta * TAU * 1.35, TAU)
+    var flap_rate := 1.5 if bool(enemy.get("airborne", false)) else 0.35
+    var flap_strength := 0.66 if bool(enemy.get("airborne", false)) else 0.12
+    var phase := fposmod(float(enemy.get("wing_phase", 0.0)) + delta * TAU * flap_rate, TAU)
     enemy["wing_phase"] = phase
-    var flap := sin(phase) * 0.62
+    var flap := sin(phase) * flap_strength
     for wing_data in bones:
         var bone_index: int = wing_data["index"]
         var base_rotation: Quaternion = wing_data["base"]
@@ -858,9 +861,13 @@ func _build_enemies() -> void:
             fallback.position.y = 0.65
             root.add_child(fallback)
         var count := 5 + i % 4
+        var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
+        var airborne := root.position.y > enemy_ground_y + 2.0
         enemies.append({
             "root": root,
             "visual": visual,
+            "airborne": airborne,
+            "base_altitude": root.position.y,
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
@@ -982,7 +989,9 @@ func _random_enemy_spawn_position() -> Vector3:
     var candidate := center + offset
     candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
-    candidate.y = 0.18
+    var ground_y := _terrain_height(candidate.x, candidate.z)
+    # A balanced mix of airborne hunters and ground hunters in every wave.
+    candidate.y = ground_y + (rng.randf_range(4.5, 8.0) if rng.randf() < 0.48 else 0.18)
     return candidate
 
 func _build_hud() -> void:
@@ -1267,7 +1276,7 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
 func _spawn_fire_breath() -> void:
     if player == null:
         return
-    var forward := direction.normalized()
+    var forward := flame_aim_direction.normalized()
     var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
     var flame := Node3D.new()
     flame.name = "DragonFireBreath"
@@ -1319,7 +1328,9 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
-    var forward: Vector3 = attacker["direction"].normalized()
+    var forward := (target_root.global_position - attacker_root.global_position).normalized()
+    if forward.length_squared() < 0.001:
+        forward = attacker["direction"].normalized()
     var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
     var flame := Node3D.new()
     flame.name = "EnemyDragonFireBreath"
@@ -1403,18 +1414,25 @@ func _fire_flame() -> void:
         return
     flame_cooldown = FLAME_COOLDOWN
     var roasted_indices: Array[int] = []
+    var closest_aim_distance := INF
+    flame_aim_direction = direction.normalized()
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
         if bool(enemy["roasted"]):
             continue
         var root: Node3D = enemy["root"]
         var offset := root.global_position - player.global_position
+        var horizontal_offset := Vector3(offset.x, 0.0, offset.z)
+        var horizontal_distance := horizontal_offset.length()
         var distance := offset.length()
-        if distance > FLAME_RANGE or distance < 0.01:
+        if distance > FLAME_RANGE or distance < 0.01 or absf(offset.y) > 11.0:
             continue
-        if direction.dot(offset.normalized()) < 0.45:
+        if horizontal_distance < 0.01 or direction.dot(horizontal_offset.normalized()) < 0.45:
             continue
         roasted_indices.append(i)
+        if distance < closest_aim_distance:
+            closest_aim_distance = distance
+            flame_aim_direction = offset.normalized()
     for i in range(roasted_indices.size() - 1, -1, -1):
         var enemy: Dictionary = enemies[roasted_indices[i]]
         _roast_enemy(enemy)
@@ -1822,12 +1840,24 @@ func _update_enemies(delta: float) -> void:
                 target_is_player = false
         var to_target := target_root.global_position - root.global_position
         var bot_direction: Vector3 = enemy["direction"]
+        var airborne := bool(enemy.get("airborne", false))
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
             bot_direction = to_target.normalized()
         elif rng.randf() < 0.012:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+        if not airborne:
+            bot_direction.y = 0.0
+        bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * 4.4 * delta
+        root.position += bot_direction * (5.0 if airborne else 4.0) * delta
+        if airborne:
+            var desired_altitude := _terrain_height(root.position.x, root.position.z) + 5.8
+            if target_is_player and flight_state != DragonFlightState.GROUNDED:
+                desired_altitude = player.position.y + 0.5
+            root.position.y = move_toward(root.position.y, desired_altitude, delta * 2.2)
+            root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
+        else:
+            root.position.y = _terrain_height(root.position.x, root.position.z)
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
@@ -1844,8 +1874,8 @@ func _update_enemies(delta: float) -> void:
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
-        var forward := bot_direction.normalized()
-        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and forward.dot(to_target.normalized()) > 0.55:
+        var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else bot_direction
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and bot_direction.normalized().dot(attack_direction) > 0.45:
             enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
             _enemy_breathe_fire(enemy, target_root, target_is_player)
 
