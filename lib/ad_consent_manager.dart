@@ -75,7 +75,6 @@ class AdConsentManager {
         },
         (error) {
           if (updateResolved || completed.isCompleted) return;
-          updateResolved = true;
           updateTimeout?.cancel();
           debugPrint(
             '[AdsConsent] Consent information update failed: '
