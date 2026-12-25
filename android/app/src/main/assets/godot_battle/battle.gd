@@ -602,6 +602,8 @@ func _build_player() -> void:
     add_child(player)
     player.position = Vector3.ZERO
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
+    if player_dragon_visual != null:
+        _play_dragon_animation(player_dragon_visual)
     if player_dragon_visual != null and selected_dragon_id == "wyvern":
         # Only the starter Wyvern receives the Emerald tint. Purchased dragon
         # packs retain their authored colors, independent of Snake skin selection.
@@ -643,7 +645,6 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     # Vinish GLBs face +Z; the gameplay root faces -Z toward its direction.
     visual.rotation.y = PI
     parent.add_child(visual)
-    _play_dragon_animation(visual)
     return visual
 
 func _apply_skin_tint_recursive(node: Node) -> void:
@@ -688,7 +689,7 @@ func _player_dragon_model_for_id(dragon_id: String) -> String:
     }
     return "res://godot_battle/assets/external/dragons/" + str(models.get(dragon_id, models["wyvern"]))
 
-func _play_dragon_animation(visual: Node3D) -> void:
+func _play_dragon_animation(visual: Node3D) -> bool:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
     var is_player_visual := visual.get_parent() == player
     var player_has_flight_clip := false
@@ -736,27 +737,32 @@ func _play_dragon_animation(visual: Node3D) -> void:
     if is_player_visual:
         has_flight_animation = player_has_flight_clip
         _setup_procedural_wings(visual)
+    return player_has_flight_clip
 
-func _setup_procedural_wings(visual: Node3D) -> void:
-    wing_skeleton = null
+func _collect_procedural_wings(visual: Node3D) -> Dictionary:
+    var skeleton: Skeleton3D
     var skeleton_nodes := visual.find_children("*", "Skeleton3D", true, false)
     if not skeleton_nodes.is_empty():
-        wing_skeleton = skeleton_nodes[0] as Skeleton3D
-    wing_bones.clear()
-    if wing_skeleton == null:
-        return
-    for bone_index in range(wing_skeleton.get_bone_count()):
-        var bone_name := wing_skeleton.get_bone_name(bone_index).to_lower()
-        if bone_name.contains("wing") and (bone_name.contains("left") or bone_name.contains("right") or bone_name.ends_with("_l") or bone_name.ends_with("_r")):
-            wing_bones.append({
-                "index": bone_index,
-                "base": wing_skeleton.get_bone_pose_rotation(bone_index),
-                "side": -1.0 if (bone_name.contains("left") or bone_name.ends_with("_l")) else 1.0
-            })
+        skeleton = skeleton_nodes[0] as Skeleton3D
+    var bones: Array[Dictionary] = []
+    if skeleton == null:
+        return {"skeleton": null, "bones": bones}
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        var is_left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.ends_with(".l")
+        var is_right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.ends_with(".r")
+        if bone_name.contains("wing") and (is_left or is_right):
+            bones.append({"index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": -1.0 if is_left else 1.0})
+    return {"skeleton": skeleton, "bones": bones}
+
+func _setup_procedural_wings(visual: Node3D) -> void:
+    var data := _collect_procedural_wings(visual)
+    wing_skeleton = data["skeleton"]
+    wing_bones = data["bones"]
     if wing_bones.is_empty():
-        push_warning("[DRAGON_WINGS] No named wing bones found; using authored animation if available.")
+        push_warning("[DRAGON_WINGS] Player model has no detectable wing bones; authored flight animation is required.")
     else:
-        print("[DRAGON_WINGS] Procedural wing bones ready: ", wing_bones.size())
+        print("[DRAGON_WINGS] Player procedural wing bones ready: ", wing_bones.size())
 
 func _animate_procedural_wings(delta: float) -> void:
     if has_flight_animation or wing_skeleton == null or wing_bones.is_empty():
@@ -771,6 +777,22 @@ func _animate_procedural_wings(delta: float) -> void:
         var flap_rotation := Quaternion(Vector3.RIGHT, flap * side)
         wing_skeleton.set_bone_pose_rotation(bone_index, base_rotation * flap_rotation)
 
+func _animate_enemy_procedural_wings(enemy: Dictionary, delta: float) -> void:
+    if bool(enemy.get("has_flight_animation", false)):
+        return
+    var skeleton := enemy.get("wing_skeleton") as Skeleton3D
+    var bones: Array = enemy.get("wing_bones", [])
+    if not is_instance_valid(skeleton) or bones.is_empty():
+        return
+    var phase := fposmod(float(enemy.get("wing_phase", 0.0)) + delta * TAU * 1.35, TAU)
+    enemy["wing_phase"] = phase
+    var flap := sin(phase) * 0.62
+    for wing_data in bones:
+        var bone_index: int = wing_data["index"]
+        var base_rotation: Quaternion = wing_data["base"]
+        var side: float = wing_data["side"]
+        skeleton.set_bone_pose_rotation(bone_index, base_rotation * Quaternion(Vector3.RIGHT, flap * side))
+
 func _add_player_segment() -> void:
     # Logical growth only. The visible body is one continuous procedural mesh.
     player_segments.append(player_segments.size())
@@ -783,6 +805,8 @@ func _build_enemies() -> void:
         root.position = _random_enemy_spawn_position()
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
+        var has_flight_clip := visual != null and _play_dragon_animation(visual)
+        var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
@@ -791,6 +815,10 @@ func _build_enemies() -> void:
         enemies.append({
             "root": root,
             "visual": visual,
+            "wing_skeleton": wing_data["skeleton"],
+            "wing_bones": wing_data["bones"],
+            "wing_phase": rng.randf_range(0.0, TAU),
+            "has_flight_animation": has_flight_clip,
             "segments": range(count),
             "path": [root.position + Vector3(0, 0.48, 0)],
             "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
@@ -1251,6 +1279,7 @@ func _fire_flame() -> void:
     var roasted_indices: Array[int] = []
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
+        _animate_enemy_procedural_wings(enemy, delta)
         if bool(enemy["roasted"]):
             continue
         var root: Node3D = enemy["root"]
@@ -1626,6 +1655,8 @@ func _spawn_enemy() -> void:
     root.position = _random_enemy_spawn_position()
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
+    var has_flight_clip := visual != null and _play_dragon_animation(visual)
+    var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
@@ -1634,6 +1665,10 @@ func _spawn_enemy() -> void:
     enemies.append({
         "root": root,
         "visual": visual,
+        "wing_skeleton": wing_data["skeleton"],
+        "wing_bones": wing_data["bones"],
+        "wing_phase": rng.randf_range(0.0, TAU),
+        "has_flight_animation": has_flight_clip,
         "segments": range(count),
         "path": [root.position + Vector3(0, 0.48, 0)],
         "direction": Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(),
