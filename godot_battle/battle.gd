@@ -400,10 +400,10 @@ func _build_3d_environment_props() -> void:
 
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
-    var prop_count := 120
+    var prop_count := 210
     for i in range(prop_count):
-        var x := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
-        var z := rng.randf_range(-WORLD_SIZE * 0.92, WORLD_SIZE * 0.92)
+        var x := rng.randf_range(-WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
+        var z := rng.randf_range(-WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
         if Vector2(x, z).length() < 19.0:
             x += 27.0 if x >= 0.0 else -27.0
             z += 27.0 if z >= 0.0 else -27.0
@@ -538,7 +538,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 145.0) if rng.randf() < 0.72 else rng.randf_range(145.0, WORLD_SIZE * 0.82)
+        var radius := rng.randf_range(min_radius, 105.0) if rng.randf() < 0.86 else rng.randf_range(105.0, WORLD_SIZE * 0.60)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -2181,14 +2181,14 @@ func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
     # dragon's heading made the camera turn with it, hiding its full turns.
     # A fixed trailing offset lets the complete body rotation stay visible.
-    var camera_height := 11.0
+    var camera_height := 13.0
     var ground_y := _terrain_height(player.position.x, player.position.z)
     var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
     if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
-        camera_height = 15.5
+        camera_height = 19.0
     elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
-        camera_height = lerpf(10.5, 15.5, altitude_progress)
-    var follow_offset := Vector3(0.0, camera_height, 13.0)
+        camera_height = lerpf(12.0, 19.0, altitude_progress)
+    var follow_offset := Vector3(0.0, camera_height, 17.0)
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
     var look_target := player.position + Vector3(0, 0.75, 0)
