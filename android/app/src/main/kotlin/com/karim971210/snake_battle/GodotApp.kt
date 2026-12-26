@@ -60,7 +60,9 @@ class GodotApp : GodotActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showBattleTransitionBackground()
+        // Godot's Battle scene draws the correct selected-world artwork in its
+        // own loading CanvasLayer. A second native overlay here used the old
+        // Snake cosmetics and covered that image with an unrelated background.
         if (intent.getBooleanExtra("battle_ad_allowed", false) &&
             BuildConfig.AD_TYPE.lowercase() != "none") {
             // Wait until Godot has attached its rendering view, then place the
