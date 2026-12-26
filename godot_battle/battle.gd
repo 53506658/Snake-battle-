@@ -1625,6 +1625,10 @@ func _input(event: InputEvent) -> void:
         moved = true
     else:
         return
+
+    # Only consume the event when one of our joystick pads owns this pointer.
+    # Otherwise Godot's GUI phase must receive it (notably the FIRE Button).
+    var joystick_consumed_event := false
     for control_index in range(joystick_controls.size()):
         var control: Dictionary = joystick_controls[control_index]
         var pad: Control = control["pad"]
@@ -1635,6 +1639,7 @@ func _input(event: InputEvent) -> void:
             control["active_touch"] = active_touch
         if active_touch != touch_index:
             continue
+        joystick_consumed_event = true
         if pressed or moved:
             var center := Vector2(pad.size.x * 0.5, pad.size.y * 0.5)
             var displacement := local_position - center
@@ -1692,6 +1697,8 @@ func _input(event: InputEvent) -> void:
                 movement_joystick_direction = Vector3.ZERO
             _refresh_combined_joystick_direction()
         joystick_controls[control_index] = control
+
+    if joystick_consumed_event:
         get_viewport().set_input_as_handled()
 
 func _refresh_combined_joystick_direction() -> void:
