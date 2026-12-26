@@ -1690,7 +1690,7 @@ func _input(event: InputEvent) -> void:
                 turbo_joystick_direction = heading
                 turbo_joystick_active = heading.length_squared() > 0.0
                 turbo_active = turbo_joystick_active
-                if flight_state == DragonFlightState.GROUNDED and flight_vertical_input > 0.18:
+                if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active:
                     flight_state = DragonFlightState.TAKING_OFF
                     print("[DRAGON_FLIGHT] Left circle initiated takeoff.")
             else:
@@ -1853,7 +1853,7 @@ func _update_player(delta: float) -> void:
             flight_state = DragonFlightState.DESCENDING
         elif flight_state == DragonFlightState.DESCENDING:
             flight_state = DragonFlightState.FLYING
-    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
+    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active:
         flight_state = DragonFlightState.TAKING_OFF
     _refresh_combined_joystick_direction()
 
