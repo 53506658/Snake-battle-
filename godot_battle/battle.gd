@@ -47,6 +47,9 @@ var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
 var hud_label: Label
+var minimap_panel: Panel
+var minimap_player_marker: Panel
+var minimap_enemy_markers: Array[Panel] = []
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
@@ -1086,9 +1089,100 @@ func _build_hud() -> void:
     hud_label.add_theme_font_size_override("font_size", 23)
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
+    _build_minimap(panel)
     _make_joystick(panel, false)
     _make_joystick(panel, true)
     _make_flame_button(panel)
+
+
+func _create_minimap_marker(color: Color, marker_size: float) -> Panel:
+    var marker := Panel.new()
+    marker.custom_minimum_size = Vector2(marker_size, marker_size)
+    marker.size = Vector2(marker_size, marker_size)
+    marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.set_corner_radius_all(roundi(marker_size * 0.5))
+    style.border_color = Color(0.035, 0.045, 0.055, 0.98)
+    style.set_border_width_all(1.5)
+    marker.add_theme_stylebox_override("panel", style)
+    return marker
+
+func _build_minimap(parent: Control) -> void:
+    # Battle-only radar: green is always the player, red is always an enemy.
+    minimap_panel = Panel.new()
+    minimap_panel.name = "BattleMinimap"
+    minimap_panel.anchor_left = 1.0
+    minimap_panel.anchor_right = 1.0
+    minimap_panel.anchor_top = 0.0
+    minimap_panel.anchor_bottom = 0.0
+    minimap_panel.offset_left = -164.0
+    minimap_panel.offset_right = -16.0
+    minimap_panel.offset_top = 18.0
+    minimap_panel.offset_bottom = 166.0
+    minimap_panel.custom_minimum_size = Vector2(148.0, 148.0)
+    minimap_panel.clip_contents = true
+    minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var background := StyleBoxFlat.new()
+    background.bg_color = Color(0.025, 0.045, 0.055, 0.84)
+    background.border_color = Color(0.72, 0.79, 0.78, 0.9)
+    background.set_border_width_all(2)
+    background.set_corner_radius_all(9)
+    minimap_panel.add_theme_stylebox_override("panel", background)
+    parent.add_child(minimap_panel)
+
+    # A subtle center cross makes the radar readable without changing marker colors.
+    var center_h := ColorRect.new()
+    center_h.color = Color(0.55, 0.66, 0.64, 0.20)
+    center_h.position = Vector2(10.0, 73.0)
+    center_h.size = Vector2(128.0, 1.0)
+    center_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    minimap_panel.add_child(center_h)
+    var center_v := ColorRect.new()
+    center_v.color = Color(0.55, 0.66, 0.64, 0.20)
+    center_v.position = Vector2(73.0, 10.0)
+    center_v.size = Vector2(1.0, 128.0)
+    center_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    minimap_panel.add_child(center_v)
+
+    minimap_player_marker = _create_minimap_marker(Color(0.10, 1.0, 0.22), 12.0)
+    minimap_player_marker.name = "PlayerMarker"
+    minimap_player_marker.z_index = 5
+    minimap_panel.add_child(minimap_player_marker)
+    _update_minimap()
+
+func _update_minimap() -> void:
+    if not is_instance_valid(minimap_panel) or not is_instance_valid(player):
+        return
+    var map_size := minimap_panel.size
+    if map_size.x <= 0.0 or map_size.y <= 0.0:
+        map_size = Vector2(148.0, 148.0)
+    var usable := map_size - Vector2(18.0, 18.0)
+    var player_x := 9.0 + (wrapf(player.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+    var player_z := 9.0 + (wrapf(player.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+    minimap_player_marker.position = Vector2(player_x, player_z) - minimap_player_marker.size * 0.5
+
+    if minimap_enemy_markers.size() != enemies.size():
+        for old_marker in minimap_enemy_markers:
+            if is_instance_valid(old_marker):
+                old_marker.queue_free()
+        minimap_enemy_markers.clear()
+        for i in range(enemies.size()):
+            var marker := _create_minimap_marker(Color(1.0, 0.12, 0.10), 9.0)
+            marker.name = "EnemyMarker_%d" % i
+            marker.z_index = 4
+            minimap_panel.add_child(marker)
+            minimap_enemy_markers.append(marker)
+
+    for i in range(enemies.size()):
+        var enemy_root := enemies[i].get("root") as Node3D
+        if not is_instance_valid(enemy_root):
+            minimap_enemy_markers[i].visible = false
+            continue
+        var enemy_x := 9.0 + (wrapf(enemy_root.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+        var enemy_z := 9.0 + (wrapf(enemy_root.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+        minimap_enemy_markers[i].visible = true
+        minimap_enemy_markers[i].position = Vector2(enemy_x, enemy_z) - minimap_enemy_markers[i].size * 0.5
 
 func _make_flame_button(parent: Control) -> void:
     var ui_scale := _joystick_ui_scale()
@@ -1826,6 +1920,7 @@ func _process(delta: float) -> void:
         return
     _update_camera(delta)
     _update_hud()
+    _update_minimap()
 
 func _update_player(delta: float) -> void:
     var keyboard := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
