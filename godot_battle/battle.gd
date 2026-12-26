@@ -636,7 +636,7 @@ func _build_player() -> void:
     player = Node3D.new()
     player.name = "PlayerDragon"
     add_child(player)
-    player.position = Vector3(0.0, FLIGHT_ALTITUDE, 0.0)
+    player.position = Vector3(0.0, _flight_height_at(0.0, 0.0), 0.0)
     player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
@@ -966,7 +966,8 @@ func _make_fruit() -> Node3D:
         var tip := _fruit_piece(fruit, tip_mesh, Color(0.30, 0.18, 0.06), "BananaTip")
         tip.position = Vector3(-0.82, 0.18, 0.0)
     fruit.position = _random_world_position()
-    fruit.position.y = 0.82
+    # Keep the fruit's base just above the actual local terrain surface.
+    fruit.position.y = _terrain_height(fruit.position.x, fruit.position.z) + 0.82
     fruit.rotation.y = rng.randf_range(0.0, TAU)
     return fruit
 
@@ -976,11 +977,9 @@ func _spawn_food() -> void:
     foods.append(food)
 
 func _random_world_position() -> Vector3:
-    return Vector3(
-        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76),
-        0.18,
-        rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
-    )
+    var x := rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
+    var z := rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
+    return Vector3(x, _terrain_height(x, z) + 0.18, z)
 
 func _random_enemy_spawn_position() -> Vector3:
     # Spawn opponents around the player, not at arbitrary coordinates across
@@ -996,7 +995,7 @@ func _random_enemy_spawn_position() -> Vector3:
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
     var ground_y := _terrain_height(candidate.x, candidate.z)
     # A balanced mix of airborne hunters and ground hunters in every wave.
-    candidate.y = ground_y + (rng.randf_range(4.5, 8.0) if rng.randf() < 0.48 else 0.18)
+    candidate.y = ground_y + (rng.randf_range(4.5, 8.0) if rng.randf() < 0.48 else 0.0)
     return candidate
 
 func _build_hud() -> void:
@@ -1779,7 +1778,10 @@ func _update_player(delta: float) -> void:
         DragonFlightState.DESCENDING:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             # Descend continuously to the terrain; only snap the final few centimetres.
-            player.position.y = move_toward(player.position.y, player_ground_height, delta * 2.65)
+            player.position.y = maxf(
+                move_toward(player.position.y, player_ground_height, delta * 2.65),
+                player_ground_height
+            )
             if player.position.y <= player_ground_height + 0.06:
                 player.position.y = player_ground_height
                 flight_state = DragonFlightState.GROUNDED
