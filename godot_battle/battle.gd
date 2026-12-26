@@ -50,6 +50,7 @@ var hud_label: Label
 var minimap_panel: Panel
 var minimap_player_marker: Panel
 var minimap_enemy_markers: Array[Panel] = []
+var minimap_food_markers: Array[Panel] = []
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
@@ -1183,6 +1184,29 @@ func _update_minimap() -> void:
         var enemy_z := 9.0 + (wrapf(enemy_root.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
         minimap_enemy_markers[i].visible = true
         minimap_enemy_markers[i].position = Vector2(enemy_x, enemy_z) - minimap_enemy_markers[i].size * 0.5
+
+    # Food pickups are shown as small white dots and follow respawns/pickups.
+    if minimap_food_markers.size() != foods.size():
+        for old_marker in minimap_food_markers:
+            if is_instance_valid(old_marker):
+                old_marker.queue_free()
+        minimap_food_markers.clear()
+        for i in range(foods.size()):
+            var marker := _create_minimap_marker(Color(1.0, 1.0, 1.0), 6.0)
+            marker.name = "FoodMarker_%d" % i
+            marker.z_index = 3
+            minimap_panel.add_child(marker)
+            minimap_food_markers.append(marker)
+
+    for i in range(foods.size()):
+        var food := foods[i]
+        if not is_instance_valid(food):
+            minimap_food_markers[i].visible = false
+            continue
+        var food_x := 9.0 + (wrapf(food.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+        var food_z := 9.0 + (wrapf(food.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+        minimap_food_markers[i].visible = true
+        minimap_food_markers[i].position = Vector2(food_x, food_z) - minimap_food_markers[i].size * 0.5
 
 func _make_flame_button(parent: Control) -> void:
     var ui_scale := _joystick_ui_scale()
