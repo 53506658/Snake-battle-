@@ -151,6 +151,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) {
         final restoreBattleArena = GameSettings.resumeBattleArena;
         if (restoreBattleArena) {
+          GameSettings.showRecoveredBattleGameOver = true;
           final preferences = await SharedPreferences.getInstance();
           await preferences.setBool('sb_resume_battle_arena', false);
           GameSettings.resumeBattleArena = false;
@@ -356,6 +357,7 @@ class GameSettings {
   // Restore the Battle Arena route if Android recreates the Flutter process
   // after the separate Godot Activity exits under memory pressure.
   static bool resumeBattleArena = false;
+  static bool showRecoveredBattleGameOver = false;
   static int totalPoints = 0;
   static int coins = 0;
   static int highScore = 0;
@@ -3926,7 +3928,12 @@ class _BattleScreenState extends State<BattleScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AdService.instance.showBannerAd(context);
+      if (!mounted) return;
+      AdService.instance.showBannerAd(context);
+      if (GameSettings.showRecoveredBattleGameOver) {
+        GameSettings.showRecoveredBattleGameOver = false;
+        _showGameOverDialog();
+      }
     });
   }
 
