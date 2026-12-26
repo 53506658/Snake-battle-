@@ -1588,6 +1588,19 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
+    # Dragon fire follows the same strength rule as direct combat.
+    var attacker_size := int(attacker.get("size", 0))
+    if target_is_player:
+        if attacker_size <= player_segments.size():
+            return
+    else:
+        var target_size := -1
+        for candidate in enemies:
+            if candidate.get("root") == target_root:
+                target_size = int(candidate.get("size", 0))
+                break
+        if target_size < 0 or attacker_size <= target_size:
+            return
     # Keep the visible breath level and forward-facing, even when the target is at another altitude.
     var target_offset := target_root.global_position - attacker_root.global_position
     var forward := Vector3(target_offset.x, 0.0, target_offset.z).normalized()
@@ -1685,6 +1698,10 @@ func _fire_flame() -> void:
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
         if bool(enemy["roasted"]):
+            continue
+        # The player's flame only defeats smaller dragons; larger/equal
+        # opponents must be beaten through growth and direct combat.
+        if int(enemy["size"]) >= player_segments.size():
             continue
         var root: Node3D = enemy["root"]
         var offset := root.global_position - player.global_position
@@ -2321,7 +2338,8 @@ func _check_enemy_combat() -> void:
         if player.global_position.distance_to(root.global_position) > 3.2:
             continue
         var enemy_size: int = enemy["size"]
-        if player_segments.size() >= enemy_size:
+        # Only a strictly larger dragon can consume its opponent.
+        if player_segments.size() > enemy_size:
             root.queue_free()
             _play_battle_sfx(ENEMY_HIT_AUDIO, -4.0, rng.randf_range(0.88, 1.08))
             score += enemy_size * (7 if enemy["roasted"] else 5)
