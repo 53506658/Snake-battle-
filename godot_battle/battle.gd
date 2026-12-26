@@ -936,7 +936,7 @@ func _build_enemies() -> void:
             "visual": visual,
             "airborne": airborne,
             "base_altitude": root.position.y,
-            "flight_offset": rng.randf_range(-2.5, 2.5),
+            "flight_offset": 0.0,
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
@@ -1060,7 +1060,7 @@ func _random_enemy_spawn_position(airborne: bool) -> Vector3:
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
     var ground_y := _terrain_height(candidate.x, candidate.z)
     if airborne:
-        candidate.y = clampf(center.y + rng.randf_range(-3.5, 4.5), ground_y + 5.0, ground_y + 24.0)
+        candidate.y = center.y
     else:
         candidate.y = ground_y
     return candidate
@@ -2006,10 +2006,7 @@ func _update_enemies(delta: float) -> void:
         root.position += bot_direction * (5.0 if airborne else 4.0) * delta
         var enemy_ground := _terrain_height(root.position.x, root.position.z)
         if airborne:
-            var altitude_offset := float(enemy.get("flight_offset", 0.0))
-            var desired_altitude := clampf(player.position.y + altitude_offset, enemy_ground + 5.0, enemy_ground + 30.0)
-            root.position.y = move_toward(root.position.y, desired_altitude, delta * 3.8)
-            root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
+            root.position.y = player.position.y
         else:
             root.position.y = enemy_ground
         # Enemies use the same open-world wrap instead of turning at a wall.
@@ -2103,7 +2100,7 @@ func _spawn_enemy() -> void:
         "visual": visual,
         "airborne": airborne,
         "base_altitude": root.position.y,
-        "flight_offset": rng.randf_range(-2.5, 2.5),
+        "flight_offset": 0.0,
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
         "wing_phase": rng.randf_range(0.0, TAU),
@@ -2220,7 +2217,7 @@ func _restore_battle_snapshot() -> void:
         restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false)))
         var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
         if restored_enemy["airborne"]:
-            restored_root.position.y = maxf(restored_root.position.y, restored_ground_y + 5.0)
+            restored_root.position.y = player.position.y
         else:
             restored_root.position.y = restored_ground_y
         restored_enemy["base_altitude"] = restored_root.position.y
