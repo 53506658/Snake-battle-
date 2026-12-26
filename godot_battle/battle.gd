@@ -40,6 +40,7 @@ var player_leg_bones: Array[Dictionary] = []
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
 var player_ground_clip := ""
+var player_ground_phase := 0.0
 var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
@@ -1687,13 +1688,27 @@ func _on_takeoff_pressed() -> void:
 func _cache_player_motion_clips() -> void:
     if not is_instance_valid(player_animation_player):
         return
+    var best_ground_score := -1
     for clip in player_animation_player.get_animation_list():
         var clip_name := String(clip).to_lower()
         if player_flight_clip.is_empty() and (clip_name.contains("fly") or clip_name.contains("flight")):
             player_flight_clip = String(clip)
-        if player_ground_clip.is_empty() and (clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("idle")):
-            player_ground_clip = String(clip)
+        # Never treat an idle/breath clip as a walking cycle. Prefer authored
+        # walk/run locomotion and use the procedural gait when the model lacks it.
+        var ground_score := 0
+        if clip_name.contains("walk"):
+            ground_score = 3
+        elif clip_name.contains("run"):
+            ground_score = 2
+        elif clip_name.contains("locomotion") or clip_name.contains("move"):
+            ground_score = 1
+        if ground_score > best_ground_score:
+            best_ground_score = ground_score
+            player_ground_clip = String(clip) if ground_score > 0 else ""
     _play_player_motion_clip(player_flight_clip)
+    print("[DRAGON_GROUND] flight_clip=", player_flight_clip,
+        " walk_clip=", player_ground_clip,
+        " procedural_gait=", player_ground_clip.is_empty())
 
 func _play_player_motion_clip(clip_name: String) -> void:
     if not is_instance_valid(player_animation_player) or clip_name.is_empty():
@@ -1722,13 +1737,20 @@ func _collect_player_leg_bones() -> void:
 func _update_landing_pose(delta: float) -> void:
     if player_leg_bones.is_empty():
         return
-    var blend := 1.0 - exp(-7.0 * delta)
+    var blend := 1.0 - exp(-10.0 * delta)
     var extend := 0.0
     if flight_state == DragonFlightState.DESCENDING:
         var ground_y := _terrain_height(player.position.x, player.position.z)
         extend = clampf(1.0 - (player.position.y - ground_y) / 3.2, 0.0, 1.0)
     elif flight_state == DragonFlightState.GROUNDED:
         extend = 1.0
+
+    # An authored walk clip owns the skeleton while grounded. Otherwise animate
+    # each detected leg in alternating diagonal pairs, driven by actual travel.
+    var procedural_walk := flight_state == DragonFlightState.GROUNDED and player_ground_clip.is_empty()
+    if procedural_walk:
+        var gait_rate := clampf(GROUND_DRAGON_SPEED / 7.2, 0.65, 1.8)
+        player_ground_phase = fposmod(player_ground_phase + delta * TAU * 1.55 * gait_rate, TAU)
     for leg in player_leg_bones:
         var skeleton := leg["skeleton"] as Skeleton3D
         if not is_instance_valid(skeleton):
@@ -1736,7 +1758,20 @@ func _update_landing_pose(delta: float) -> void:
         var index := int(leg["index"])
         var base: Quaternion = leg["base"]
         var side := float(leg["side"])
-        var target := base * Quaternion(Vector3.RIGHT, -0.62 * extend * side)
+        var target := base
+        if flight_state == DragonFlightState.DESCENDING:
+            target = base * Quaternion(Vector3.RIGHT, -0.62 * extend * side)
+        elif flight_state == DragonFlightState.GROUNDED:
+            if procedural_walk:
+                var bone_name := skeleton.get_bone_name(index).to_lower()
+                var phase_offset := 0.0 if side < 0.0 else PI
+                if bone_name.contains("hind") or bone_name.contains("back") or bone_name.contains("rear"):
+                    phase_offset += PI
+                var stride := sin(player_ground_phase + phase_offset)
+                var amplitude := 0.48 if (bone_name.contains("leg") or bone_name.contains("thigh")) else 0.30
+                target = base * Quaternion(Vector3.RIGHT, stride * amplitude)
+            else:
+                target = base * Quaternion(Vector3.RIGHT, -0.12 * side)
         skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, blend))
 
 func _process(delta: float) -> void:
@@ -1770,12 +1805,18 @@ func _update_player(delta: float) -> void:
         flight_state = DragonFlightState.DESCENDING
         print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
 
-    if is_instance_valid(player_animation_player) and has_flight_animation:
-        if flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
+    if is_instance_valid(player_animation_player):
+        if flight_state == DragonFlightState.GROUNDED:
+            if not player_ground_clip.is_empty():
+                _play_player_motion_clip(player_ground_clip)
+                player_animation_player.speed_scale = 1.0
+            elif not player_flight_clip.is_empty():
+                # Do not leave a flight cycle running against the procedural gait.
+                player_animation_player.stop()
+        elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
             player_animation_player.speed_scale = 1.75
-        elif flight_state == DragonFlightState.GROUNDED:
-            player_animation_player.speed_scale = 0.65
         else:
+            _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
     var steering_blend := 1.0 - exp(-12.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
