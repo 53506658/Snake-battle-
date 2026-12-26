@@ -793,7 +793,7 @@ func _player_dragon_model_for_id(dragon_id: String) -> String:
     }
     return "res://godot_battle/assets/external/dragons/" + str(models.get(dragon_id, models["wyvern"]))
 
-func _play_dragon_animation(visual: Node3D) -> bool:
+func _play_dragon_animation(visual: Node3D, allow_flight: bool = true) -> bool:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
     var is_player_visual := visual.get_parent() == player
     var player_has_flight_clip := false
@@ -803,7 +803,7 @@ func _play_dragon_animation(visual: Node3D) -> bool:
         # so the wings keep flapping for the entire match.
         for clip in clips:
             var lower_name := String(clip).to_lower()
-            if lower_name.contains("fly") or lower_name.contains("flight"):
+            if allow_flight and (lower_name.contains("fly") or lower_name.contains("flight")):
                 var flight_animation := animation_player.get_animation(clip)
                 if flight_animation != null:
                     flight_animation.loop_mode = Animation.LOOP_LINEAR
@@ -924,8 +924,8 @@ func _build_enemies() -> void:
         root.position = _random_enemy_spawn_position(airborne)
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
-        var has_flight_clip := visual != null and _play_dragon_animation(visual)
-        var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+        var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
+        var wing_data := _collect_procedural_wings(visual) if airborne and visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
@@ -2091,8 +2091,8 @@ func _spawn_enemy() -> void:
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual != null:
         _repair_untextured_dragon_materials(visual, model_path)
-    var has_flight_clip := visual != null and _play_dragon_animation(visual)
-    var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+    var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
+    var wing_data := _collect_procedural_wings(visual) if airborne and visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
