@@ -3886,6 +3886,7 @@ class _BattleScreenState extends State<BattleScreen>
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('sb_resume_battle_arena', false);
     GameSettings.resumeBattleArena = false;
+    GameSettings.showRecoveredBattleGameOver = false;
   }
 
   Future<void> _showGameOverDialog() async {
@@ -4047,6 +4048,7 @@ class _BattleScreenState extends State<BattleScreen>
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', false);
       GameSettings.resumeBattleArena = false;
+      GameSettings.showRecoveredBattleGameOver = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Godot Android bridge is not available in this build.')),
