@@ -931,12 +931,13 @@ func _build_enemies() -> void:
             root.add_child(fallback)
         var count := 5 + i % 4
         var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-        var airborne := root.position.y > enemy_ground_y + 2.0
+        var airborne := true
         enemies.append({
             "root": root,
             "visual": visual,
             "airborne": airborne,
             "base_altitude": root.position.y,
+        "flight_offset": rng.randf_range(-2.5, 2.5),
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
@@ -1059,8 +1060,8 @@ func _random_enemy_spawn_position() -> Vector3:
     candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
     var ground_y := _terrain_height(candidate.x, candidate.z)
-    # A balanced mix of airborne hunters and ground hunters in every wave.
-    candidate.y = ground_y + (rng.randf_range(4.5, 8.0) if rng.randf() < 0.48 else 0.0)
+    # Every opponent spawns airborne near the player's current flight level.
+    candidate.y = maxf(ground_y + 3.0, center.y + rng.randf_range(-2.5, 3.5))
     return candidate
 
 func _build_hud() -> void:
@@ -1432,7 +1433,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
             extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
-            _respawn_player()
+            # Damage no longer teleports the player to a random location.
         else:
             lives = 0
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
@@ -2002,14 +2003,14 @@ func _update_enemies(delta: float) -> void:
         bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
         root.position += bot_direction * (5.0 if airborne else 4.0) * delta
-        if airborne:
-            var desired_altitude := _terrain_height(root.position.x, root.position.z) + 5.8
-            if target_is_player and flight_state != DragonFlightState.GROUNDED:
-                desired_altitude = player.position.y + 0.5
-            root.position.y = move_toward(root.position.y, desired_altitude, delta * 2.2)
-            root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
-        else:
-            root.position.y = _terrain_height(root.position.x, root.position.z)
+        # All opponents remain airborne and track the player's flight band.
+        # Small individual offsets create a natural spread above and below the player.
+        var altitude_offset := float(enemy.get("flight_offset", 0.0))
+        var desired_altitude := player.position.y + altitude_offset
+        var enemy_ground := _terrain_height(root.position.x, root.position.z)
+        desired_altitude = clampf(desired_altitude, enemy_ground + 3.0, enemy_ground + 30.0)
+        root.position.y = move_toward(root.position.y, desired_altitude, delta * 3.8)
+        root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
@@ -2096,12 +2097,13 @@ func _spawn_enemy() -> void:
         root.add_child(fallback)
     var count := rng.randi_range(5, 14)
     var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-    var airborne := root.position.y > enemy_ground_y + 2.0
+    var airborne := true
     enemies.append({
         "root": root,
         "visual": visual,
         "airborne": airborne,
         "base_altitude": root.position.y,
+        "flight_offset": rng.randf_range(-2.5, 2.5),
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
         "wing_phase": rng.randf_range(0.0, TAU),
