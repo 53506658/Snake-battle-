@@ -3939,8 +3939,10 @@ class _BattleScreenState extends State<BattleScreen>
     try {
       final adAllowed = AdService.instance.canRequestAds;
       await _godotChannel.invokeMethod<void>('launchBattle', {
-        // Snake skins and the six Snake backgrounds belong to the Snake mode.
-        // Battle receives only its own dragon, soundtrack, and arena selections.
+        // Keep the six selected Snake backgrounds linked to Battle's
+        // transition artwork and terrain theme. The Battle banner palette
+        // remains independent and is still selected by worldId in GodotApp.
+        'backgroundId': GameSettings.currentBackground,
         'dragonId': GameSettings.selectedBattleDragonId,
         'musicId': GameSettings.selectedBattleMusicId,
         'worldId': GameSettings.selectedBattleWorldId,
