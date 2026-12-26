@@ -117,50 +117,49 @@ func _show_loading_screen() -> CanvasLayer:
     return layer
 
 func _create_terrain_texture() -> Texture2D:
-    var noise := FastNoiseLite.new()
-    noise.seed = rng.randi()
-    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-    noise.frequency = 0.055
-    var base_color := Color(0.30, 0.43, 0.25)
-    # Battle ground colors follow only the seven Battle world packs.
+    # Use several natural surface tones per biome instead of tinting the whole
+    # arena with one dominant color. Broad patches provide visible material
+    # variation; fine noise only adds texture and does not replace the palette.
+    var broad := FastNoiseLite.new()
+    broad.seed = rng.randi()
+    broad.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    broad.frequency = 0.018
+    var detail := FastNoiseLite.new()
+    detail.seed = rng.randi()
+    detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    detail.frequency = 0.11
+
+    var palette: Array[Color] = []
     match selected_world_id:
         "tropical_forest":
-            # Earthy forest floor with warm soil tones instead of a flat green field.
-            base_color = Color(0.39, 0.34, 0.25)
+            palette = [Color(0.30, 0.25, 0.17), Color(0.43, 0.34, 0.22), Color(0.25, 0.34, 0.19), Color(0.48, 0.43, 0.29)]
         "farm_village":
-            base_color = Color(0.48, 0.40, 0.28)
+            palette = [Color(0.48, 0.35, 0.21), Color(0.34, 0.29, 0.19), Color(0.53, 0.46, 0.31), Color(0.29, 0.36, 0.20)]
         "snowy_mountains":
-            base_color = Color(0.72, 0.77, 0.81)
+            palette = [Color(0.78, 0.83, 0.88), Color(0.58, 0.66, 0.73), Color(0.42, 0.49, 0.57), Color(0.88, 0.89, 0.86)]
         "river_waterfall":
-            base_color = Color(0.28, 0.48, 0.52)
+            palette = [Color(0.25, 0.39, 0.35), Color(0.36, 0.43, 0.30), Color(0.30, 0.43, 0.49), Color(0.48, 0.43, 0.31)]
         "bridges_dam":
-            base_color = Color(0.43, 0.43, 0.39)
+            palette = [Color(0.39, 0.39, 0.36), Color(0.29, 0.34, 0.34), Color(0.49, 0.45, 0.38), Color(0.31, 0.39, 0.34)]
         "railway_tunnel":
-            base_color = Color(0.40, 0.36, 0.29)
+            palette = [Color(0.31, 0.27, 0.21), Color(0.43, 0.36, 0.27), Color(0.25, 0.29, 0.27), Color(0.48, 0.43, 0.34)]
         "brazilian_wetlands":
-            base_color = Color(0.39, 0.44, 0.30)
+            palette = [Color(0.28, 0.34, 0.22), Color(0.42, 0.39, 0.25), Color(0.25, 0.38, 0.36), Color(0.51, 0.45, 0.30)]
         _:
-            base_color = Color(0.39, 0.34, 0.25)
-    var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-    for y in range(128):
-        for x in range(128):
-            var sample := noise.get_noise_2d(float(x), float(y))
-            var grain := clampf(0.88 + sample * 0.34, 0.58, 1.18)
-            var warm_patch := noise.get_noise_2d(float(x) * 0.31 + 71.0, float(y) * 0.31 - 29.0)
-            var color := base_color * grain
-            # Break up green monotony with visible soil, moss and sunlit grass variation.
-            if selected_world_id in ["tropical_forest", "brazilian_wetlands"]:
-                color.r += maxf(0.0, warm_patch) * 0.12
-                color.g += maxf(0.0, -warm_patch) * 0.08
-                color.b += maxf(0.0, warm_patch) * 0.025
-            terrain_image.set_pixel(x, y, Color(
-                clampf(color.r, 0.0, 1.0),
-                clampf(color.g, 0.0, 1.0),
-                clampf(color.b, 0.0, 1.0),
-                1.0
-            ))
-    return ImageTexture.create_from_image(terrain_image)
+            palette = [Color(0.30, 0.25, 0.17), Color(0.43, 0.34, 0.22), Color(0.25, 0.34, 0.19), Color(0.48, 0.43, 0.29)]
 
+    var terrain_image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+    for y in range(256):
+        for x in range(256):
+            var patch := broad.get_noise_2d(float(x), float(y))
+            var fine := detail.get_noise_2d(float(x), float(y))
+            var blend := clampf((patch + 1.0) * 0.5, 0.0, 0.999)
+            var scaled := blend * float(palette.size() - 1)
+            var palette_index := mini(int(scaled), palette.size() - 2)
+            var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
+            color *= clampf(0.94 + fine * 0.13, 0.78, 1.08)
+            terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
+    return ImageTexture.create_from_image(terrain_image)
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
     var key := (model_name + " " + surface_name).to_lower()
     if "trunk" in key or "bark" in key or "wood" in key or "stem" in key or "log" in key:
@@ -419,7 +418,7 @@ func _build_3d_environment_props() -> void:
 
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
-    var prop_count := 210
+    var prop_count := 64
     for i in range(prop_count):
         var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
