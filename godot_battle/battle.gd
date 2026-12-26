@@ -926,7 +926,8 @@ func _build_enemies() -> void:
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
         var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
-        var wing_data := _collect_procedural_wings(visual) if airborne and visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+        var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+        var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
@@ -936,6 +937,8 @@ func _build_enemies() -> void:
             "root": root,
             "visual": visual,
             "airborne": airborne,
+            "flight_mode": "flying" if airborne else "grounded",
+            "animation_player": enemy_animation_player,
             "base_altitude": root.position.y,
             "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
@@ -1898,6 +1901,21 @@ func _update_player(delta: float) -> void:
         player_path.pop_back()
     # The imported dragon body follows its animated model; no detached trail mesh is drawn.
 
+func _set_enemy_motion(enemy: Dictionary, flying: bool) -> void:
+    var animation_player := enemy.get("animation_player") as AnimationPlayer
+    if not is_instance_valid(animation_player):
+        return
+    var clips := animation_player.get_animation_list()
+    var wanted := ["fly", "flight"] if flying else ["walk", "run", "move", "locomotion", "idle"]
+    for motion in wanted:
+        for clip in clips:
+            if String(clip).to_lower().contains(motion):
+                var animation := animation_player.get_animation(clip)
+                if animation != null:
+                    animation.loop_mode = Animation.LOOP_LINEAR
+                animation_player.play(clip)
+                return
+
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
         var enemy: Dictionary = enemies[i]
@@ -1922,29 +1940,56 @@ func _update_enemies(delta: float) -> void:
                 target_is_player = false
         var to_target := target_root.global_position - root.global_position
         var bot_direction: Vector3 = enemy["direction"]
-        var airborne := bool(enemy.get("airborne", false))
+        var flight_mode := String(enemy.get("flight_mode", "flying" if bool(enemy.get("airborne", false)) else "grounded"))
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
-            bot_direction = to_target.normalized()
-        elif rng.randf() < 0.012:
+            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()
+        elif rng.randf() < 0.018:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
-        # Both ground and air enemies steer horizontally. Air dragons manage
-        # their altitude independently instead of being locked to the player.
         bot_direction.y = 0.0
         bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * (5.0 if airborne else 4.0) * delta
         var enemy_ground := _terrain_height(root.position.x, root.position.z)
-        if airborne:
-            enemy["flight_change_timer"] = float(enemy.get("flight_change_timer", 0.0)) - delta
-            if float(enemy["flight_change_timer"]) <= 0.0:
-                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(4.0, 27.0)
-                enemy["flight_change_timer"] = rng.randf_range(2.0, 4.5)
-            var flight_target := float(enemy.get("flight_target_altitude", root.position.y))
-            flight_target = clampf(flight_target, enemy_ground + 2.5, enemy_ground + 32.0)
-            enemy["flight_target_altitude"] = flight_target
-            root.position.y = move_toward(root.position.y, flight_target, delta * rng.randf_range(2.0, 3.0))
+        enemy["flight_change_timer"] = float(enemy.get("flight_change_timer", 0.0)) - delta
+        if flight_mode == "grounded" and float(enemy["flight_change_timer"]) <= 0.0:
+            flight_mode = "taking_off"
+            enemy["airborne"] = true
+            enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(7.0, 22.0)
+            enemy["flight_change_timer"] = rng.randf_range(5.0, 10.0)
+            _set_enemy_motion(enemy, true)
+        elif flight_mode == "flying" and float(enemy["flight_change_timer"]) <= 0.0:
+            if rng.randf() < 0.48:
+                flight_mode = "landing"
+                enemy["flight_target_altitude"] = enemy_ground
+            else:
+                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(5.0, 25.0)
+            enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
+        var airborne := flight_mode != "grounded"
+        var move_speed := 5.6 if airborne else 4.4
+        root.position += bot_direction * move_speed * delta
+        enemy_ground = _terrain_height(root.position.x, root.position.z)
+        var flight_target := float(enemy.get("flight_target_altitude", enemy_ground))
+        if flight_mode == "taking_off":
+            root.position.y = move_toward(root.position.y, maxf(flight_target, enemy_ground + 7.0), delta * 5.0)
+            if root.position.y >= flight_target - 0.15:
+                flight_mode = "flying"
+                enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
+        elif flight_mode == "landing":
+            root.position.y = move_toward(root.position.y, enemy_ground, delta * 5.5)
+            if root.position.y <= enemy_ground + 0.08:
+                root.position.y = enemy_ground
+                flight_mode = "grounded"
+                enemy["airborne"] = false
+                enemy["flight_change_timer"] = rng.randf_range(3.0, 7.0)
+                _set_enemy_motion(enemy, false)
+        elif flight_mode == "flying":
+            flight_target = clampf(flight_target, enemy_ground + 4.0, enemy_ground + 30.0)
+            if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
+                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(4.0, 28.0)
+            root.position.y = move_toward(root.position.y, flight_target, delta * 3.0)
         else:
             root.position.y = enemy_ground
+        enemy["flight_mode"] = flight_mode
+        enemy["airborne"] = airborne
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
@@ -2025,7 +2070,8 @@ func _spawn_enemy() -> void:
     if visual != null:
         _repair_untextured_dragon_materials(visual, model_path)
     var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
-    var wing_data := _collect_procedural_wings(visual) if airborne and visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+    var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+    var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
@@ -2035,6 +2081,8 @@ func _spawn_enemy() -> void:
         "root": root,
         "visual": visual,
         "airborne": airborne,
+        "flight_mode": "flying" if airborne else "grounded",
+        "animation_player": enemy_animation_player,
         "base_altitude": root.position.y,
         "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
