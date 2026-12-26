@@ -1944,8 +1944,12 @@ func _collect_player_leg_bones() -> void:
     var skeleton := skeleton_nodes[0] as Skeleton3D
     for bone_index in range(skeleton.get_bone_count()):
         var bone_name := skeleton.get_bone_name(bone_index).to_lower()
-        if bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh"):
-            player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": -1.0 if bone_name.contains("left") or bone_name.ends_with("_l") else 1.0})
+        var is_leg := bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh") or bone_name.contains("limb") or bone_name.contains("paw")
+        if is_leg:
+            var is_left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.ends_with(".l")
+            var is_right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.ends_with(".r")
+            var side := -1.0 if is_left else 1.0 if is_right else (-1.0 if bone_index % 2 == 0 else 1.0)
+            player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side})
     print("[DRAGON_LANDING] Leg pose bones detected: ", player_leg_bones.size())
 
 func _update_landing_pose(delta: float) -> void:
