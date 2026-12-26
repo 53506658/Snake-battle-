@@ -1663,6 +1663,13 @@ func _refresh_combined_joystick_direction() -> void:
     if combined.length_squared() > 0.001:
         desired_direction = combined.normalized()
 
+func _has_forward_joystick_input() -> bool:
+    var forward_axis := Vector3(0.0, 0.0, -1.0)
+    return (
+        (movement_joystick_active and movement_joystick_direction.dot(forward_axis) > 0.62)
+        or (turbo_joystick_active and turbo_joystick_direction.dot(forward_axis) > 0.62)
+    )
+
 func _on_land_pressed() -> void:
     if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.TAKING_OFF:
         flight_state = DragonFlightState.LANDING_ARMED
@@ -1751,9 +1758,11 @@ func _update_player(delta: float) -> void:
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
     var input_active := movement_joystick_active or turbo_joystick_active or keyboard.length() > 0.08
-    # Forward is the player's agreed screen-up control direction, not the current yaw.
+    # Either joystick can independently request the forward dive. Do not let
+    # an opposing direction on the other stick cancel the landing command.
     var forward_input := desired_direction.dot(Vector3(0.0, 0.0, -1.0))
-    if flight_state == DragonFlightState.LANDING_ARMED and input_active and forward_input > 0.62:
+    var joystick_forward_input := _has_forward_joystick_input()
+    if flight_state == DragonFlightState.LANDING_ARMED and input_active and (forward_input > 0.62 or joystick_forward_input):
         flight_state = DragonFlightState.DESCENDING
         print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
 
