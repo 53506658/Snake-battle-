@@ -151,10 +151,10 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) {
         final restoreBattleArena = GameSettings.resumeBattleArena;
         if (restoreBattleArena) {
+          // Keep the persisted recovery marker until BattleScreen has
+          // actually pushed the YOU LOST dialog. Clearing it here creates
+          // a race if Android recreates MainActivity during route navigation.
           GameSettings.showRecoveredBattleGameOver = true;
-          final preferences = await SharedPreferences.getInstance();
-          await preferences.setBool('sb_resume_battle_arena', false);
-          GameSettings.resumeBattleArena = false;
         }
         if (!mounted) return;
         Navigator.pushReplacement(
