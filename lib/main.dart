@@ -3152,7 +3152,10 @@ class MinimapPainter extends CustomPainter {
     final dotPaint = Paint();
     for (final snake in snakes) {
       if (!snake.alive) continue;
-      final snakeColor = snake.isPlayer ? Colors.green : Colors.red;
+      // Match each minimap marker to the exact color used by that snake
+      // in the arena. Fixed green/red markers made selected skins and enemy
+      // colors appear inconsistent between the map and gameplay.
+      final snakeColor = snake.color;
       dotPaint.color = snakeColor;
       final snakePaint = Paint()
         ..color = snakeColor
