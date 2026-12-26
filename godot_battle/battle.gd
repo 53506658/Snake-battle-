@@ -402,11 +402,11 @@ func _build_3d_environment_props() -> void:
     var crystal_theme := selected_world_id == "snowy_mountains"
     var prop_count := 210
     for i in range(prop_count):
-        var x := rng.randf_range(-WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-        var z := rng.randf_range(-WORLD_SIZE * 0.48, WORLD_SIZE * 0.48)
-        if Vector2(x, z).length() < 19.0:
-            x += 27.0 if x >= 0.0 else -27.0
-            z += 27.0 if z >= 0.0 else -27.0
+        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+        var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+        if Vector2(x, z).length() < 14.0:
+            x += 21.0 if x >= 0.0 else -21.0
+            z += 21.0 if z >= 0.0 else -21.0
         var ground_y := _terrain_height(x, z) - 0.12
         var position := Vector3(x, ground_y, z)
         if forest_theme:
@@ -533,7 +533,7 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
     add_child(model)
     _settle_nature_model_on_ground(model, x, z)
 
-func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 26.0) -> void:
+func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 14.0) -> void:
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
@@ -703,7 +703,7 @@ func _apply_skin_tint_recursive(node: Node) -> void:
                     var duplicated := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
                     if duplicated != null:
                         tinted_material = duplicated
-                tinted_material.albedo_color = Color(0.298, 0.686, 0.314, 1.0)
+                tinted_material.albedo_color = Color(0.22, 0.46, 0.27, 1.0)
                 tinted_material.roughness = maxf(tinted_material.roughness, 0.48)
                 mesh_instance.set_surface_override_material(surface_index, tinted_material)
             print("[BATTLE_DRAGON] Emerald tint applied: ", mesh_instance.name,
@@ -2181,14 +2181,14 @@ func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
     # dragon's heading made the camera turn with it, hiding its full turns.
     # A fixed trailing offset lets the complete body rotation stay visible.
-    var camera_height := 13.0
+    var camera_height := 10.5
     var ground_y := _terrain_height(player.position.x, player.position.z)
     var altitude_progress := clampf((player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
     if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
-        camera_height = 19.0
+        camera_height = 13.0
     elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
-        camera_height = lerpf(12.0, 19.0, altitude_progress)
-    var follow_offset := Vector3(0.0, camera_height, 17.0)
+        camera_height = lerpf(10.5, 13.0, altitude_progress)
+    var follow_offset := Vector3(0.0, camera_height, 15.0)
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
     var look_target := player.position + Vector3(0, 0.75, 0)
