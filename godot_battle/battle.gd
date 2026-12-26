@@ -1121,67 +1121,6 @@ func _make_flame_button(parent: Control) -> void:
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
 
-func _make_flight_mode_button(
-    parent: Control,
-    button_name: String,
-    button_text: String,
-    beside_left_circle: bool,
-    background_color: Color,
-    border_color: Color,
-    pressed_color: Color
-) -> void:
-    # Match the FIRE button's 68-unit circular footprint exactly.
-    var ui_scale := _joystick_ui_scale()
-    var pad_size := 120.0 * ui_scale
-    var button_size := 68.0 * ui_scale
-    var margin := 25.0 * ui_scale
-    var bottom_margin := 30.0 * ui_scale
-    var side_gap := 12.0 * ui_scale
-
-    var button := Button.new()
-    button.name = button_name
-    button.text = button_text
-    button.custom_minimum_size = Vector2(button_size, button_size)
-    button.anchor_top = 1.0
-    button.anchor_bottom = 1.0
-    if beside_left_circle:
-        button.anchor_left = 0.0
-        button.anchor_right = 0.0
-        button.offset_left = margin + pad_size + side_gap
-        button.offset_right = button.offset_left + button_size
-    else:
-        button.anchor_left = 1.0
-        button.anchor_right = 1.0
-        button.offset_right = -margin - pad_size - side_gap
-        button.offset_left = button.offset_right - button_size
-    button.offset_top = -bottom_margin - pad_size + (pad_size - button_size) * 0.5
-    button.offset_bottom = button.offset_top + button_size
-    button.add_theme_font_size_override("font_size", roundi(11.0 * ui_scale))
-    button.focus_mode = Control.FOCUS_NONE
-
-    var normal := StyleBoxFlat.new()
-    normal.bg_color = background_color
-    normal.border_color = border_color
-    normal.set_border_width_all(2.0 * ui_scale)
-    normal.set_corner_radius_all(button_size * 0.5)
-    normal.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-    normal.shadow_size = roundi(8.0 * ui_scale)
-    button.add_theme_stylebox_override("normal", normal)
-    button.add_theme_stylebox_override("hover", normal)
-
-    var pressed := StyleBoxFlat.new()
-    pressed.bg_color = pressed_color
-    pressed.border_color = border_color
-    pressed.set_border_width_all(2.0 * ui_scale)
-    pressed.set_corner_radius_all(button_size * 0.5)
-    button.add_theme_stylebox_override("pressed", pressed)
-
-    parent.add_child(button)
-    if button_name == "LandButton":
-        button.pressed.connect(_on_land_pressed)
-    elif button_name == "TakeOffButton":
-        button.pressed.connect(_on_takeoff_pressed)
-
 func _get_dragon_body_color(node: Node) -> Color:
     var stack: Array[Node] = [node]
     while not stack.is_empty():
@@ -1690,7 +1629,7 @@ func _input(event: InputEvent) -> void:
                 turbo_joystick_direction = heading
                 turbo_joystick_active = heading.length_squared() > 0.0
                 turbo_active = turbo_joystick_active
-                if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active:
+                if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
                     flight_state = DragonFlightState.TAKING_OFF
                     print("[DRAGON_FLIGHT] Left circle initiated takeoff.")
             else:
@@ -1853,7 +1792,7 @@ func _update_player(delta: float) -> void:
             flight_state = DragonFlightState.DESCENDING
         elif flight_state == DragonFlightState.DESCENDING:
             flight_state = DragonFlightState.FLYING
-    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active:
+    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
         flight_state = DragonFlightState.TAKING_OFF
     _refresh_combined_joystick_direction()
 
