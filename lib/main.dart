@@ -3866,7 +3866,10 @@ class _BattleScreenState extends State<BattleScreen>
   Future<void> _showGameOverDialog() async {
     if (!mounted || _gameOverDialogOpen) return;
     _gameOverDialogOpen = true;
-    await showDialog<void>(
+    // Keep the recovery marker until the Flutter game-over dialog is
+    // actually pushed. Clearing it when Godot merely returns can race with
+    // Android recreating MainActivity and make SplashScreen open StartScreen.
+    final dialogFuture = showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
@@ -3920,6 +3923,10 @@ class _BattleScreenState extends State<BattleScreen>
         ],
       ),
     );
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('sb_resume_battle_arena', false);
+    GameSettings.resumeBattleArena = false;
+    await dialogFuture;
     _gameOverDialogOpen = false;
   }
 
@@ -3980,8 +3987,9 @@ class _BattleScreenState extends State<BattleScreen>
       // MainActivity completes this call only after GodotApp has closed.
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
-      await preferences.setBool('sb_resume_battle_arena', false);
-      GameSettings.resumeBattleArena = false;
+      // Do not clear the recovery marker here. If Android recreated the
+      // Flutter route while Godot was foregrounded, SplashScreen still needs
+      // it to restore Battle Arena and show the game-over choices.
       if (mounted) {
         setState(() => _launching = false);
         await _showGameOverDialog();
