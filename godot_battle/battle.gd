@@ -123,47 +123,51 @@ func _show_loading_screen() -> CanvasLayer:
     return layer
 
 func _create_terrain_texture() -> Texture2D:
-    # Use several natural surface tones per biome instead of tinting the whole
-    # arena with one dominant color. Broad patches provide visible material
-    # variation; fine noise only adds texture and does not replace the palette.
+    # Multi-scale biome texture: broad ground regions, medium soil/stone
+    # variation and fine grain. Each arena keeps a distinct natural palette.
     var broad := FastNoiseLite.new()
     broad.seed = rng.randi()
     broad.noise_type = FastNoiseLite.TYPE_SIMPLEX
-    broad.frequency = 0.018
+    broad.frequency = 0.014
+    var medium := FastNoiseLite.new()
+    medium.seed = rng.randi()
+    medium.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    medium.frequency = 0.052
     var detail := FastNoiseLite.new()
     detail.seed = rng.randi()
     detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
-    detail.frequency = 0.11
+    detail.frequency = 0.19
 
     var palette: Array[Color] = []
     match selected_world_id:
         "tropical_forest":
-            palette = [Color(0.30, 0.25, 0.17), Color(0.43, 0.34, 0.22), Color(0.25, 0.34, 0.19), Color(0.48, 0.43, 0.29)]
+            palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
         "farm_village":
-            palette = [Color(0.48, 0.35, 0.21), Color(0.34, 0.29, 0.19), Color(0.53, 0.46, 0.31), Color(0.29, 0.36, 0.20)]
+            palette = [Color(0.39, 0.27, 0.16), Color(0.54, 0.39, 0.23), Color(0.34, 0.31, 0.21), Color(0.62, 0.51, 0.34), Color(0.30, 0.39, 0.22), Color(0.47, 0.42, 0.29)]
         "snowy_mountains":
-            palette = [Color(0.78, 0.83, 0.88), Color(0.58, 0.66, 0.73), Color(0.42, 0.49, 0.57), Color(0.88, 0.89, 0.86)]
+            palette = [Color(0.72, 0.79, 0.86), Color(0.88, 0.91, 0.94), Color(0.56, 0.64, 0.72), Color(0.78, 0.84, 0.89), Color(0.43, 0.51, 0.60), Color(0.93, 0.94, 0.92)]
         "river_waterfall":
-            palette = [Color(0.25, 0.39, 0.35), Color(0.36, 0.43, 0.30), Color(0.30, 0.43, 0.49), Color(0.48, 0.43, 0.31)]
+            palette = [Color(0.19, 0.32, 0.29), Color(0.31, 0.42, 0.34), Color(0.24, 0.39, 0.47), Color(0.43, 0.46, 0.31), Color(0.35, 0.48, 0.43), Color(0.49, 0.42, 0.30)]
         "bridges_dam":
-            palette = [Color(0.39, 0.39, 0.36), Color(0.29, 0.34, 0.34), Color(0.49, 0.45, 0.38), Color(0.31, 0.39, 0.34)]
+            palette = [Color(0.28, 0.31, 0.31), Color(0.43, 0.42, 0.38), Color(0.34, 0.39, 0.40), Color(0.53, 0.49, 0.41), Color(0.25, 0.34, 0.32), Color(0.45, 0.46, 0.44)]
         "railway_tunnel":
-            palette = [Color(0.31, 0.27, 0.21), Color(0.43, 0.36, 0.27), Color(0.25, 0.29, 0.27), Color(0.48, 0.43, 0.34)]
+            palette = [Color(0.23, 0.22, 0.19), Color(0.38, 0.31, 0.23), Color(0.29, 0.33, 0.31), Color(0.48, 0.40, 0.30), Color(0.34, 0.29, 0.24), Color(0.43, 0.42, 0.36)]
         "brazilian_wetlands":
-            palette = [Color(0.28, 0.34, 0.22), Color(0.42, 0.39, 0.25), Color(0.25, 0.38, 0.36), Color(0.51, 0.45, 0.30)]
+            palette = [Color(0.19, 0.29, 0.20), Color(0.34, 0.38, 0.24), Color(0.22, 0.37, 0.35), Color(0.48, 0.43, 0.28), Color(0.31, 0.43, 0.31), Color(0.43, 0.38, 0.26)]
         _:
-            palette = [Color(0.30, 0.25, 0.17), Color(0.43, 0.34, 0.22), Color(0.25, 0.34, 0.19), Color(0.48, 0.43, 0.29)]
+            palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
 
     var terrain_image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
     for y in range(256):
         for x in range(256):
             var patch := broad.get_noise_2d(float(x), float(y))
+            var mid := medium.get_noise_2d(float(x), float(y))
             var fine := detail.get_noise_2d(float(x), float(y))
-            var blend := clampf((patch + 1.0) * 0.5, 0.0, 0.999)
+            var blend := clampf((patch * 0.72 + mid * 0.28 + 1.0) * 0.5, 0.0, 0.999)
             var scaled := blend * float(palette.size() - 1)
             var palette_index := mini(int(scaled), palette.size() - 2)
             var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
-            color *= clampf(0.94 + fine * 0.13, 0.78, 1.08)
+            color *= clampf(0.97 + mid * 0.055 + fine * 0.075, 0.84, 1.08)
             terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
     return ImageTexture.create_from_image(terrain_image)
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
@@ -226,10 +230,28 @@ func _build_world() -> void:
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
     sun.light_energy = 1.05
-    if selected_world_id == "railway_tunnel":
-        sun.light_energy = 0.92
-    elif selected_world_id == "snowy_mountains":
-        sun.light_energy = 1.48
+    match selected_world_id:
+        "tropical_forest":
+            sun.light_color = Color(1.0, 0.94, 0.82)
+            sun.light_energy = 1.02
+        "farm_village":
+            sun.light_color = Color(1.0, 0.86, 0.68)
+            sun.light_energy = 1.08
+        "snowy_mountains":
+            sun.light_color = Color(0.78, 0.87, 1.0)
+            sun.light_energy = 1.32
+        "river_waterfall":
+            sun.light_color = Color(0.78, 0.91, 1.0)
+            sun.light_energy = 1.05
+        "bridges_dam":
+            sun.light_color = Color(0.91, 0.94, 0.96)
+            sun.light_energy = 0.98
+        "railway_tunnel":
+            sun.light_color = Color(0.78, 0.80, 0.84)
+            sun.light_energy = 0.78
+        "brazilian_wetlands":
+            sun.light_color = Color(1.0, 0.91, 0.72)
+            sun.light_energy = 1.04
     sun.shadow_enabled = true
     add_child(sun)
 
@@ -301,9 +323,25 @@ func _build_world() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_energy = 0.72
     environment.fog_enabled = true
-    # Keep distant scenery readable; dense green fog previously hid the arena.
-    environment.fog_density = 0.00008
-    environment.fog_sky_affect = 0.04
+    # Atmospheric depth is biome-specific; keep nearby dragons and scenery clear.
+    match selected_world_id:
+        "tropical_forest":
+            environment.fog_density = 0.000075
+        "farm_village":
+            environment.fog_density = 0.000035
+        "snowy_mountains":
+            environment.fog_density = 0.000065
+        "river_waterfall":
+            environment.fog_density = 0.000095
+        "bridges_dam":
+            environment.fog_density = 0.000045
+        "railway_tunnel":
+            environment.fog_density = 0.00012
+        "brazilian_wetlands":
+            environment.fog_density = 0.00011
+        _:
+            environment.fog_density = 0.000075
+    environment.fog_sky_affect = 0.035
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
