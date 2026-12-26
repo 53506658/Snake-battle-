@@ -3392,7 +3392,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key});
+  final bool battleOnly;
+  const StoreScreen({super.key, this.battleOnly = false});
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -3718,11 +3719,26 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<dynamic> items = switch (_storeTab) { 0 => GameSettings.skins, 1 => GameSettings.backgrounds, 2 => GameSettings.battleDragons, 3 => GameSettings.battleMusic, _ => GameSettings.battleWorlds };
+    final tabs = widget.battleOnly
+        ? const ['BATTLE DRAGONS', 'BATTLE MUSIC', 'BATTLE ARENAS']
+        : const ['SNAKE COLORS', 'SNAKE BACKGROUNDS'];
+    final List<dynamic> items = widget.battleOnly
+        ? switch (_storeTab) {
+            0 => GameSettings.battleDragons,
+            1 => GameSettings.battleMusic,
+            _ => GameSettings.battleWorlds,
+          }
+        : switch (_storeTab) {
+            0 => GameSettings.skins,
+            _ => GameSettings.backgrounds,
+          };
 
     return Scaffold(
       appBar: AppBar(
-        title: const FittedBox(fit: BoxFit.scaleDown, child: Text('Store')),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(widget.battleOnly ? 'BATTLE STORE' : 'SNAKE BATTLE STORE'),
+        ),
         backgroundColor: Colors.transparent,
       ),
       body: Container(
@@ -3751,12 +3767,12 @@ class _StoreScreenState extends State<StoreScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-                for (var i = 0; i < 5; i++) ...[
+                for (var i = 0; i < tabs.length; i++) ...[
                   if (i > 0) const SizedBox(width: 5),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10), foregroundColor: _storeTab == i ? Colors.white : Colors.white70, backgroundColor: _storeTab == i ? Colors.green.shade700 : Colors.transparent, side: const BorderSide(color: Colors.white24)),
                     onPressed: () => setState(() => _storeTab = i),
-                    child: Text(['SNAKE COLORS', 'SNAKE BACKGROUNDS', 'BATTLE DRAGONS', 'BATTLE MUSIC', 'BATTLE ARENAS'][i]),
+                    child: Text(tabs[i]),
                   ),
                 ],
               ])),
@@ -3785,7 +3801,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
-                        ['Snake Colors', 'Snake Backgrounds', 'Battle Dragons', 'Battle Music', 'Battle Arenas'][_storeTab],
+                        tabs[_storeTab],
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 16,
@@ -3805,13 +3821,16 @@ class _StoreScreenState extends State<StoreScreen> {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 children: items.map((item) {
-                  switch (_storeTab) {
-                    case 0: return _buildSkinCard(item as SnakeSkin);
-                    case 1: return _buildBackgroundCard(item as BackgroundPack);
-                    case 2: return _buildDragonCard(item as BattleDragonPack);
-                    case 3: return _buildMusicCard(item as BattleMusicPack);
-                    default: return _buildBattleWorldCard(item as BattleWorldPack);
+                  if (widget.battleOnly) {
+                    switch (_storeTab) {
+                      case 0: return _buildDragonCard(item as BattleDragonPack);
+                      case 1: return _buildMusicCard(item as BattleMusicPack);
+                      default: return _buildBattleWorldCard(item as BattleWorldPack);
+                    }
                   }
+                  return _storeTab == 0
+                      ? _buildSkinCard(item as SnakeSkin)
+                      : _buildBackgroundCard(item as BackgroundPack);
                 }).toList(),
               ),
             ),
@@ -4102,7 +4121,7 @@ class _BattleScreenState extends State<BattleScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(children: [
                     Expanded(child: OutlinedButton.icon(
-                      onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())); if (mounted) setState(() {}); },
+                      onPressed: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen(battleOnly: true))); if (mounted) setState(() {}); },
                       icon: const Icon(Icons.storefront), label: const Text('SHOP'),
                       style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.amber)),
                     )),
