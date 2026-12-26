@@ -1919,6 +1919,8 @@ func _update_player(delta: float) -> void:
         var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
+        if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
+            pitch += clampf((flight_vertical_input - flight_descent_input) * 0.30, -0.30, 0.30)
         if flight_state == DragonFlightState.DESCENDING:
             var ground_y := _terrain_height(player.position.x, player.position.z)
             var progress := clampf(1.0 - (player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
