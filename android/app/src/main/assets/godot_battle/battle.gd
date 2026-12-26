@@ -208,7 +208,7 @@ func _build_world() -> void:
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
-    sun.light_energy = 1.35
+    sun.light_energy = 1.05
     if selected_world_id == "railway_tunnel":
         sun.light_energy = 0.92
     elif selected_world_id == "snowy_mountains":
@@ -282,11 +282,11 @@ func _build_world() -> void:
     sky.sky_material = sky_material
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_energy = 0.90
+    environment.ambient_light_energy = 0.72
     environment.fog_enabled = true
     # Keep distant scenery readable; dense green fog previously hid the arena.
-    environment.fog_density = 0.00035
-    environment.fog_sky_affect = 0.12
+    environment.fog_density = 0.00008
+    environment.fog_sky_affect = 0.04
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
@@ -703,8 +703,12 @@ func _apply_skin_tint_recursive(node: Node) -> void:
                     var duplicated := (source_material as BaseMaterial3D).duplicate() as BaseMaterial3D
                     if duplicated != null:
                         tinted_material = duplicated
-                tinted_material.albedo_color = Color(0.22, 0.46, 0.27, 1.0)
-                tinted_material.roughness = maxf(tinted_material.roughness, 0.48)
+                tinted_material.albedo_color = Color(0.25, 0.42, 0.24, 1.0)
+                # Imported dragon materials may carry emissive maps; disable
+                # emission on the starter tint to prevent the neon-green glow.
+                tinted_material.emission_enabled = false
+                tinted_material.metallic = 0.0
+                tinted_material.roughness = maxf(tinted_material.roughness, 0.78)
                 mesh_instance.set_surface_override_material(surface_index, tinted_material)
             print("[BATTLE_DRAGON] Emerald tint applied: ", mesh_instance.name,
                 " surfaces=", mesh_instance.mesh.get_surface_count(), " color=#4caf50")
