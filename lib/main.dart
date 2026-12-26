@@ -4030,23 +4030,6 @@ class _BattleScreenState extends State<BattleScreen>
                   ],
                 ),
                 const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Container(
-                      height: 150,
-                      width: double.infinity,
-                      color: world.color,
-                      child: Image.asset(
-                        world.preview,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            Center(child: Icon(world.icon, color: Colors.white, size: 64)),
-                      ),
-                    ),
-                  ),
-                ),
                 const Spacer(),
                 const Icon(Icons.local_fire_department,
                     color: Colors.deepOrangeAccent, size: 74),
