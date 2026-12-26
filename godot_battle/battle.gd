@@ -920,7 +920,8 @@ func _build_enemies() -> void:
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
-        root.position = _random_enemy_spawn_position()
+        var airborne := (i % 2) == 1
+        root.position = _random_enemy_spawn_position(airborne)
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
         var has_flight_clip := visual != null and _play_dragon_animation(visual)
@@ -930,8 +931,6 @@ func _build_enemies() -> void:
             fallback.position.y = 0.65
             root.add_child(fallback)
         var count := 5 + i % 4
-        var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-        var airborne := true
         enemies.append({
             "root": root,
             "visual": visual,
@@ -1047,7 +1046,7 @@ func _random_world_position() -> Vector3:
     var z := rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     return Vector3(x, _terrain_height(x, z) + 0.18, z)
 
-func _random_enemy_spawn_position() -> Vector3:
+func _random_enemy_spawn_position(airborne: bool) -> Vector3:
     # Spawn opponents around the player, not at arbitrary coordinates across
     # the enormous arena. This keeps them in the active camera area and spreads
     # them across the full screen instead of clustering along its lower edge.
@@ -1060,8 +1059,10 @@ func _random_enemy_spawn_position() -> Vector3:
     candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
     var ground_y := _terrain_height(candidate.x, candidate.z)
-    # Every opponent spawns airborne near the player's current flight level.
-    candidate.y = maxf(ground_y + 3.0, center.y + rng.randf_range(-2.5, 3.5))
+    if airborne:
+        candidate.y = clampf(center.y + rng.randf_range(-3.5, 4.5), ground_y + 5.0, ground_y + 24.0)
+    else:
+        candidate.y = ground_y
     return candidate
 
 func _build_hud() -> void:
@@ -2003,14 +2004,14 @@ func _update_enemies(delta: float) -> void:
         bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
         root.position += bot_direction * (5.0 if airborne else 4.0) * delta
-        # All opponents remain airborne and track the player's flight band.
-        # Small individual offsets create a natural spread above and below the player.
-        var altitude_offset := float(enemy.get("flight_offset", 0.0))
-        var desired_altitude := player.position.y + altitude_offset
         var enemy_ground := _terrain_height(root.position.x, root.position.z)
-        desired_altitude = clampf(desired_altitude, enemy_ground + 3.0, enemy_ground + 30.0)
-        root.position.y = move_toward(root.position.y, desired_altitude, delta * 3.8)
-        root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
+        if airborne:
+            var altitude_offset := float(enemy.get("flight_offset", 0.0))
+            var desired_altitude := clampf(player.position.y + altitude_offset, enemy_ground + 5.0, enemy_ground + 30.0)
+            root.position.y = move_toward(root.position.y, desired_altitude, delta * 3.8)
+            root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
+        else:
+            root.position.y = enemy_ground
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
@@ -2084,7 +2085,8 @@ func _spawn_enemy() -> void:
     var root := Node3D.new()
     root.name = "EnemyDragon"
     add_child(root)
-    root.position = _random_enemy_spawn_position()
+    var airborne := rng.randf() < 0.5
+    root.position = _random_enemy_spawn_position(airborne)
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual != null:
@@ -2096,8 +2098,6 @@ func _spawn_enemy() -> void:
         fallback.position.y = 0.65
         root.add_child(fallback)
     var count := rng.randi_range(5, 14)
-    var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-    var airborne := true
     enemies.append({
         "root": root,
         "visual": visual,
@@ -2214,13 +2214,15 @@ func _restore_battle_snapshot() -> void:
             if saved_position.distance_to(player.position) <= 58.0:
                 restored_root.position = saved_position
             else:
-                restored_root.position = _random_enemy_spawn_position()
+                restored_root.position = _random_enemy_spawn_position(bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false))))
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
+        restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false)))
         var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
-        # Position is authoritative: if an old/off-screen enemy was respawned,
-        # do not retain its previous air/ground flag.
-        restored_enemy["airborne"] = restored_root.position.y > restored_ground_y + 2.0
+        if restored_enemy["airborne"]:
+            restored_root.position.y = maxf(restored_root.position.y, restored_ground_y + 5.0)
+        else:
+            restored_root.position.y = restored_ground_y
         restored_enemy["base_altitude"] = restored_root.position.y
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
         restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
