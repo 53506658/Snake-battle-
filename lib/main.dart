@@ -149,9 +149,20 @@ class _SplashScreenState extends State<SplashScreen>
       setState(() => _assetsLoaded = true);
       await Future.delayed(const Duration(seconds: 1));
       if (mounted) {
+        final restoreBattleArena = GameSettings.resumeBattleArena;
+        if (restoreBattleArena) {
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.setBool('sb_resume_battle_arena', false);
+          GameSettings.resumeBattleArena = false;
+        }
+        if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const StartScreen()),
+          MaterialPageRoute(
+            builder: (context) => restoreBattleArena
+                ? const BattleScreen()
+                : const StartScreen(),
+          ),
         );
       }
     }
@@ -342,6 +353,9 @@ Color _bannerBackgroundColor(String backgroundId) {
 }
 
 class GameSettings {
+  // Restore the Battle Arena route if Android recreates the Flutter process
+  // after the separate Godot Activity exits under memory pressure.
+  static bool resumeBattleArena = false;
   static int totalPoints = 0;
   static int coins = 0;
   static int highScore = 0;
@@ -362,6 +376,7 @@ class GameSettings {
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
+      resumeBattleArena = p.getBool('sb_resume_battle_arena') ?? false;
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
       soundEnabled = p.getBool('sb_sound') ?? soundEnabled;
@@ -3937,6 +3952,11 @@ class _BattleScreenState extends State<BattleScreen>
     _inBattle = true;
     AdService.instance.setGameplayActive(true);
     try {
+      // Persist the destination before launching Godot. If Android kills and
+      // recreates Flutter while the 3D renderer is active, SplashScreen can
+      // restore Battle Arena instead of dropping the player at the main menu.
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('sb_resume_battle_arena', true);
       final adAllowed = AdService.instance.canRequestAds;
       await _godotChannel.invokeMethod<void>('launchBattle', {
         // Keep the six selected Snake backgrounds linked to Battle's
@@ -3953,6 +3973,8 @@ class _BattleScreenState extends State<BattleScreen>
       // MainActivity completes this call only after GodotApp has closed.
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
+      await preferences.setBool('sb_resume_battle_arena', false);
+      GameSettings.resumeBattleArena = false;
       if (mounted) {
         setState(() => _launching = false);
         await _showGameOverDialog();
@@ -3960,6 +3982,9 @@ class _BattleScreenState extends State<BattleScreen>
     } on PlatformException catch (error) {
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('sb_resume_battle_arena', false);
+      GameSettings.resumeBattleArena = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not start BATTLE: ${error.message ?? error.code}')),
@@ -3968,6 +3993,9 @@ class _BattleScreenState extends State<BattleScreen>
     } on MissingPluginException {
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('sb_resume_battle_arena', false);
+      GameSettings.resumeBattleArena = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Godot Android bridge is not available in this build.')),
