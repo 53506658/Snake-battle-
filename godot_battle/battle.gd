@@ -112,7 +112,7 @@ func _show_loading_screen() -> CanvasLayer:
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    background.texture = load(_background_file_for_id(selected_background_id)) as Texture2D
+    background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
     layer.add_child(background)
     return layer
 
@@ -213,8 +213,9 @@ func _build_world() -> void:
     floor.position.y = 0.0
     add_child(floor)
     _build_nature_world()
-    # Add background-specific 3D scenery to the live arena, not just the loading image.
-    _build_3d_environment_props()
+    # Each world now uses only its own authored GLB scenery. Do not overlay
+    # the old generic tree/rock/crystal field: it flattened every biome into
+    # the same repetitive color and silhouette.
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
@@ -565,7 +566,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 105.0) if rng.randf() < 0.86 else rng.randf_range(105.0, WORLD_SIZE * 0.60)
+        var radius := rng.randf_range(min_radius, 78.0) if rng.randf() < 0.86 else rng.randf_range(78.0, WORLD_SIZE * 0.60)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -2324,16 +2325,19 @@ func _read_launch_options() -> void:
         elif argument.begins_with("extra_lives="):
             extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
 
-func _background_file_for_id(background_id: String) -> String:
+func _background_file_for_id(world_id: String) -> String:
+    # The Battle loading artwork must match the selected Battle biome, not
+    # the separate Snake Battle background selection.
     var files := {
-        "forest": "1.jpg",
-        "desert": "2.jpg",
-        "city": "3.jpg",
-        "night": "4.jpg",
-        "space": "5.jpg",
-        "ocean": "6.jpg"
+        "tropical_forest": "battle_world_tropical.jpg",
+        "farm_village": "battle_world_village.jpg",
+        "snowy_mountains": "battle_world_snow.jpg",
+        "river_waterfall": "battle_world_river.jpg",
+        "bridges_dam": "battle_world_bridges.jpg",
+        "railway_tunnel": "battle_world_railway.jpg",
+        "brazilian_wetlands": "battle_world_wetlands.jpg"
     }
-    return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
+    return "res://assets/images/" + str(files.get(world_id, "battle_world_tropical.jpg"))
 
 func _start_battle_music() -> void:
     if not battle_sound_enabled:
