@@ -944,6 +944,7 @@ func _build_enemies() -> void:
             "base_altitude": root.position.y,
             "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
+            "pursuit_altitude_offset": rng.randf_range(-1.8, 1.8),
             "flight_change_timer": rng.randf_range(0.5, 2.0),
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
@@ -1865,7 +1866,7 @@ func _update_player(delta: float) -> void:
             # The left circle climbs; the right circle controls descent.
             player.position.y += (flight_vertical_input - flight_descent_input) * 9.0 * delta
             var terrain_y := _terrain_height(player.position.x, player.position.z)
-            player.position.y = clampf(player.position.y, terrain_y + 0.12, terrain_y + 32.0)
+            player.position.y = maxf(player.position.y, terrain_y + 0.12)
             if player.position.y <= terrain_y + 0.13:
                 player.position.y = terrain_y
                 flight_state = DragonFlightState.GROUNDED
@@ -2009,8 +2010,11 @@ func _update_enemies(delta: float) -> void:
         enemy_ground = _terrain_height(root.position.x, root.position.z)
         var flight_target := float(enemy.get("flight_target_altitude", enemy_ground))
         if flight_mode == "taking_off":
-            root.position.y = move_toward(root.position.y, maxf(flight_target, enemy_ground + 7.0), delta * 5.0)
-            if root.position.y >= flight_target - 0.15:
+            var takeoff_target := maxf(flight_target, enemy_ground + 7.0)
+            if nearest_distance < 32.0:
+                takeoff_target = maxf(enemy_ground + 4.0, target_root.global_position.y + float(enemy.get("pursuit_altitude_offset", 0.0)))
+            root.position.y = move_toward(root.position.y, takeoff_target, delta * 5.0)
+            if root.position.y >= takeoff_target - 0.15:
                 flight_mode = "flying"
                 enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
         elif flight_mode == "landing":
@@ -2022,10 +2026,17 @@ func _update_enemies(delta: float) -> void:
                 enemy["flight_change_timer"] = rng.randf_range(3.0, 7.0)
                 _set_enemy_motion(enemy, false)
         elif flight_mode == "flying":
-            flight_target = clampf(flight_target, enemy_ground + 4.0, enemy_ground + 30.0)
-            if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
-                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(4.0, 28.0)
-            root.position.y = move_toward(root.position.y, flight_target, delta * 3.0)
+            # Follow the selected target vertically instead of staying in a random altitude band.
+            if nearest_distance < 32.0:
+                var pursuit_offset := float(enemy.get("pursuit_altitude_offset", 0.0))
+                flight_target = maxf(enemy_ground + 3.0, target_root.global_position.y + pursuit_offset)
+                enemy["flight_target_altitude"] = flight_target
+            else:
+                flight_target = maxf(flight_target, enemy_ground + 3.0)
+                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
+                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
+                    enemy["flight_target_altitude"] = flight_target
+            root.position.y = move_toward(root.position.y, flight_target, delta * 5.0)
         else:
             root.position.y = enemy_ground
         enemy["flight_mode"] = flight_mode
@@ -2041,14 +2052,20 @@ func _update_enemies(delta: float) -> void:
             root.position.z += WORLD_SIZE * 2.0
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
         root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
+        if flight_mode != "grounded" and nearest_distance < 32.0:
+            var horizontal_distance := Vector2(to_target.x, to_target.z).length()
+            var target_pitch := atan2(to_target.y, maxf(horizontal_distance, 0.05))
+            root.rotation.x = lerp_angle(root.rotation.x, target_pitch, minf(1.0, delta * 4.5))
+        elif flight_mode == "grounded":
+            root.rotation.x = lerp_angle(root.rotation.x, 0.0, minf(1.0, delta * 5.0))
         var visual: Node3D = enemy["visual"]
         if is_instance_valid(visual):
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
-        var horizontal_attack := Vector3(to_target.x, 0.0, to_target.z).normalized()
-        var horizontal_facing := Vector3(bot_direction.x, 0.0, bot_direction.z).normalized()
-        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and horizontal_facing.dot(horizontal_attack) > 0.45:
+        var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else Vector3.ZERO
+        var facing_direction := -root.global_transform.basis.z.normalized()
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and facing_direction.dot(attack_direction) > 0.35:
             enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
             _enemy_breathe_fire(enemy, target_root, target_is_player)
             if game_over:
@@ -2126,6 +2143,7 @@ func _spawn_enemy() -> void:
         "base_altitude": root.position.y,
         "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
+            "pursuit_altitude_offset": rng.randf_range(-1.8, 1.8),
             "flight_change_timer": rng.randf_range(0.5, 2.0),
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
