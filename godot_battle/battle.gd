@@ -937,6 +937,8 @@ func _build_enemies() -> void:
             "airborne": airborne,
             "base_altitude": root.position.y,
             "flight_offset": 0.0,
+            "flight_target_altitude": root.position.y,
+            "flight_change_timer": rng.randf_range(0.5, 2.0),
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
@@ -1999,14 +2001,22 @@ func _update_enemies(delta: float) -> void:
             bot_direction = to_target.normalized()
         elif rng.randf() < 0.012:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
-        if not airborne:
-            bot_direction.y = 0.0
+        # Both ground and air enemies steer horizontally. Air dragons manage
+        # their altitude independently instead of being locked to the player.
+        bot_direction.y = 0.0
         bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
         root.position += bot_direction * (5.0 if airborne else 4.0) * delta
         var enemy_ground := _terrain_height(root.position.x, root.position.z)
         if airborne:
-            root.position.y = player.position.y
+            enemy["flight_change_timer"] = float(enemy.get("flight_change_timer", 0.0)) - delta
+            if float(enemy["flight_change_timer"]) <= 0.0:
+                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(4.0, 27.0)
+                enemy["flight_change_timer"] = rng.randf_range(2.0, 4.5)
+            var flight_target := float(enemy.get("flight_target_altitude", root.position.y))
+            flight_target = clampf(flight_target, enemy_ground + 2.5, enemy_ground + 32.0)
+            enemy["flight_target_altitude"] = flight_target
+            root.position.y = move_toward(root.position.y, flight_target, delta * rng.randf_range(2.0, 3.0))
         else:
             root.position.y = enemy_ground
         # Enemies use the same open-world wrap instead of turning at a wall.
@@ -2101,6 +2111,8 @@ func _spawn_enemy() -> void:
         "airborne": airborne,
         "base_altitude": root.position.y,
         "flight_offset": 0.0,
+            "flight_target_altitude": root.position.y,
+            "flight_change_timer": rng.randf_range(0.5, 2.0),
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
         "wing_phase": rng.randf_range(0.0, TAU),
