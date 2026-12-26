@@ -32,6 +32,7 @@ var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
 var turbo_joystick_active := false
 var flight_vertical_input := 0.0
+var flight_descent_input := 0.0
 var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
 var flight_state: DragonFlightState = DragonFlightState.FLYING
@@ -1082,25 +1083,6 @@ func _build_hud() -> void:
     _make_joystick(panel, false)
     _make_joystick(panel, true)
     _make_flame_button(panel)
-    # Flight controls remain beside their corresponding movement circles.
-    _make_flight_mode_button(
-        panel,
-        "TakeOffButton",
-        "↑\nTAKE OFF",
-        true,
-        Color(0.10, 0.40, 0.25, 0.96),
-        Color(0.62, 0.96, 0.70, 0.95),
-        Color(0.18, 0.62, 0.34, 1.0)
-    )
-    _make_flight_mode_button(
-        panel,
-        "LandButton",
-        "↓\nLAND",
-        false,
-        Color(0.08, 0.34, 0.62, 0.96),
-        Color(0.58, 0.82, 1.0, 0.95),
-        Color(0.12, 0.50, 0.86, 1.0)
-    )
 
 func _make_flame_button(parent: Control) -> void:
     var ui_scale := _joystick_ui_scale()
@@ -1692,9 +1674,13 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home + clamped_displacement
             knob_border.position = home + clamped_displacement
-            # The stick controls 3D flight: horizontal travel steers,
-            # while vertical travel climbs (up) or descends (down).
-            flight_vertical_input = clampf(-displacement.y / maxf(1.0, travel_distance), -1.0, 1.0)
+            # Left circle steers in the air and climbs when pushed upward.
+            # Right circle descends in the air; on the ground it steers walking.
+            var vertical_axis := clampf(-displacement.y / maxf(1.0, travel_distance), -1.0, 1.0)
+            if bool(control["turbo"]):
+                flight_vertical_input = maxf(0.0, vertical_axis)
+            else:
+                flight_descent_input = maxf(0.0, -vertical_axis)
             var heading := Vector3.ZERO
             if distance > travel_distance * 0.05:
                 # Up on screen remains forward (-Z) for horizontal steering.
@@ -1704,6 +1690,9 @@ func _input(event: InputEvent) -> void:
                 turbo_joystick_direction = heading
                 turbo_joystick_active = heading.length_squared() > 0.0
                 turbo_active = turbo_joystick_active
+                if flight_state == DragonFlightState.GROUNDED and flight_vertical_input > 0.18:
+                    flight_state = DragonFlightState.TAKING_OFF
+                    print("[DRAGON_FLIGHT] Left circle initiated takeoff.")
             else:
                 movement_joystick_direction = heading
                 movement_joystick_active = heading.length_squared() > 0.0
@@ -1715,7 +1704,10 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home
             knob_border.position = home
-            flight_vertical_input = 0.0
+            if bool(control["turbo"]):
+                flight_vertical_input = 0.0
+            else:
+                flight_descent_input = 0.0
             if bool(control["turbo"]):
                 turbo_joystick_active = false
                 turbo_joystick_direction = Vector3.ZERO
@@ -1728,13 +1720,15 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 func _refresh_combined_joystick_direction() -> void:
-    var combined := Vector3.ZERO
-    if movement_joystick_active:
-        combined += movement_joystick_direction
-    if turbo_joystick_active:
-        combined += turbo_joystick_direction
-    if combined.length_squared() > 0.001:
-        desired_direction = combined.normalized()
+    # In flight the left circle steers; on the ground the right circle walks.
+    var selected_direction := Vector3.ZERO
+    if flight_state == DragonFlightState.GROUNDED:
+        if movement_joystick_active:
+            selected_direction = movement_joystick_direction
+    elif turbo_joystick_active:
+        selected_direction = turbo_joystick_direction
+    if selected_direction.length_squared() > 0.001:
+        desired_direction = selected_direction.normalized()
 
 func _has_forward_joystick_input() -> bool:
     var forward_axis := Vector3(0.0, 0.0, -1.0)
@@ -1742,16 +1736,6 @@ func _has_forward_joystick_input() -> bool:
         (movement_joystick_active and movement_joystick_direction.dot(forward_axis) > 0.62)
         or (turbo_joystick_active and turbo_joystick_direction.dot(forward_axis) > 0.62)
     )
-
-func _on_land_pressed() -> void:
-    if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.TAKING_OFF:
-        flight_state = DragonFlightState.LANDING_ARMED
-        print("[DRAGON_FLIGHT] Landing armed; move either joystick forward to dive.")
-
-func _on_takeoff_pressed() -> void:
-    if flight_state == DragonFlightState.GROUNDED or flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.LANDING_ARMED:
-        flight_state = DragonFlightState.TAKING_OFF
-        print("[DRAGON_FLIGHT] Takeoff requested; landing cancelled.")
 
 func _cache_player_motion_clips() -> void:
     if not is_instance_valid(player_animation_player):
@@ -1864,14 +1848,14 @@ func _update_player(delta: float) -> void:
     var keyboard := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    var input_active := movement_joystick_active or turbo_joystick_active or keyboard.length() > 0.08
-    # Either joystick can independently request the forward dive. Do not let
-    # an opposing direction on the other stick cancel the landing command.
-    var forward_input := desired_direction.dot(Vector3(0.0, 0.0, -1.0))
-    var joystick_forward_input := _has_forward_joystick_input()
-    if flight_state == DragonFlightState.LANDING_ARMED and input_active and (forward_input > 0.62 or joystick_forward_input):
-        flight_state = DragonFlightState.DESCENDING
-        print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
+    if flight_state != DragonFlightState.GROUNDED and flight_state != DragonFlightState.TAKING_OFF:
+        if flight_descent_input > 0.12:
+            flight_state = DragonFlightState.DESCENDING
+        elif flight_state == DragonFlightState.DESCENDING:
+            flight_state = DragonFlightState.FLYING
+    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
+        flight_state = DragonFlightState.TAKING_OFF
+    _refresh_combined_joystick_direction()
 
     if is_instance_valid(player_animation_player):
         if flight_state == DragonFlightState.GROUNDED:
@@ -1896,23 +1880,26 @@ func _update_player(delta: float) -> void:
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
-            # Do not force the dragon back to one fixed flight level.
-            # The joystick's vertical axis gives continuous climb/descent.
-            player.position.y += flight_vertical_input * 9.0 * delta
+            # The left circle climbs; the right circle controls descent.
+            player.position.y += (flight_vertical_input - flight_descent_input) * 9.0 * delta
             var terrain_y := _terrain_height(player.position.x, player.position.z)
-            player.position.y = clampf(player.position.y, terrain_y + 2.5, terrain_y + 32.0)
+            player.position.y = clampf(player.position.y, terrain_y + 0.12, terrain_y + 32.0)
+            if player.position.y <= terrain_y + 0.13:
+                player.position.y = terrain_y
+                flight_state = DragonFlightState.GROUNDED
+                _play_player_motion_clip(player_ground_clip)
+                print("[DRAGON_FLIGHT] Ground contact; right circle walking controls active.")
         DragonFlightState.DESCENDING:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
-            # Descend continuously to the terrain; only snap the final few centimetres.
             player.position.y = maxf(
-                move_toward(player.position.y, player_ground_height, delta * 2.65),
+                player.position.y - flight_descent_input * 9.0 * delta,
                 player_ground_height
             )
             if player.position.y <= player_ground_height + 0.06:
                 player.position.y = player_ground_height
                 flight_state = DragonFlightState.GROUNDED
                 _play_player_motion_clip(player_ground_clip)
-                print("[DRAGON_FLIGHT] Ground contact; walking controls active.")
+                print("[DRAGON_FLIGHT] Landed; right circle walking controls active.")
         DragonFlightState.GROUNDED:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = player_ground_height
