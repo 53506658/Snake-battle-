@@ -937,7 +937,7 @@ func _build_enemies() -> void:
             "visual": visual,
             "airborne": airborne,
             "base_altitude": root.position.y,
-        "flight_offset": rng.randf_range(-2.5, 2.5),
+            "flight_offset": rng.randf_range(-2.5, 2.5),
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
