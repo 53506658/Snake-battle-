@@ -3882,69 +3882,81 @@ class _BattleScreenState extends State<BattleScreen>
     if (mounted) _showGameOverDialog();
   }
 
-  Future<void> _showGameOverDialog() async {
-    if (!mounted || _gameOverDialogOpen) return;
-    _gameOverDialogOpen = true;
-    // Keep the recovery marker until the Flutter game-over dialog is
-    // actually pushed. Clearing it when Godot merely returns can race with
-    // Android recreating MainActivity and make SplashScreen open StartScreen.
-    final dialogFuture = showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF101A2A),
-        title: const Text(
-          'YOU LOST',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.deepOrangeAccent,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        content: const Text(
-          'Choose what you want to do next.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white70),
-        ),
-        actionsAlignment: MainAxisAlignment.spaceEvenly,
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).pop();
-            },
-            child: const Text('HOME'),
-          ),
-          TextButton.icon(
-            onPressed: _launching
-                ? null
-                : () {
-                    Navigator.of(dialogContext).pop();
-                    _launchBattle();
-                  },
-            icon: const Icon(Icons.refresh),
-            label: const Text('RETRY'),
-          ),
-          ElevatedButton.icon(
-            onPressed: _rewardInProgress
-                ? null
-                : () {
-                    Navigator.of(dialogContext).pop();
-                    _watchLifeReward();
-                  },
-            icon: const Icon(Icons.favorite),
-            label: const Text('WATCH AD +1 LIFE'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepOrange,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _clearBattleRecoveryMarker() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('sb_resume_battle_arena', false);
     GameSettings.resumeBattleArena = false;
+  }
+
+  Future<void> _showGameOverDialog() async {
+    if (!mounted || _gameOverDialogOpen) return;
+    _gameOverDialogOpen = true;
+    // Keep the persisted recovery marker for the entire time this dialog is
+    // visible. Android may recreate the Flutter Activity at any point before
+    // the player chooses an action; SplashScreen must then restore this dialog.
+    final dialogFuture = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF101A2A),
+          title: const Text(
+            'YOU LOST',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.deepOrangeAccent,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          content: const Text(
+            'Choose what you want to do next.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70),
+          ),
+          actionsAlignment: MainAxisAlignment.spaceEvenly,
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await _clearBattleRecoveryMarker();
+                if (!mounted || !dialogContext.mounted) return;
+                Navigator.of(dialogContext).pop();
+                Navigator.of(context).pop();
+              },
+              child: const Text('HOME'),
+            ),
+            TextButton.icon(
+              onPressed: _launching
+                  ? null
+                  : () {
+                      // _launchBattle writes the marker again before opening
+                      // Godot, so recovery remains enabled throughout retry.
+                      Navigator.of(dialogContext).pop();
+                      _launchBattle();
+                    },
+              icon: const Icon(Icons.refresh),
+              label: const Text('RETRY'),
+            ),
+            ElevatedButton.icon(
+              onPressed: _rewardInProgress
+                  ? null
+                  : () {
+                      // Keep recovery active while the reward flow is open.
+                      // A failed reward returns to this same game-over dialog.
+                      Navigator.of(dialogContext).pop();
+                      _watchLifeReward();
+                    },
+              icon: const Icon(Icons.favorite),
+              label: const Text('WATCH AD +1 LIFE'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.deepOrange,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     await dialogFuture;
     _gameOverDialogOpen = false;
   }
