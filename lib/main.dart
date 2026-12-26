@@ -4000,6 +4000,10 @@ class _BattleScreenState extends State<BattleScreen>
       // Persist the destination before launching Godot. If Android kills and
       // recreates Flutter while the 3D renderer is active, SplashScreen can
       // restore Battle Arena instead of dropping the player at the main menu.
+      // Update memory before awaiting disk I/O as well as persisting the
+      // marker. SplashScreen reads this static value if Android recreates
+      // the Flutter Activity without restarting the Dart process.
+      GameSettings.resumeBattleArena = true;
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', true);
       final adAllowed = AdService.instance.canRequestAds;
@@ -4031,6 +4035,7 @@ class _BattleScreenState extends State<BattleScreen>
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', false);
       GameSettings.resumeBattleArena = false;
+      GameSettings.showRecoveredBattleGameOver = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not start BATTLE: ${error.message ?? error.code}')),
