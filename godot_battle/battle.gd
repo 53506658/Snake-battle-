@@ -31,6 +31,7 @@ var movement_joystick_direction := Vector3.ZERO
 var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
 var turbo_joystick_active := false
+var flight_vertical_input := 0.0
 var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
 var flight_state: DragonFlightState = DragonFlightState.FLYING
@@ -1687,9 +1688,12 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home + clamped_displacement
             knob_border.position = home + clamped_displacement
+            # The stick controls 3D flight: horizontal travel steers,
+            # while vertical travel climbs (up) or descends (down).
+            flight_vertical_input = clampf(-displacement.y / maxf(1.0, travel_distance), -1.0, 1.0)
             var heading := Vector3.ZERO
             if distance > travel_distance * 0.05:
-                # Up on screen maps to forward (-Z); both pads can steer together.
+                # Up on screen remains forward (-Z) for horizontal steering.
                 var angle := atan2(displacement.y, displacement.x)
                 heading = Vector3(cos(angle), 0.0, sin(angle)).normalized()
             if bool(control["turbo"]):
@@ -1707,6 +1711,7 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home
             knob_border.position = home
+            flight_vertical_input = 0.0
             if bool(control["turbo"]):
                 turbo_joystick_active = false
                 turbo_joystick_direction = Vector3.ZERO
@@ -1887,7 +1892,11 @@ func _update_player(delta: float) -> void:
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
-            player.position.y = move_toward(player.position.y, _flight_height_at(player.position.x, player.position.z), delta * 4.0)
+            # Do not force the dragon back to one fixed flight level.
+            # The joystick's vertical axis gives continuous climb/descent.
+            player.position.y += flight_vertical_input * 9.0 * delta
+            var terrain_y := _terrain_height(player.position.x, player.position.z)
+            player.position.y = clampf(player.position.y, terrain_y + 2.5, terrain_y + 32.0)
         DragonFlightState.DESCENDING:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             # Descend continuously to the terrain; only snap the final few centimetres.
@@ -2058,7 +2067,12 @@ func _check_enemy_combat() -> void:
             lives -= 1
             extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
-            _respawn_player()
+            # Take damage in place; a collision must never teleport the player
+            # or reset the flight path/control state.
+            var escape_direction := player.global_position - root.global_position
+            escape_direction.y = 0.0
+            if escape_direction.length_squared() > 0.001:
+                player.position += escape_direction.normalized() * 2.2
         else:
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
             lives = 0
