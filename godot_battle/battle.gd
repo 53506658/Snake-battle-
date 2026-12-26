@@ -111,7 +111,9 @@ func _show_loading_screen() -> CanvasLayer:
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    # Fill the entire mobile viewport; centered mode left empty bars on
+    # wide and tall device aspect ratios.
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
     layer.add_child(background)
     return layer
