@@ -900,6 +900,56 @@ func _animate_procedural_wings(delta: float) -> void:
         var flap_rotation := Quaternion(Vector3.RIGHT, flap * side)
         wing_skeleton.set_bone_pose_rotation(bone_index, base_rotation * flap_rotation)
 
+func _collect_dragon_leg_bones(visual: Node3D) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    if visual == null:
+        return result
+    var skeleton_nodes := visual.find_children("*", "Skeleton3D", true, false)
+    if skeleton_nodes.is_empty():
+        return result
+    var skeleton := skeleton_nodes[0] as Skeleton3D
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        var is_leg := bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh") or bone_name.contains("limb") or bone_name.contains("paw")
+        if not is_leg:
+            continue
+        var is_left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.ends_with(".l")
+        var is_right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.ends_with(".r")
+        var side := -1.0 if is_left else 1.0 if is_right else (-1.0 if bone_index % 2 == 0 else 1.0)
+        result.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side, "hind": bone_name.contains("hind") or bone_name.contains("back") or bone_name.contains("rear")})
+    return result
+
+func _animate_enemy_ground_motion(enemy: Dictionary, delta: float, move_speed: float) -> void:
+    var bones: Array = enemy.get("leg_bones", [])
+    var animation_player := enemy.get("animation_player") as AnimationPlayer
+    var walk_clip := String(enemy.get("ground_walk_clip", ""))
+    if not walk_clip.is_empty() and is_instance_valid(animation_player):
+        if animation_player.current_animation != walk_clip or not animation_player.is_playing():
+            var animation := animation_player.get_animation(walk_clip)
+            if animation != null:
+                animation.loop_mode = Animation.LOOP_LINEAR
+            animation_player.play(walk_clip)
+        animation_player.speed_scale = clampf(move_speed / 4.4, 0.65, 1.5)
+        return
+    if is_instance_valid(animation_player) and animation_player.is_playing():
+        animation_player.stop()
+    if bones.is_empty():
+        return
+    var phase := fposmod(float(enemy.get("ground_phase", 0.0)) + delta * move_speed * 1.35, TAU)
+    enemy["ground_phase"] = phase
+    var blend := 1.0 - exp(-12.0 * delta)
+    for leg in bones:
+        var skeleton := leg["skeleton"] as Skeleton3D
+        if not is_instance_valid(skeleton):
+            continue
+        var index := int(leg["index"])
+        var side := float(leg["side"])
+        var phase_offset := (0.0 if side < 0.0 else PI) + (PI if bool(leg["hind"]) else 0.0)
+        var stride := sin(phase + phase_offset)
+        var base: Quaternion = leg["base"]
+        var target := base * Quaternion(Vector3.RIGHT, stride * 0.42)
+        skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, blend))
+
 func _animate_enemy_procedural_wings(enemy: Dictionary, delta: float) -> void:
     if bool(enemy.get("has_flight_animation", false)):
         return
@@ -934,6 +984,14 @@ func _build_enemies() -> void:
         var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
         var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
         var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
+        var enemy_leg_bones := _collect_dragon_leg_bones(visual)
+        var enemy_walk_clip := ""
+        if is_instance_valid(enemy_animation_player):
+            for clip in enemy_animation_player.get_animation_list():
+                var clip_name := String(clip).to_lower()
+                if clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("locomotion"):
+                    enemy_walk_clip = String(clip)
+                    break
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
@@ -945,6 +1003,9 @@ func _build_enemies() -> void:
             "airborne": airborne,
             "flight_mode": "flying" if airborne else "grounded",
             "animation_player": enemy_animation_player,
+            "leg_bones": enemy_leg_bones,
+            "ground_walk_clip": enemy_walk_clip,
+            "ground_phase": rng.randf_range(0.0, TAU),
             "base_altitude": root.position.y,
             "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
@@ -1903,7 +1964,7 @@ func _update_landing_pose(delta: float) -> void:
     var procedural_walk := flight_state == DragonFlightState.GROUNDED and player_ground_clip.is_empty()
     if procedural_walk:
         var gait_rate := clampf(GROUND_DRAGON_SPEED / 7.2, 0.65, 1.8)
-        player_ground_phase = fposmod(player_ground_phase + delta * TAU * 1.55 * gait_rate, TAU)
+        player_ground_phase = fposmod(player_ground_phase + delta * GROUND_DRAGON_SPEED * 1.35 * gait_rate, TAU)
     for leg in player_leg_bones:
         var skeleton := leg["skeleton"] as Skeleton3D
         if not is_instance_valid(skeleton):
@@ -2180,9 +2241,14 @@ func _update_enemies(delta: float) -> void:
         elif flight_mode == "grounded":
             root.rotation.x = lerp_angle(root.rotation.x, 0.0, minf(1.0, delta * 5.0))
         var visual: Node3D = enemy["visual"]
+        if flight_mode == "grounded":
+            _animate_enemy_ground_motion(enemy, delta, move_speed)
+        elif is_instance_valid(enemy.get("animation_player") as AnimationPlayer):
+            (enemy["animation_player"] as AnimationPlayer).speed_scale = 1.0
         if is_instance_valid(visual):
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
+            visual.position.y = 0.035 + sin(float(enemy.get("ground_phase", 0.0)) * 2.0) * 0.018 if flight_mode == "grounded" else 0.0
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
         var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else Vector3.ZERO
         var facing_direction := -root.global_transform.basis.z.normalized()
@@ -2250,6 +2316,14 @@ func _spawn_enemy() -> void:
     var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
+    var enemy_leg_bones := _collect_dragon_leg_bones(visual)
+    var enemy_walk_clip := ""
+    if is_instance_valid(enemy_animation_player):
+        for clip in enemy_animation_player.get_animation_list():
+            var clip_name := String(clip).to_lower()
+            if clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("locomotion"):
+                enemy_walk_clip = String(clip)
+                break
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
@@ -2261,6 +2335,9 @@ func _spawn_enemy() -> void:
         "airborne": airborne,
         "flight_mode": "flying" if airborne else "grounded",
         "animation_player": enemy_animation_player,
+        "leg_bones": enemy_leg_bones,
+        "ground_walk_clip": enemy_walk_clip,
+        "ground_phase": rng.randf_range(0.0, TAU),
         "base_altitude": root.position.y,
         "flight_offset": 0.0,
             "flight_target_altitude": root.position.y,
