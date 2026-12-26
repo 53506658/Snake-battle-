@@ -1644,7 +1644,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         attacker["size"] = attacker_size
         attacker["segments"] = range(attacker_size)
         # Do not mutate the enemies array while _update_enemies is iterating it.
-        get_tree().create_timer(0.86).timeout.connect(func():
+        get_tree().create_timer(0.82).timeout.connect(func():
             _remove_roasted_enemy_and_respawn(target_root)
         )
         break
