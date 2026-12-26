@@ -2054,9 +2054,13 @@ func _update_player(delta: float) -> void:
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
     if flight_state != DragonFlightState.GROUNDED and flight_state != DragonFlightState.TAKING_OFF:
-        if flight_descent_input > 0.12:
+        # Resolve simultaneous climb/descent touches as one vertical command.
+        # This lets the player reverse a descent immediately without releasing
+        # the descent joystick first.
+        var vertical_command := flight_vertical_input - flight_descent_input
+        if vertical_command < -0.12:
             flight_state = DragonFlightState.DESCENDING
-        elif flight_state == DragonFlightState.DESCENDING:
+        else:
             flight_state = DragonFlightState.FLYING
     if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
         flight_state = DragonFlightState.TAKING_OFF
@@ -2084,27 +2088,19 @@ func _update_player(delta: float) -> void:
     player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
-        DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
-            # The left circle climbs; the right circle controls descent.
-            player.position.y += (flight_vertical_input - flight_descent_input) * 9.0 * delta
-            var terrain_y := _terrain_height(player.position.x, player.position.z)
-            player.position.y = maxf(player.position.y, terrain_y + 0.12)
-            if player.position.y <= terrain_y + 0.13:
-                player.position.y = terrain_y
-                flight_state = DragonFlightState.GROUNDED
-                _play_player_motion_clip(player_ground_clip)
-                print("[DRAGON_FLIGHT] Ground contact; right circle walking controls active.")
-        DragonFlightState.DESCENDING:
+        DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED, DragonFlightState.DESCENDING:
+            # Both joysticks contribute to one vertical velocity. Opposing
+            # input cancels out; upward input can immediately reverse descent.
+            var vertical_command := flight_vertical_input - flight_descent_input
             player_ground_height = _terrain_height(player.position.x, player.position.z)
-            player.position.y = maxf(
-                player.position.y - flight_descent_input * 9.0 * delta,
-                player_ground_height
-            )
-            if player.position.y <= player_ground_height + 0.06:
+            player.position.y += vertical_command * 9.0 * delta
+            if player.position.y <= player_ground_height + 0.12:
                 player.position.y = player_ground_height
                 flight_state = DragonFlightState.GROUNDED
                 _play_player_motion_clip(player_ground_clip)
                 print("[DRAGON_FLIGHT] Landed; right circle walking controls active.")
+            else:
+                player.position.y = maxf(player.position.y, player_ground_height + 0.12)
         DragonFlightState.GROUNDED:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = player_ground_height
@@ -2264,7 +2260,8 @@ func _update_enemies(delta: float) -> void:
         else:
             root.position.y = enemy_ground
         enemy["flight_mode"] = flight_mode
-        enemy["airborne"] = airborne
+        # Store the state after this frame's takeoff/landing transition.
+        enemy["airborne"] = flight_mode != "grounded"
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
