@@ -657,19 +657,9 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, FLIGHT_ALTITUDE + 0.48, float(i) * 0.12))
-    if player_dragon_visual != null:
-        # Keep the animated head and wings from the imported dragon, but replace
-        # its rigid, root-rotating body segments with a body that follows the
-        # player's world-space movement trail.
-        var body_color := _get_dragon_body_color(player_dragon_visual)
-        _hide_embedded_dragon_body(player_dragon_visual)
-        player_body_mesh = _create_dragon_body_mesh(body_color)
-        _update_dragon_body(
-            player_body_mesh,
-            player_path,
-            float(player_segments.size() + 2) * SEGMENT_SPACING,
-            0.46
-        )
+    # Keep the dragon's authored body meshes visible. The extra procedural
+    # tube previously rendered beneath the model as a detached green line.
+    # player_path remains active for movement history and save/restore.
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -1898,8 +1888,7 @@ func _update_player(delta: float) -> void:
     var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
-    if player_body_mesh != null:
-        _update_dragon_body(player_body_mesh, player_path, body_length, 0.46)
+    # The imported dragon body follows its animated model; no detached trail mesh is drawn.
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
