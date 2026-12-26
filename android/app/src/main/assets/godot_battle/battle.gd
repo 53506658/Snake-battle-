@@ -31,6 +31,8 @@ var movement_joystick_direction := Vector3.ZERO
 var turbo_joystick_direction := Vector3.ZERO
 var movement_joystick_active := false
 var turbo_joystick_active := false
+var flight_vertical_input := 0.0
+var flight_descent_input := 0.0
 var joystick_controls: Array[Dictionary] = []
 var turbo_active := false
 var flight_state: DragonFlightState = DragonFlightState.FLYING
@@ -40,10 +42,15 @@ var player_leg_bones: Array[Dictionary] = []
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
 var player_ground_clip := ""
+var player_ground_phase := 0.0
 var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
 var hud_label: Label
+var minimap_panel: Panel
+var minimap_player_marker: Panel
+var minimap_enemy_markers: Array[Panel] = []
+var minimap_food_markers: Array[Panel] = []
 var camera: Camera3D
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
@@ -108,48 +115,61 @@ func _show_loading_screen() -> CanvasLayer:
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    background.texture = load(_background_file_for_id(selected_background_id)) as Texture2D
+    # Fill the entire mobile viewport; centered mode left empty bars on
+    # wide and tall device aspect ratios.
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
     layer.add_child(background)
     return layer
 
 func _create_terrain_texture() -> Texture2D:
-    var noise := FastNoiseLite.new()
-    noise.seed = rng.randi()
-    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-    noise.frequency = 0.055
-    var base_color := Color(0.30, 0.43, 0.25)
-    # Battle ground colors follow only the seven Battle world packs.
+    # Multi-scale biome texture: broad ground regions, medium soil/stone
+    # variation and fine grain. Each arena keeps a distinct natural palette.
+    var broad := FastNoiseLite.new()
+    broad.seed = rng.randi()
+    broad.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    broad.frequency = 0.014
+    var medium := FastNoiseLite.new()
+    medium.seed = rng.randi()
+    medium.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    medium.frequency = 0.052
+    var detail := FastNoiseLite.new()
+    detail.seed = rng.randi()
+    detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    detail.frequency = 0.19
+
+    var palette: Array[Color] = []
     match selected_world_id:
         "tropical_forest":
-            base_color = Color(0.30, 0.43, 0.25)
+            palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
         "farm_village":
-            base_color = Color(0.48, 0.40, 0.28)
+            palette = [Color(0.39, 0.27, 0.16), Color(0.54, 0.39, 0.23), Color(0.34, 0.31, 0.21), Color(0.62, 0.51, 0.34), Color(0.30, 0.39, 0.22), Color(0.47, 0.42, 0.29)]
         "snowy_mountains":
-            base_color = Color(0.72, 0.77, 0.81)
+            palette = [Color(0.72, 0.79, 0.86), Color(0.88, 0.91, 0.94), Color(0.56, 0.64, 0.72), Color(0.78, 0.84, 0.89), Color(0.43, 0.51, 0.60), Color(0.93, 0.94, 0.92)]
         "river_waterfall":
-            base_color = Color(0.28, 0.48, 0.52)
+            palette = [Color(0.19, 0.32, 0.29), Color(0.31, 0.42, 0.34), Color(0.24, 0.39, 0.47), Color(0.43, 0.46, 0.31), Color(0.35, 0.48, 0.43), Color(0.49, 0.42, 0.30)]
         "bridges_dam":
-            base_color = Color(0.43, 0.43, 0.39)
+            palette = [Color(0.28, 0.31, 0.31), Color(0.43, 0.42, 0.38), Color(0.34, 0.39, 0.40), Color(0.53, 0.49, 0.41), Color(0.25, 0.34, 0.32), Color(0.45, 0.46, 0.44)]
         "railway_tunnel":
-            base_color = Color(0.40, 0.36, 0.29)
+            palette = [Color(0.23, 0.22, 0.19), Color(0.38, 0.31, 0.23), Color(0.29, 0.33, 0.31), Color(0.48, 0.40, 0.30), Color(0.34, 0.29, 0.24), Color(0.43, 0.42, 0.36)]
         "brazilian_wetlands":
-            base_color = Color(0.39, 0.44, 0.30)
+            palette = [Color(0.19, 0.29, 0.20), Color(0.34, 0.38, 0.24), Color(0.22, 0.37, 0.35), Color(0.48, 0.43, 0.28), Color(0.31, 0.43, 0.31), Color(0.43, 0.38, 0.26)]
         _:
-            base_color = Color(0.30, 0.43, 0.25)
-    var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
-    for y in range(128):
-        for x in range(128):
-            var sample := noise.get_noise_2d(float(x), float(y))
-            var grain := clampf(0.88 + sample * 0.26, 0.66, 1.12)
-            terrain_image.set_pixel(x, y, Color(
-                clampf(base_color.r * grain, 0.0, 1.0),
-                clampf(base_color.g * grain, 0.0, 1.0),
-                clampf(base_color.b * grain, 0.0, 1.0),
-                1.0
-            ))
-    return ImageTexture.create_from_image(terrain_image)
+            palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
 
+    var terrain_image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+    for y in range(256):
+        for x in range(256):
+            var patch := broad.get_noise_2d(float(x), float(y))
+            var mid := medium.get_noise_2d(float(x), float(y))
+            var fine := detail.get_noise_2d(float(x), float(y))
+            var blend := clampf((patch * 0.72 + mid * 0.28 + 1.0) * 0.5, 0.0, 0.999)
+            var scaled := blend * float(palette.size() - 1)
+            var palette_index := mini(int(scaled), palette.size() - 2)
+            var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
+            color *= clampf(0.97 + mid * 0.055 + fine * 0.075, 0.84, 1.08)
+            terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
+    return ImageTexture.create_from_image(terrain_image)
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
     var key := (model_name + " " + surface_name).to_lower()
     if "trunk" in key or "bark" in key or "wood" in key or "stem" in key or "log" in key:
@@ -203,16 +223,35 @@ func _build_world() -> void:
     floor.position.y = 0.0
     add_child(floor)
     _build_nature_world()
-    # Add background-specific 3D scenery to the live arena, not just the loading image.
-    _build_3d_environment_props()
+    # Each world now uses only its own authored GLB scenery. Do not overlay
+    # the old generic tree/rock/crystal field: it flattened every biome into
+    # the same repetitive color and silhouette.
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
     sun.light_energy = 1.05
-    if selected_world_id == "railway_tunnel":
-        sun.light_energy = 0.92
-    elif selected_world_id == "snowy_mountains":
-        sun.light_energy = 1.48
+    match selected_world_id:
+        "tropical_forest":
+            sun.light_color = Color(1.0, 0.94, 0.82)
+            sun.light_energy = 1.02
+        "farm_village":
+            sun.light_color = Color(1.0, 0.86, 0.68)
+            sun.light_energy = 1.08
+        "snowy_mountains":
+            sun.light_color = Color(0.78, 0.87, 1.0)
+            sun.light_energy = 1.32
+        "river_waterfall":
+            sun.light_color = Color(0.78, 0.91, 1.0)
+            sun.light_energy = 1.05
+        "bridges_dam":
+            sun.light_color = Color(0.91, 0.94, 0.96)
+            sun.light_energy = 0.98
+        "railway_tunnel":
+            sun.light_color = Color(0.78, 0.80, 0.84)
+            sun.light_energy = 0.78
+        "brazilian_wetlands":
+            sun.light_color = Color(1.0, 0.91, 0.72)
+            sun.light_energy = 1.04
     sun.shadow_enabled = true
     add_child(sun)
 
@@ -284,9 +323,25 @@ func _build_world() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_energy = 0.72
     environment.fog_enabled = true
-    # Keep distant scenery readable; dense green fog previously hid the arena.
-    environment.fog_density = 0.00008
-    environment.fog_sky_affect = 0.04
+    # Atmospheric depth is biome-specific; keep nearby dragons and scenery clear.
+    match selected_world_id:
+        "tropical_forest":
+            environment.fog_density = 0.000075
+        "farm_village":
+            environment.fog_density = 0.000035
+        "snowy_mountains":
+            environment.fog_density = 0.000065
+        "river_waterfall":
+            environment.fog_density = 0.000095
+        "bridges_dam":
+            environment.fog_density = 0.000045
+        "railway_tunnel":
+            environment.fog_density = 0.00012
+        "brazilian_wetlands":
+            environment.fog_density = 0.00011
+        _:
+            environment.fog_density = 0.000075
+    environment.fog_sky_affect = 0.035
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
@@ -356,6 +411,8 @@ func _add_multimesh_props(mesh: Mesh, material: Material, transforms: Array[Tran
 func _build_3d_environment_props() -> void:
     var trunks: Array[Transform3D] = []
     var crowns: Array[Transform3D] = []
+    var crowns_light: Array[Transform3D] = []
+    var crowns_dark: Array[Transform3D] = []
     var rocks: Array[Transform3D] = []
     var structures: Array[Transform3D] = []
     var trunk_mesh := CylinderMesh.new()
@@ -382,8 +439,14 @@ func _build_3d_environment_props() -> void:
     trunk_material.albedo_color = Color(0.24, 0.12, 0.055)
     trunk_material.roughness = 1.0
     var crown_material := StandardMaterial3D.new()
-    crown_material.albedo_color = Color(0.10, 0.32, 0.12)
+    crown_material.albedo_color = Color(0.20, 0.39, 0.17)
     crown_material.roughness = 0.92
+    var crown_light_material := StandardMaterial3D.new()
+    crown_light_material.albedo_color = Color(0.39, 0.48, 0.20)
+    crown_light_material.roughness = 0.94
+    var crown_dark_material := StandardMaterial3D.new()
+    crown_dark_material.albedo_color = Color(0.10, 0.25, 0.20)
+    crown_dark_material.roughness = 0.96
     var rock_material := StandardMaterial3D.new()
     rock_material.albedo_color = Color(0.34, 0.37, 0.36)
     rock_material.roughness = 1.0
@@ -400,7 +463,7 @@ func _build_3d_environment_props() -> void:
 
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
-    var prop_count := 210
+    var prop_count := 64
     for i in range(prop_count):
         var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
@@ -412,7 +475,14 @@ func _build_3d_environment_props() -> void:
         if forest_theme:
             var trunk_height := rng.randf_range(0.82, 1.2)
             trunks.append(Transform3D(Basis().scaled(Vector3.ONE * trunk_height), position + Vector3.UP * 1.35))
-            crowns.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6)))
+            var crown_transform := Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6))
+            match i % 3:
+                0:
+                    crowns.append(crown_transform)
+                1:
+                    crowns_light.append(crown_transform)
+                _:
+                    crowns_dark.append(crown_transform)
         elif crystal_theme:
             var height_scale := rng.randf_range(0.65, 1.5)
             structures.append(Transform3D(Basis().scaled(Vector3.ONE * height_scale), position + Vector3.UP * 1.6))
@@ -425,6 +495,8 @@ func _build_3d_environment_props() -> void:
     if forest_theme:
         _add_multimesh_props(trunk_mesh, trunk_material, trunks, "ForestTreeTrunks")
         _add_multimesh_props(crown_mesh, crown_material, crowns, "ForestTreeCanopies")
+        _add_multimesh_props(crown_mesh, crown_light_material, crowns_light, "ForestTreeCanopiesSunlit")
+        _add_multimesh_props(crown_mesh, crown_dark_material, crowns_dark, "ForestTreeCanopiesDeepShade")
     elif crystal_theme:
         _add_multimesh_props(crystal_mesh, crystal_material, structures, "CrystalRockFormations")
     else:
@@ -538,7 +610,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 105.0) if rng.randf() < 0.86 else rng.randf_range(105.0, WORLD_SIZE * 0.60)
+        var radius := rng.randf_range(min_radius, 78.0) if rng.randf() < 0.86 else rng.randf_range(78.0, WORLD_SIZE * 0.60)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -643,10 +715,9 @@ func _build_player() -> void:
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
         _cache_player_motion_clips()
         _collect_player_leg_bones()
-    if player_dragon_visual != null and selected_dragon_id == "wyvern":
-        # Only the starter Wyvern receives the Emerald tint. Purchased dragon
-        # packs retain their authored colors, independent of Snake skin selection.
-        _apply_skin_tint_recursive(player_dragon_visual)
+    if player_dragon_visual != null:
+        # Preserve authored textures; only color untextured white surfaces by dragon species.
+        _repair_untextured_dragon_materials(player_dragon_visual, _player_dragon_model_for_id(selected_dragon_id))
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -656,19 +727,9 @@ func _build_player() -> void:
     player_path.clear()
     for i in range(180):
         player_path.append(Vector3(0, FLIGHT_ALTITUDE + 0.48, float(i) * 0.12))
-    if player_dragon_visual != null:
-        # Keep the animated head and wings from the imported dragon, but replace
-        # its rigid, root-rotating body segments with a body that follows the
-        # player's world-space movement trail.
-        var body_color := _get_dragon_body_color(player_dragon_visual)
-        _hide_embedded_dragon_body(player_dragon_visual)
-        player_body_mesh = _create_dragon_body_mesh(body_color)
-        _update_dragon_body(
-            player_body_mesh,
-            player_path,
-            float(player_segments.size() + 2) * SEGMENT_SPACING,
-            0.46
-        )
+    # Keep the dragon's authored body meshes visible. The extra procedural
+    # tube previously rendered beneath the model as a detached green line.
+    # player_path remains active for movement history and save/restore.
 
 func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: float) -> Node3D:
     var packed := load(model_path) as PackedScene
@@ -685,6 +746,51 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     visual.rotation.y = PI
     parent.add_child(visual)
     return visual
+
+func _dragon_palette_color(model_path: String) -> Color:
+    var key := model_path.to_lower()
+    if "fire" in key:
+        return Color(0.72, 0.16, 0.09)
+    if "ice" in key:
+        return Color(0.28, 0.66, 0.86)
+    if "forest" in key:
+        return Color(0.35, 0.48, 0.19)
+    if "wyvern" in key:
+        return Color(0.48, 0.29, 0.58)
+    if "sea" in key:
+        return Color(0.10, 0.48, 0.58)
+    if "shadow" in key:
+        return Color(0.25, 0.22, 0.34)
+    if "bone" in key:
+        return Color(0.72, 0.61, 0.43)
+    if "eastern" in key or "hydra" in key:
+        return Color(0.72, 0.34, 0.12)
+    if "saddled" in key:
+        return Color(0.48, 0.30, 0.18)
+    if "hatchling" in key:
+        return Color(0.82, 0.56, 0.20)
+    return Color(0.48, 0.31, 0.24)
+
+func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void:
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                var source := mesh_instance.get_active_material(surface_index)
+                var standard := source as StandardMaterial3D
+                var needs_palette := source == null
+                if standard != null:
+                    var color := standard.albedo_color
+                    needs_palette = standard.albedo_texture == null and color.r > 0.88 and color.g > 0.88 and color.b > 0.88
+                if needs_palette:
+                    var material := StandardMaterial3D.new()
+                    if standard != null:
+                        material = standard.duplicate() as StandardMaterial3D
+                    material.albedo_color = _dragon_palette_color(model_path)
+                    material.roughness = 0.72
+                    mesh_instance.set_surface_override_material(surface_index, material)
+    for child in node.get_children():
+        _repair_untextured_dragon_materials(child, model_path)
 
 func _apply_skin_tint_recursive(node: Node) -> void:
     # Tint every mesh, including a mesh used as the imported scene root.
@@ -732,7 +838,7 @@ func _player_dragon_model_for_id(dragon_id: String) -> String:
     }
     return "res://godot_battle/assets/external/dragons/" + str(models.get(dragon_id, models["wyvern"]))
 
-func _play_dragon_animation(visual: Node3D) -> bool:
+func _play_dragon_animation(visual: Node3D, allow_flight: bool = true) -> bool:
     var animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
     var is_player_visual := visual.get_parent() == player
     var player_has_flight_clip := false
@@ -742,7 +848,7 @@ func _play_dragon_animation(visual: Node3D) -> bool:
         # so the wings keep flapping for the entire match.
         for clip in clips:
             var lower_name := String(clip).to_lower()
-            if lower_name.contains("fly") or lower_name.contains("flight"):
+            if allow_flight and (lower_name.contains("fly") or lower_name.contains("flight")):
                 var flight_animation := animation_player.get_animation(clip)
                 if flight_animation != null:
                     flight_animation.loop_mode = Animation.LOOP_LINEAR
@@ -832,6 +938,56 @@ func _animate_procedural_wings(delta: float) -> void:
         var flap_rotation := Quaternion(Vector3.RIGHT, flap * side)
         wing_skeleton.set_bone_pose_rotation(bone_index, base_rotation * flap_rotation)
 
+func _collect_dragon_leg_bones(visual: Node3D) -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    if visual == null:
+        return result
+    var skeleton_nodes := visual.find_children("*", "Skeleton3D", true, false)
+    if skeleton_nodes.is_empty():
+        return result
+    var skeleton := skeleton_nodes[0] as Skeleton3D
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        var is_leg := bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh") or bone_name.contains("limb") or bone_name.contains("paw")
+        if not is_leg:
+            continue
+        var is_left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.ends_with(".l")
+        var is_right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.ends_with(".r")
+        var side := -1.0 if is_left else 1.0 if is_right else (-1.0 if bone_index % 2 == 0 else 1.0)
+        result.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side, "hind": bone_name.contains("hind") or bone_name.contains("back") or bone_name.contains("rear")})
+    return result
+
+func _animate_enemy_ground_motion(enemy: Dictionary, delta: float, move_speed: float) -> void:
+    var bones: Array = enemy.get("leg_bones", [])
+    var animation_player := enemy.get("animation_player") as AnimationPlayer
+    var walk_clip := String(enemy.get("ground_walk_clip", ""))
+    if not walk_clip.is_empty() and is_instance_valid(animation_player):
+        if animation_player.current_animation != walk_clip or not animation_player.is_playing():
+            var animation := animation_player.get_animation(walk_clip)
+            if animation != null:
+                animation.loop_mode = Animation.LOOP_LINEAR
+            animation_player.play(walk_clip)
+        animation_player.speed_scale = clampf(move_speed / 4.4, 0.65, 1.5)
+        return
+    if is_instance_valid(animation_player) and animation_player.is_playing():
+        animation_player.stop()
+    if bones.is_empty():
+        return
+    var phase := fposmod(float(enemy.get("ground_phase", 0.0)) + delta * move_speed * 1.35, TAU)
+    enemy["ground_phase"] = phase
+    var blend := 1.0 - exp(-12.0 * delta)
+    for leg in bones:
+        var skeleton := leg["skeleton"] as Skeleton3D
+        if not is_instance_valid(skeleton):
+            continue
+        var index := int(leg["index"])
+        var side := float(leg["side"])
+        var phase_offset := (0.0 if side < 0.0 else PI) + (PI if bool(leg["hind"]) else 0.0)
+        var stride := sin(phase + phase_offset)
+        var base: Quaternion = leg["base"]
+        var target := base * Quaternion(Vector3.RIGHT, stride * 0.42)
+        skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, blend))
+
 func _animate_enemy_procedural_wings(enemy: Dictionary, delta: float) -> void:
     if bool(enemy.get("has_flight_animation", false)):
         return
@@ -859,23 +1015,44 @@ func _build_enemies() -> void:
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
-        root.position = _random_enemy_spawn_position()
+        var airborne := (i % 2) == 1
+        root.position = _random_enemy_spawn_position(airborne)
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
-        var has_flight_clip := visual != null and _play_dragon_animation(visual)
+        if visual != null:
+            # Give untextured/white enemy surfaces their species palette while
+            # preserving authored albedo textures and painted material details.
+            _repair_untextured_dragon_materials(visual, model_path)
+        var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
         var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+        var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
+        var enemy_leg_bones := _collect_dragon_leg_bones(visual)
+        var enemy_walk_clip := ""
+        if is_instance_valid(enemy_animation_player):
+            for clip in enemy_animation_player.get_animation_list():
+                var clip_name := String(clip).to_lower()
+                if clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("locomotion"):
+                    enemy_walk_clip = String(clip)
+                    break
         if visual == null:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
             fallback.position.y = 0.65
             root.add_child(fallback)
         var count := 5 + i % 4
-        var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-        var airborne := root.position.y > enemy_ground_y + 2.0
         enemies.append({
             "root": root,
             "visual": visual,
             "airborne": airborne,
+            "flight_mode": "flying" if airborne else "grounded",
+            "animation_player": enemy_animation_player,
+            "leg_bones": enemy_leg_bones,
+            "ground_walk_clip": enemy_walk_clip,
+            "ground_phase": rng.randf_range(0.0, TAU),
             "base_altitude": root.position.y,
+            "flight_offset": 0.0,
+            "flight_target_altitude": root.position.y,
+            "pursuit_altitude_offset": rng.randf_range(-1.8, 1.8),
+            "flight_change_timer": rng.randf_range(0.5, 2.0),
             "wing_skeleton": wing_data["skeleton"],
             "wing_bones": wing_data["bones"],
             "wing_phase": rng.randf_range(0.0, TAU),
@@ -985,7 +1162,7 @@ func _random_world_position() -> Vector3:
     var z := rng.randf_range(-WORLD_SIZE * 0.76, WORLD_SIZE * 0.76)
     return Vector3(x, _terrain_height(x, z) + 0.18, z)
 
-func _random_enemy_spawn_position() -> Vector3:
+func _random_enemy_spawn_position(airborne: bool) -> Vector3:
     # Spawn opponents around the player, not at arbitrary coordinates across
     # the enormous arena. This keeps them in the active camera area and spreads
     # them across the full screen instead of clustering along its lower edge.
@@ -998,8 +1175,10 @@ func _random_enemy_spawn_position() -> Vector3:
     candidate.x = wrapf(candidate.x, -WORLD_SIZE, WORLD_SIZE)
     candidate.z = wrapf(candidate.z, -WORLD_SIZE, WORLD_SIZE)
     var ground_y := _terrain_height(candidate.x, candidate.z)
-    # A balanced mix of airborne hunters and ground hunters in every wave.
-    candidate.y = ground_y + (rng.randf_range(4.5, 8.0) if rng.randf() < 0.48 else 0.0)
+    if airborne:
+        candidate.y = center.y
+    else:
+        candidate.y = ground_y
     return candidate
 
 func _build_hud() -> void:
@@ -1014,28 +1193,123 @@ func _build_hud() -> void:
     hud_label.add_theme_font_size_override("font_size", 23)
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
+    _build_minimap(panel)
     _make_joystick(panel, false)
     _make_joystick(panel, true)
     _make_flame_button(panel)
-    # Flight controls remain beside their corresponding movement circles.
-    _make_flight_mode_button(
-        panel,
-        "TakeOffButton",
-        "↑\nTAKE OFF",
-        true,
-        Color(0.10, 0.40, 0.25, 0.96),
-        Color(0.62, 0.96, 0.70, 0.95),
-        Color(0.18, 0.62, 0.34, 1.0)
-    )
-    _make_flight_mode_button(
-        panel,
-        "LandButton",
-        "↓\nLAND",
-        false,
-        Color(0.08, 0.34, 0.62, 0.96),
-        Color(0.58, 0.82, 1.0, 0.95),
-        Color(0.12, 0.50, 0.86, 1.0)
-    )
+
+
+func _create_minimap_marker(color: Color, marker_size: float) -> Panel:
+    var marker := Panel.new()
+    marker.custom_minimum_size = Vector2(marker_size, marker_size)
+    marker.size = Vector2(marker_size, marker_size)
+    marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.set_corner_radius_all(roundi(marker_size * 0.5))
+    style.border_color = Color(0.035, 0.045, 0.055, 0.98)
+    style.set_border_width_all(1.5)
+    marker.add_theme_stylebox_override("panel", style)
+    return marker
+
+func _build_minimap(parent: Control) -> void:
+    # Battle-only radar: green is always the player, red is always an enemy.
+    minimap_panel = Panel.new()
+    minimap_panel.name = "BattleMinimap"
+    minimap_panel.anchor_left = 1.0
+    minimap_panel.anchor_right = 1.0
+    minimap_panel.anchor_top = 0.0
+    minimap_panel.anchor_bottom = 0.0
+    minimap_panel.offset_left = -164.0
+    minimap_panel.offset_right = -16.0
+    minimap_panel.offset_top = 18.0
+    minimap_panel.offset_bottom = 166.0
+    minimap_panel.custom_minimum_size = Vector2(148.0, 148.0)
+    minimap_panel.clip_contents = true
+    minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var background := StyleBoxFlat.new()
+    background.bg_color = Color(0.025, 0.045, 0.055, 0.84)
+    background.border_color = Color(0.72, 0.79, 0.78, 0.9)
+    background.set_border_width_all(2)
+    background.set_corner_radius_all(9)
+    minimap_panel.add_theme_stylebox_override("panel", background)
+    parent.add_child(minimap_panel)
+
+    # A subtle center cross makes the radar readable without changing marker colors.
+    var center_h := ColorRect.new()
+    center_h.color = Color(0.55, 0.66, 0.64, 0.20)
+    center_h.position = Vector2(10.0, 73.0)
+    center_h.size = Vector2(128.0, 1.0)
+    center_h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    minimap_panel.add_child(center_h)
+    var center_v := ColorRect.new()
+    center_v.color = Color(0.55, 0.66, 0.64, 0.20)
+    center_v.position = Vector2(73.0, 10.0)
+    center_v.size = Vector2(1.0, 128.0)
+    center_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    minimap_panel.add_child(center_v)
+
+    minimap_player_marker = _create_minimap_marker(Color(0.10, 1.0, 0.22), 12.0)
+    minimap_player_marker.name = "PlayerMarker"
+    minimap_player_marker.z_index = 5
+    minimap_panel.add_child(minimap_player_marker)
+    _update_minimap()
+
+func _update_minimap() -> void:
+    if not is_instance_valid(minimap_panel) or not is_instance_valid(player):
+        return
+    var map_size := minimap_panel.size
+    if map_size.x <= 0.0 or map_size.y <= 0.0:
+        map_size = Vector2(148.0, 148.0)
+    var usable := map_size - Vector2(18.0, 18.0)
+    var player_x := 9.0 + (wrapf(player.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+    var player_z := 9.0 + (wrapf(player.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+    minimap_player_marker.position = Vector2(player_x, player_z) - minimap_player_marker.size * 0.5
+
+    if minimap_enemy_markers.size() != enemies.size():
+        for old_marker in minimap_enemy_markers:
+            if is_instance_valid(old_marker):
+                old_marker.queue_free()
+        minimap_enemy_markers.clear()
+        for i in range(enemies.size()):
+            var marker := _create_minimap_marker(Color(1.0, 0.12, 0.10), 9.0)
+            marker.name = "EnemyMarker_%d" % i
+            marker.z_index = 4
+            minimap_panel.add_child(marker)
+            minimap_enemy_markers.append(marker)
+
+    for i in range(enemies.size()):
+        var enemy_root := enemies[i].get("root") as Node3D
+        if not is_instance_valid(enemy_root):
+            minimap_enemy_markers[i].visible = false
+            continue
+        var enemy_x := 9.0 + (wrapf(enemy_root.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+        var enemy_z := 9.0 + (wrapf(enemy_root.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+        minimap_enemy_markers[i].visible = true
+        minimap_enemy_markers[i].position = Vector2(enemy_x, enemy_z) - minimap_enemy_markers[i].size * 0.5
+
+    # Food pickups are shown as small white dots and follow respawns/pickups.
+    if minimap_food_markers.size() != foods.size():
+        for old_marker in minimap_food_markers:
+            if is_instance_valid(old_marker):
+                old_marker.queue_free()
+        minimap_food_markers.clear()
+        for i in range(foods.size()):
+            var marker := _create_minimap_marker(Color(1.0, 1.0, 1.0), 6.0)
+            marker.name = "FoodMarker_%d" % i
+            marker.z_index = 3
+            minimap_panel.add_child(marker)
+            minimap_food_markers.append(marker)
+
+    for i in range(foods.size()):
+        var food := foods[i]
+        if not is_instance_valid(food):
+            minimap_food_markers[i].visible = false
+            continue
+        var food_x := 9.0 + (wrapf(food.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
+        var food_z := 9.0 + (wrapf(food.global_position.z, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.y
+        minimap_food_markers[i].visible = true
+        minimap_food_markers[i].position = Vector2(food_x, food_z) - minimap_food_markers[i].size * 0.5
 
 func _make_flame_button(parent: Control) -> void:
     var ui_scale := _joystick_ui_scale()
@@ -1073,67 +1347,6 @@ func _make_flame_button(parent: Control) -> void:
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
-
-func _make_flight_mode_button(
-    parent: Control,
-    button_name: String,
-    button_text: String,
-    beside_left_circle: bool,
-    background_color: Color,
-    border_color: Color,
-    pressed_color: Color
-) -> void:
-    # Match the FIRE button's 68-unit circular footprint exactly.
-    var ui_scale := _joystick_ui_scale()
-    var pad_size := 120.0 * ui_scale
-    var button_size := 68.0 * ui_scale
-    var margin := 25.0 * ui_scale
-    var bottom_margin := 30.0 * ui_scale
-    var side_gap := 12.0 * ui_scale
-
-    var button := Button.new()
-    button.name = button_name
-    button.text = button_text
-    button.custom_minimum_size = Vector2(button_size, button_size)
-    button.anchor_top = 1.0
-    button.anchor_bottom = 1.0
-    if beside_left_circle:
-        button.anchor_left = 0.0
-        button.anchor_right = 0.0
-        button.offset_left = margin + pad_size + side_gap
-        button.offset_right = button.offset_left + button_size
-    else:
-        button.anchor_left = 1.0
-        button.anchor_right = 1.0
-        button.offset_right = -margin - pad_size - side_gap
-        button.offset_left = button.offset_right - button_size
-    button.offset_top = -bottom_margin - pad_size + (pad_size - button_size) * 0.5
-    button.offset_bottom = button.offset_top + button_size
-    button.add_theme_font_size_override("font_size", roundi(11.0 * ui_scale))
-    button.focus_mode = Control.FOCUS_NONE
-
-    var normal := StyleBoxFlat.new()
-    normal.bg_color = background_color
-    normal.border_color = border_color
-    normal.set_border_width_all(2.0 * ui_scale)
-    normal.set_corner_radius_all(button_size * 0.5)
-    normal.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-    normal.shadow_size = roundi(8.0 * ui_scale)
-    button.add_theme_stylebox_override("normal", normal)
-    button.add_theme_stylebox_override("hover", normal)
-
-    var pressed := StyleBoxFlat.new()
-    pressed.bg_color = pressed_color
-    pressed.border_color = border_color
-    pressed.set_border_width_all(2.0 * ui_scale)
-    pressed.set_corner_radius_all(button_size * 0.5)
-    button.add_theme_stylebox_override("pressed", pressed)
-
-    parent.add_child(button)
-    if button_name == "LandButton":
-        button.pressed.connect(_on_land_pressed)
-    elif button_name == "TakeOffButton":
-        button.pressed.connect(_on_takeoff_pressed)
 
 func _get_dragon_body_color(node: Node) -> Color:
     var stack: Array[Node] = [node]
@@ -1283,6 +1496,36 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     particles.emitting = true
     return particles
 
+func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3) -> Vector3:
+    # Dragon GLBs use different skeleton naming. Prefer an authored snout/mouth
+    # node, then the head node, instead of emitting from the body/root origin.
+    if is_instance_valid(visual):
+        var candidates: Array[Node] = []
+        _collect_dragon_mouth_candidates(visual, candidates)
+        var best: Node3D = null
+        var best_score := -1
+        for candidate in candidates:
+            if not candidate is Node3D:
+                continue
+            var key := String(candidate.name).to_lower()
+            var score := 0
+            if key.contains("mouth") or key.contains("snout") or key.contains("muzzle"):
+                score = 3
+            elif key.contains("jaw") or key.contains("head"):
+                score = 2
+            if score > best_score:
+                best = candidate as Node3D
+                best_score = score
+        if best != null:
+            return best.global_position + forward * 0.28
+    # Fallback for dragon models without named head/snout nodes.
+    return root.global_position + Vector3.UP * 1.45 + forward * 0.72
+
+func _collect_dragon_mouth_candidates(node: Node, output: Array[Node]) -> void:
+    output.append(node)
+    for child in node.get_children():
+        _collect_dragon_mouth_candidates(child, output)
+
 func _spawn_fire_breath() -> void:
     if player == null:
         return
@@ -1292,7 +1535,7 @@ func _spawn_fire_breath() -> void:
         forward = Vector3(direction.x, 0.0, direction.z).normalized()
     if forward.length_squared() < 0.001:
         forward = Vector3.FORWARD
-    var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var origin := _dragon_mouth_world_position(player, player_dragon_visual, forward)
     var flame := Node3D.new()
     flame.name = "DragonFireBreath"
     add_child(flame)
@@ -1345,6 +1588,19 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     var attacker_root: Node3D = attacker["root"]
     if not is_instance_valid(attacker_root) or not is_instance_valid(target_root):
         return
+    # Dragon fire follows the same strength rule as direct combat.
+    var attacker_size := int(attacker.get("size", 0))
+    if target_is_player:
+        if attacker_size <= player_segments.size():
+            return
+    else:
+        var target_size := -1
+        for candidate in enemies:
+            if candidate.get("root") == target_root:
+                target_size = int(candidate.get("size", 0))
+                break
+        if target_size < 0 or attacker_size <= target_size:
+            return
     # Keep the visible breath level and forward-facing, even when the target is at another altitude.
     var target_offset := target_root.global_position - attacker_root.global_position
     var forward := Vector3(target_offset.x, 0.0, target_offset.z).normalized()
@@ -1353,7 +1609,8 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         forward = Vector3(attacker_direction.x, 0.0, attacker_direction.z).normalized()
     if forward.length_squared() < 0.001:
         forward = Vector3.FORWARD
-    var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var attacker_visual := attacker.get("visual") as Node3D
+    var origin := _dragon_mouth_world_position(attacker_root, attacker_visual, forward)
     var flame := Node3D.new()
     flame.name = "EnemyDragonFireBreath"
     add_child(flame)
@@ -1371,7 +1628,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
             extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
-            _respawn_player()
+            # Damage no longer teleports the player to a random location.
         else:
             lives = 0
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
@@ -1441,6 +1698,10 @@ func _fire_flame() -> void:
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
         if bool(enemy["roasted"]):
+            continue
+        # The player's flame only defeats smaller dragons; larger/equal
+        # opponents must be beaten through growth and direct combat.
+        if int(enemy["size"]) >= player_segments.size():
             continue
         var root: Node3D = enemy["root"]
         var offset := root.global_position - player.global_position
@@ -1603,6 +1864,10 @@ func _input(event: InputEvent) -> void:
         moved = true
     else:
         return
+
+    # Only consume the event when one of our joystick pads owns this pointer.
+    # Otherwise Godot's GUI phase must receive it (notably the FIRE Button).
+    var joystick_consumed_event := false
     for control_index in range(joystick_controls.size()):
         var control: Dictionary = joystick_controls[control_index]
         var pad: Control = control["pad"]
@@ -1613,6 +1878,7 @@ func _input(event: InputEvent) -> void:
             control["active_touch"] = active_touch
         if active_touch != touch_index:
             continue
+        joystick_consumed_event = true
         if pressed or moved:
             var center := Vector2(pad.size.x * 0.5, pad.size.y * 0.5)
             var displacement := local_position - center
@@ -1627,15 +1893,25 @@ func _input(event: InputEvent) -> void:
             var knob_border: Control = control["knob_border"]
             knob.position = home + clamped_displacement
             knob_border.position = home + clamped_displacement
+            # Left circle steers in the air and climbs when pushed upward.
+            # Right circle descends in the air; on the ground it steers walking.
+            var vertical_axis := clampf(-displacement.y / maxf(1.0, travel_distance), -1.0, 1.0)
+            if bool(control["turbo"]):
+                flight_vertical_input = maxf(0.0, vertical_axis)
+            else:
+                flight_descent_input = maxf(0.0, -vertical_axis)
             var heading := Vector3.ZERO
             if distance > travel_distance * 0.05:
-                # Up on screen maps to forward (-Z); both pads can steer together.
+                # Up on screen remains forward (-Z) for horizontal steering.
                 var angle := atan2(displacement.y, displacement.x)
                 heading = Vector3(cos(angle), 0.0, sin(angle)).normalized()
             if bool(control["turbo"]):
                 turbo_joystick_direction = heading
                 turbo_joystick_active = heading.length_squared() > 0.0
                 turbo_active = turbo_joystick_active
+                if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
+                    flight_state = DragonFlightState.TAKING_OFF
+                    print("[DRAGON_FLIGHT] Left circle initiated takeoff.")
             else:
                 movement_joystick_direction = heading
                 movement_joystick_active = heading.length_squared() > 0.0
@@ -1648,6 +1924,10 @@ func _input(event: InputEvent) -> void:
             knob.position = home
             knob_border.position = home
             if bool(control["turbo"]):
+                flight_vertical_input = 0.0
+            else:
+                flight_descent_input = 0.0
+            if bool(control["turbo"]):
                 turbo_joystick_active = false
                 turbo_joystick_direction = Vector3.ZERO
                 turbo_active = false
@@ -1656,16 +1936,20 @@ func _input(event: InputEvent) -> void:
                 movement_joystick_direction = Vector3.ZERO
             _refresh_combined_joystick_direction()
         joystick_controls[control_index] = control
+
+    if joystick_consumed_event:
         get_viewport().set_input_as_handled()
 
 func _refresh_combined_joystick_direction() -> void:
-    var combined := Vector3.ZERO
-    if movement_joystick_active:
-        combined += movement_joystick_direction
-    if turbo_joystick_active:
-        combined += turbo_joystick_direction
-    if combined.length_squared() > 0.001:
-        desired_direction = combined.normalized()
+    # In flight the left circle steers; on the ground the right circle walks.
+    var selected_direction := Vector3.ZERO
+    if flight_state == DragonFlightState.GROUNDED:
+        if movement_joystick_active:
+            selected_direction = movement_joystick_direction
+    elif turbo_joystick_active:
+        selected_direction = turbo_joystick_direction
+    if selected_direction.length_squared() > 0.001:
+        desired_direction = selected_direction.normalized()
 
 func _has_forward_joystick_input() -> bool:
     var forward_axis := Vector3(0.0, 0.0, -1.0)
@@ -1674,26 +1958,30 @@ func _has_forward_joystick_input() -> bool:
         or (turbo_joystick_active and turbo_joystick_direction.dot(forward_axis) > 0.62)
     )
 
-func _on_land_pressed() -> void:
-    if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.TAKING_OFF:
-        flight_state = DragonFlightState.LANDING_ARMED
-        print("[DRAGON_FLIGHT] Landing armed; move either joystick forward to dive.")
-
-func _on_takeoff_pressed() -> void:
-    if flight_state == DragonFlightState.GROUNDED or flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.LANDING_ARMED:
-        flight_state = DragonFlightState.TAKING_OFF
-        print("[DRAGON_FLIGHT] Takeoff requested; landing cancelled.")
-
 func _cache_player_motion_clips() -> void:
     if not is_instance_valid(player_animation_player):
         return
+    var best_ground_score := -1
     for clip in player_animation_player.get_animation_list():
         var clip_name := String(clip).to_lower()
         if player_flight_clip.is_empty() and (clip_name.contains("fly") or clip_name.contains("flight")):
             player_flight_clip = String(clip)
-        if player_ground_clip.is_empty() and (clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("idle")):
-            player_ground_clip = String(clip)
+        # Never treat an idle/breath clip as a walking cycle. Prefer authored
+        # walk/run locomotion and use the procedural gait when the model lacks it.
+        var ground_score := 0
+        if clip_name.contains("walk"):
+            ground_score = 3
+        elif clip_name.contains("run"):
+            ground_score = 2
+        elif clip_name.contains("locomotion") or clip_name.contains("move"):
+            ground_score = 1
+        if ground_score > best_ground_score:
+            best_ground_score = ground_score
+            player_ground_clip = String(clip) if ground_score > 0 else ""
     _play_player_motion_clip(player_flight_clip)
+    print("[DRAGON_GROUND] flight_clip=", player_flight_clip,
+        " walk_clip=", player_ground_clip,
+        " procedural_gait=", player_ground_clip.is_empty())
 
 func _play_player_motion_clip(clip_name: String) -> void:
     if not is_instance_valid(player_animation_player) or clip_name.is_empty():
@@ -1715,20 +2003,31 @@ func _collect_player_leg_bones() -> void:
     var skeleton := skeleton_nodes[0] as Skeleton3D
     for bone_index in range(skeleton.get_bone_count()):
         var bone_name := skeleton.get_bone_name(bone_index).to_lower()
-        if bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh"):
-            player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": -1.0 if bone_name.contains("left") or bone_name.ends_with("_l") else 1.0})
+        var is_leg := bone_name.contains("leg") or bone_name.contains("foot") or bone_name.contains("ankle") or bone_name.contains("thigh") or bone_name.contains("limb") or bone_name.contains("paw")
+        if is_leg:
+            var is_left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.ends_with(".l")
+            var is_right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.ends_with(".r")
+            var side := -1.0 if is_left else 1.0 if is_right else (-1.0 if bone_index % 2 == 0 else 1.0)
+            player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side})
     print("[DRAGON_LANDING] Leg pose bones detected: ", player_leg_bones.size())
 
 func _update_landing_pose(delta: float) -> void:
     if player_leg_bones.is_empty():
         return
-    var blend := 1.0 - exp(-7.0 * delta)
+    var blend := 1.0 - exp(-10.0 * delta)
     var extend := 0.0
     if flight_state == DragonFlightState.DESCENDING:
         var ground_y := _terrain_height(player.position.x, player.position.z)
         extend = clampf(1.0 - (player.position.y - ground_y) / 3.2, 0.0, 1.0)
     elif flight_state == DragonFlightState.GROUNDED:
         extend = 1.0
+
+    # An authored walk clip owns the skeleton while grounded. Otherwise animate
+    # each detected leg in alternating diagonal pairs, driven by actual travel.
+    var procedural_walk := flight_state == DragonFlightState.GROUNDED and player_ground_clip.is_empty()
+    if procedural_walk:
+        var gait_rate := clampf(GROUND_DRAGON_SPEED / 7.2, 0.65, 1.8)
+        player_ground_phase = fposmod(player_ground_phase + delta * GROUND_DRAGON_SPEED * 1.35 * gait_rate, TAU)
     for leg in player_leg_bones:
         var skeleton := leg["skeleton"] as Skeleton3D
         if not is_instance_valid(skeleton):
@@ -1736,7 +2035,20 @@ func _update_landing_pose(delta: float) -> void:
         var index := int(leg["index"])
         var base: Quaternion = leg["base"]
         var side := float(leg["side"])
-        var target := base * Quaternion(Vector3.RIGHT, -0.62 * extend * side)
+        var target := base
+        if flight_state == DragonFlightState.DESCENDING:
+            target = base * Quaternion(Vector3.RIGHT, -0.62 * extend * side)
+        elif flight_state == DragonFlightState.GROUNDED:
+            if procedural_walk:
+                var bone_name := skeleton.get_bone_name(index).to_lower()
+                var phase_offset := 0.0 if side < 0.0 else PI
+                if bone_name.contains("hind") or bone_name.contains("back") or bone_name.contains("rear"):
+                    phase_offset += PI
+                var stride := sin(player_ground_phase + phase_offset)
+                var amplitude := 0.48 if (bone_name.contains("leg") or bone_name.contains("thigh")) else 0.30
+                target = base * Quaternion(Vector3.RIGHT, stride * amplitude)
+            else:
+                target = base * Quaternion(Vector3.RIGHT, -0.12 * side)
         skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, blend))
 
 func _process(delta: float) -> void:
@@ -1756,26 +2068,37 @@ func _process(delta: float) -> void:
         return
     _update_camera(delta)
     _update_hud()
+    _update_minimap()
 
 func _update_player(delta: float) -> void:
     var keyboard := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
     if keyboard.length() > 0.08:
         desired_direction = Vector3(keyboard.x, 0, keyboard.y).normalized()
-    var input_active := movement_joystick_active or turbo_joystick_active or keyboard.length() > 0.08
-    # Either joystick can independently request the forward dive. Do not let
-    # an opposing direction on the other stick cancel the landing command.
-    var forward_input := desired_direction.dot(Vector3(0.0, 0.0, -1.0))
-    var joystick_forward_input := _has_forward_joystick_input()
-    if flight_state == DragonFlightState.LANDING_ARMED and input_active and (forward_input > 0.62 or joystick_forward_input):
-        flight_state = DragonFlightState.DESCENDING
-        print("[DRAGON_FLIGHT] Forward input; falcon-style dive started.")
-
-    if is_instance_valid(player_animation_player) and has_flight_animation:
-        if flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
-            player_animation_player.speed_scale = 1.75
-        elif flight_state == DragonFlightState.GROUNDED:
-            player_animation_player.speed_scale = 0.65
+    if flight_state != DragonFlightState.GROUNDED and flight_state != DragonFlightState.TAKING_OFF:
+        # Resolve simultaneous climb/descent touches as one vertical command.
+        # This lets the player reverse a descent immediately without releasing
+        # the descent joystick first.
+        var vertical_command := flight_vertical_input - flight_descent_input
+        if vertical_command < -0.12:
+            flight_state = DragonFlightState.DESCENDING
         else:
+            flight_state = DragonFlightState.FLYING
+    if flight_state == DragonFlightState.GROUNDED and turbo_joystick_active and flight_vertical_input > 0.18:
+        flight_state = DragonFlightState.TAKING_OFF
+    _refresh_combined_joystick_direction()
+
+    if is_instance_valid(player_animation_player):
+        if flight_state == DragonFlightState.GROUNDED:
+            if not player_ground_clip.is_empty():
+                _play_player_motion_clip(player_ground_clip)
+                player_animation_player.speed_scale = 1.0
+            elif not player_flight_clip.is_empty():
+                # Do not leave a flight cycle running against the procedural gait.
+                player_animation_player.stop()
+        elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
+            player_animation_player.speed_scale = 1.75
+        else:
+            _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
     var steering_blend := 1.0 - exp(-12.0 * delta)
     direction = direction.slerp(desired_direction, steering_blend).normalized()
@@ -1786,20 +2109,19 @@ func _update_player(delta: float) -> void:
     player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
-        DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED:
-            player.position.y = move_toward(player.position.y, _flight_height_at(player.position.x, player.position.z), delta * 4.0)
-        DragonFlightState.DESCENDING:
+        DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED, DragonFlightState.DESCENDING:
+            # Both joysticks contribute to one vertical velocity. Opposing
+            # input cancels out; upward input can immediately reverse descent.
+            var vertical_command := flight_vertical_input - flight_descent_input
             player_ground_height = _terrain_height(player.position.x, player.position.z)
-            # Descend continuously to the terrain; only snap the final few centimetres.
-            player.position.y = maxf(
-                move_toward(player.position.y, player_ground_height, delta * 2.65),
-                player_ground_height
-            )
-            if player.position.y <= player_ground_height + 0.06:
+            player.position.y += vertical_command * 9.0 * delta
+            if player.position.y <= player_ground_height + 0.12:
                 player.position.y = player_ground_height
                 flight_state = DragonFlightState.GROUNDED
                 _play_player_motion_clip(player_ground_clip)
-                print("[DRAGON_FLIGHT] Ground contact; walking controls active.")
+                print("[DRAGON_FLIGHT] Landed; right circle walking controls active.")
+            else:
+                player.position.y = maxf(player.position.y, player_ground_height + 0.12)
         DragonFlightState.GROUNDED:
             player_ground_height = _terrain_height(player.position.x, player.position.z)
             player.position.y = player_ground_height
@@ -1836,6 +2158,8 @@ func _update_player(delta: float) -> void:
         var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
+        if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
+            pitch += clampf((flight_vertical_input - flight_descent_input) * 0.30, -0.30, 0.30)
         if flight_state == DragonFlightState.DESCENDING:
             var ground_y := _terrain_height(player.position.x, player.position.z)
             var progress := clampf(1.0 - (player.position.y - ground_y) / FLIGHT_ALTITUDE, 0.0, 1.0)
@@ -1857,8 +2181,22 @@ func _update_player(delta: float) -> void:
     var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
-    if player_body_mesh != null:
-        _update_dragon_body(player_body_mesh, player_path, body_length, 0.46)
+    # The imported dragon body follows its animated model; no detached trail mesh is drawn.
+
+func _set_enemy_motion(enemy: Dictionary, flying: bool) -> void:
+    var animation_player := enemy.get("animation_player") as AnimationPlayer
+    if not is_instance_valid(animation_player):
+        return
+    var clips := animation_player.get_animation_list()
+    var wanted := ["fly", "flight"] if flying else ["walk", "run", "move", "locomotion", "idle"]
+    for motion in wanted:
+        for clip in clips:
+            if String(clip).to_lower().contains(motion):
+                var animation := animation_player.get_animation(clip)
+                if animation != null:
+                    animation.loop_mode = Animation.LOOP_LINEAR
+                animation_player.play(clip)
+                return
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size() - 1, -1, -1):
@@ -1884,24 +2222,67 @@ func _update_enemies(delta: float) -> void:
                 target_is_player = false
         var to_target := target_root.global_position - root.global_position
         var bot_direction: Vector3 = enemy["direction"]
-        var airborne := bool(enemy.get("airborne", false))
+        var flight_mode := String(enemy.get("flight_mode", "flying" if bool(enemy.get("airborne", false)) else "grounded"))
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
-            bot_direction = to_target.normalized()
-        elif rng.randf() < 0.012:
+            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()
+        elif rng.randf() < 0.018:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
-        if not airborne:
-            bot_direction.y = 0.0
+        bot_direction.y = 0.0
         bot_direction = bot_direction.normalized()
         enemy["direction"] = bot_direction
-        root.position += bot_direction * (5.0 if airborne else 4.0) * delta
-        if airborne:
-            var desired_altitude := _terrain_height(root.position.x, root.position.z) + 5.8
-            if target_is_player and flight_state != DragonFlightState.GROUNDED:
-                desired_altitude = player.position.y + 0.5
-            root.position.y = move_toward(root.position.y, desired_altitude, delta * 2.2)
-            root.position.y += sin(float(enemy.get("wing_phase", 0.0))) * delta * 0.25
+        var enemy_ground := _terrain_height(root.position.x, root.position.z)
+        enemy["flight_change_timer"] = float(enemy.get("flight_change_timer", 0.0)) - delta
+        if flight_mode == "grounded" and float(enemy["flight_change_timer"]) <= 0.0:
+            flight_mode = "taking_off"
+            enemy["airborne"] = true
+            enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(7.0, 22.0)
+            enemy["flight_change_timer"] = rng.randf_range(5.0, 10.0)
+            _set_enemy_motion(enemy, true)
+        elif flight_mode == "flying" and float(enemy["flight_change_timer"]) <= 0.0:
+            if rng.randf() < 0.48:
+                flight_mode = "landing"
+                enemy["flight_target_altitude"] = enemy_ground
+            else:
+                enemy["flight_target_altitude"] = enemy_ground + rng.randf_range(5.0, 25.0)
+            enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
+        var airborne := flight_mode != "grounded"
+        var move_speed := 5.6 if airborne else 4.4
+        root.position += bot_direction * move_speed * delta
+        enemy_ground = _terrain_height(root.position.x, root.position.z)
+        var flight_target := float(enemy.get("flight_target_altitude", enemy_ground))
+        if flight_mode == "taking_off":
+            var takeoff_target := maxf(flight_target, enemy_ground + 7.0)
+            if nearest_distance < 32.0:
+                takeoff_target = maxf(enemy_ground + 4.0, target_root.global_position.y + float(enemy.get("pursuit_altitude_offset", 0.0)))
+            root.position.y = move_toward(root.position.y, takeoff_target, delta * 5.0)
+            if root.position.y >= takeoff_target - 0.15:
+                flight_mode = "flying"
+                enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
+        elif flight_mode == "landing":
+            root.position.y = move_toward(root.position.y, enemy_ground, delta * 5.5)
+            if root.position.y <= enemy_ground + 0.08:
+                root.position.y = enemy_ground
+                flight_mode = "grounded"
+                enemy["airborne"] = false
+                enemy["flight_change_timer"] = rng.randf_range(3.0, 7.0)
+                _set_enemy_motion(enemy, false)
+        elif flight_mode == "flying":
+            # Follow the selected target vertically instead of staying in a random altitude band.
+            if nearest_distance < 32.0:
+                var pursuit_offset := float(enemy.get("pursuit_altitude_offset", 0.0))
+                flight_target = maxf(enemy_ground + 3.0, target_root.global_position.y + pursuit_offset)
+                enemy["flight_target_altitude"] = flight_target
+            else:
+                flight_target = maxf(flight_target, enemy_ground + 3.0)
+                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
+                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
+                    enemy["flight_target_altitude"] = flight_target
+            root.position.y = move_toward(root.position.y, flight_target, delta * 5.0)
         else:
-            root.position.y = _terrain_height(root.position.x, root.position.z)
+            root.position.y = enemy_ground
+        enemy["flight_mode"] = flight_mode
+        # Store the state after this frame's takeoff/landing transition.
+        enemy["airborne"] = flight_mode != "grounded"
         # Enemies use the same open-world wrap instead of turning at a wall.
         if root.position.x > WORLD_SIZE:
             root.position.x -= WORLD_SIZE * 2.0
@@ -1913,14 +2294,25 @@ func _update_enemies(delta: float) -> void:
             root.position.z += WORLD_SIZE * 2.0
         var target_yaw := atan2(-bot_direction.x, -bot_direction.z)
         root.rotation.y = lerp_angle(root.rotation.y, target_yaw, minf(1.0, delta * 7.0))
+        if flight_mode != "grounded" and nearest_distance < 32.0:
+            var horizontal_distance := Vector2(to_target.x, to_target.z).length()
+            var target_pitch := atan2(to_target.y, maxf(horizontal_distance, 0.05))
+            root.rotation.x = lerp_angle(root.rotation.x, target_pitch, minf(1.0, delta * 4.5))
+        elif flight_mode == "grounded":
+            root.rotation.x = lerp_angle(root.rotation.x, 0.0, minf(1.0, delta * 5.0))
         var visual: Node3D = enemy["visual"]
+        if flight_mode == "grounded":
+            _animate_enemy_ground_motion(enemy, delta, move_speed)
+        elif is_instance_valid(enemy.get("animation_player") as AnimationPlayer):
+            (enemy["animation_player"] as AnimationPlayer).speed_scale = 1.0
         if is_instance_valid(visual):
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
+            visual.position.y = 0.035 + sin(float(enemy.get("ground_phase", 0.0)) * 2.0) * 0.018 if flight_mode == "grounded" else 0.0
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
-        var horizontal_attack := Vector3(to_target.x, 0.0, to_target.z).normalized()
-        var horizontal_facing := Vector3(bot_direction.x, 0.0, bot_direction.z).normalized()
-        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and horizontal_facing.dot(horizontal_attack) > 0.45:
+        var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else Vector3.ZERO
+        var facing_direction := -root.global_transform.basis.z.normalized()
+        if nearest_distance <= FLAME_RANGE and enemy["fire_cooldown"] <= 0.0 and facing_direction.dot(attack_direction) > 0.35:
             enemy["fire_cooldown"] = FLAME_COOLDOWN + rng.randf_range(0.2, 1.0)
             _enemy_breathe_fire(enemy, target_root, target_is_player)
             if game_over:
@@ -1946,7 +2338,8 @@ func _check_enemy_combat() -> void:
         if player.global_position.distance_to(root.global_position) > 3.2:
             continue
         var enemy_size: int = enemy["size"]
-        if player_segments.size() >= enemy_size:
+        # Only a strictly larger dragon can consume its opponent.
+        if player_segments.size() > enemy_size:
             root.queue_free()
             _play_battle_sfx(ENEMY_HIT_AUDIO, -4.0, rng.randf_range(0.88, 1.08))
             score += enemy_size * (7 if enemy["roasted"] else 5)
@@ -1959,7 +2352,12 @@ func _check_enemy_combat() -> void:
             lives -= 1
             extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
-            _respawn_player()
+            # Take damage in place; a collision must never teleport the player
+            # or reset the flight path/control state.
+            var escape_direction := player.global_position - root.global_position
+            escape_direction.y = 0.0
+            if escape_direction.length_squared() > 0.001:
+                player.position += escape_direction.normalized() * 2.2
         else:
             _play_battle_sfx(GAME_OVER_AUDIO, -2.0, 0.85)
             lives = 0
@@ -1970,23 +2368,42 @@ func _spawn_enemy() -> void:
     var root := Node3D.new()
     root.name = "EnemyDragon"
     add_child(root)
-    root.position = _random_enemy_spawn_position()
+    var airborne := rng.randf() < 0.5
+    root.position = _random_enemy_spawn_position(airborne)
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
-    var has_flight_clip := visual != null and _play_dragon_animation(visual)
+    if visual != null:
+        _repair_untextured_dragon_materials(visual, model_path)
+    var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
+    var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
+    var enemy_leg_bones := _collect_dragon_leg_bones(visual)
+    var enemy_walk_clip := ""
+    if is_instance_valid(enemy_animation_player):
+        for clip in enemy_animation_player.get_animation_list():
+            var clip_name := String(clip).to_lower()
+            if clip_name.contains("walk") or clip_name.contains("run") or clip_name.contains("locomotion"):
+                enemy_walk_clip = String(clip)
+                break
     if visual == null:
         var fallback := _make_sphere(0.62, Color.from_hsv(rng.randf(), 0.78, 0.95))
         fallback.position.y = 0.65
         root.add_child(fallback)
     var count := rng.randi_range(5, 14)
-    var enemy_ground_y := _terrain_height(root.position.x, root.position.z)
-    var airborne := root.position.y > enemy_ground_y + 2.0
     enemies.append({
         "root": root,
         "visual": visual,
         "airborne": airborne,
+        "flight_mode": "flying" if airborne else "grounded",
+        "animation_player": enemy_animation_player,
+        "leg_bones": enemy_leg_bones,
+        "ground_walk_clip": enemy_walk_clip,
+        "ground_phase": rng.randf_range(0.0, TAU),
         "base_altitude": root.position.y,
+        "flight_offset": 0.0,
+            "flight_target_altitude": root.position.y,
+            "pursuit_altitude_offset": rng.randf_range(-1.8, 1.8),
+            "flight_change_timer": rng.randf_range(0.5, 2.0),
         "wing_skeleton": wing_data["skeleton"],
         "wing_bones": wing_data["bones"],
         "wing_phase": rng.randf_range(0.0, TAU),
@@ -2097,13 +2514,22 @@ func _restore_battle_snapshot() -> void:
             if saved_position.distance_to(player.position) <= 58.0:
                 restored_root.position = saved_position
             else:
-                restored_root.position = _random_enemy_spawn_position()
+                restored_root.position = _random_enemy_spawn_position(bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false))))
         if enemy_direction_data.size() >= 3:
             restored_enemy["direction"] = Vector3(float(enemy_direction_data[0]), float(enemy_direction_data[1]), float(enemy_direction_data[2])).normalized()
+        restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false)))
         var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
-        # Position is authoritative: if an old/off-screen enemy was respawned,
-        # do not retain its previous air/ground flag.
-        restored_enemy["airborne"] = restored_root.position.y > restored_ground_y + 2.0
+        if restored_enemy["airborne"]:
+            restored_root.position.y = maxf(restored_root.position.y, restored_ground_y + 5.0)
+            restored_enemy["flight_mode"] = "flying"
+            restored_enemy["flight_target_altitude"] = restored_root.position.y
+            _set_enemy_motion(restored_enemy, true)
+        else:
+            restored_root.position.y = restored_ground_y
+            restored_enemy["flight_mode"] = "grounded"
+            restored_enemy["flight_target_altitude"] = restored_ground_y
+            _set_enemy_motion(restored_enemy, false)
+        restored_enemy["flight_change_timer"] = rng.randf_range(3.0, 7.0)
         restored_enemy["base_altitude"] = restored_root.position.y
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
         restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
@@ -2216,16 +2642,19 @@ func _read_launch_options() -> void:
         elif argument.begins_with("extra_lives="):
             extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
 
-func _background_file_for_id(background_id: String) -> String:
+func _background_file_for_id(world_id: String) -> String:
+    # The Battle loading artwork must match the selected Battle biome, not
+    # the separate Snake Battle background selection.
     var files := {
-        "forest": "1.jpg",
-        "desert": "2.jpg",
-        "city": "3.jpg",
-        "night": "4.jpg",
-        "space": "5.jpg",
-        "ocean": "6.jpg"
+        "tropical_forest": "battle_world_tropical.jpg",
+        "farm_village": "battle_world_village.jpg",
+        "snowy_mountains": "battle_world_snow.jpg",
+        "river_waterfall": "battle_world_river.jpg",
+        "bridges_dam": "battle_world_bridges.jpg",
+        "railway_tunnel": "battle_world_railway.jpg",
+        "brazilian_wetlands": "battle_world_wetlands.jpg"
     }
-    return "res://assets/background/" + str(files.get(background_id, "1.jpg"))
+    return "res://assets/images/" + str(files.get(world_id, "battle_world_tropical.jpg"))
 
 func _start_battle_music() -> void:
     if not battle_sound_enabled:
