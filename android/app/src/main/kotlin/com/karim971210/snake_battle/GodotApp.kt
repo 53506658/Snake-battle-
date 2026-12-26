@@ -74,16 +74,20 @@ class GodotApp : GodotActivity() {
     // PixelCopy confirms that the renderer has produced a real, non-black frame.
     private fun showBattleTransitionBackground() {
         val decor = window.decorView as? ViewGroup ?: return
-        val backgroundFile = when (intent.getStringExtra("battle_background_id") ?: "forest") {
-            "desert" -> "2.jpg"
-            "city" -> "3.jpg"
-            "night" -> "4.jpg"
-            "space" -> "5.jpg"
-            "ocean" -> "6.jpg"
-            else -> "1.jpg"
+        // Battle Arena has seven independent worlds. Do not reuse the six
+        // Snake Battle cosmetic backgrounds for this transition: that caused
+        // the wrong scene to flash before the selected 3D biome appeared.
+        val backgroundFile = when (intent.getStringExtra("battle_world_id") ?: "tropical_forest") {
+            "farm_village" -> "battle_world_village.jpg"
+            "snowy_mountains" -> "battle_world_snow.jpg"
+            "river_waterfall" -> "battle_world_river.jpg"
+            "bridges_dam" -> "battle_world_bridges.jpg"
+            "railway_tunnel" -> "battle_world_railway.jpg"
+            "brazilian_wetlands" -> "battle_world_wetlands.jpg"
+            else -> "battle_world_tropical.jpg"
         }
         try {
-            val bitmap = assets.open("assets/background/$backgroundFile").use {
+            val bitmap = assets.open("assets/images/$backgroundFile").use {
                 android.graphics.BitmapFactory.decodeStream(it)
             } ?: return
             val overlay = ImageView(this).apply {
