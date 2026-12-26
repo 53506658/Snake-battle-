@@ -1280,7 +1280,7 @@ func _update_minimap() -> void:
 
     for i in range(enemies.size()):
         var enemy_root := enemies[i].get("root") as Node3D
-        if not is_instance_valid(enemy_root):
+        if not is_instance_valid(enemy_root) or bool(enemies[i].get("roasted", false)):
             minimap_enemy_markers[i].visible = false
             continue
         var enemy_x := 9.0 + (wrapf(enemy_root.global_position.x, -WORLD_SIZE, WORLD_SIZE) + WORLD_SIZE) / (WORLD_SIZE * 2.0) * usable.x
@@ -1643,9 +1643,20 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         attacker_size += int(target["size"])
         attacker["size"] = attacker_size
         attacker["segments"] = range(attacker_size)
-        enemies.remove_at(index)
-        _spawn_enemy()
+        # Do not mutate the enemies array while _update_enemies is iterating it.
+        get_tree().create_timer(0.86).timeout.connect(func():
+            _remove_roasted_enemy_and_respawn(target_root)
+        )
         break
+
+func _remove_roasted_enemy_and_respawn(target_root: Node3D) -> void:
+    for index in range(enemies.size() - 1, -1, -1):
+        var pending_enemy: Dictionary = enemies[index]
+        if pending_enemy.get("root") == target_root:
+            enemies.remove_at(index)
+            _spawn_enemy()
+            return
+
 func _play_battle_sfx(path: String, volume_db: float = -5.0, pitch: float = 1.0) -> void:
     if not battle_sound_enabled:
         return
@@ -2334,6 +2345,8 @@ func _check_enemy_combat() -> void:
         return
     for i in range(enemies.size() - 1, -1, -1):
         var enemy = enemies[i]
+        if bool(enemy.get("roasted", false)):
+            continue
         var root: Node3D = enemy["root"]
         if player.global_position.distance_to(root.global_position) > 3.2:
             continue
