@@ -1272,6 +1272,36 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     particles.emitting = true
     return particles
 
+func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3) -> Vector3:
+    # Dragon GLBs use different skeleton naming. Prefer an authored snout/mouth
+    # node, then the head node, instead of emitting from the body/root origin.
+    if is_instance_valid(visual):
+        var candidates: Array[Node] = []
+        _collect_dragon_mouth_candidates(visual, candidates)
+        var best: Node3D = null
+        var best_score := -1
+        for candidate in candidates:
+            if not candidate is Node3D:
+                continue
+            var key := String(candidate.name).to_lower()
+            var score := 0
+            if key.contains("mouth") or key.contains("snout") or key.contains("muzzle"):
+                score = 3
+            elif key.contains("jaw") or key.contains("head"):
+                score = 2
+            if score > best_score:
+                best = candidate as Node3D
+                best_score = score
+        if best != null:
+            return best.global_position + forward * 0.28
+    # Fallback for dragon models without named head/snout nodes.
+    return root.global_position + Vector3.UP * 1.45 + forward * 0.72
+
+func _collect_dragon_mouth_candidates(node: Node, output: Array[Node]) -> void:
+    output.append(node)
+    for child in node.get_children():
+        _collect_dragon_mouth_candidates(child, output)
+
 func _spawn_fire_breath() -> void:
     if player == null:
         return
@@ -1281,7 +1311,7 @@ func _spawn_fire_breath() -> void:
         forward = Vector3(direction.x, 0.0, direction.z).normalized()
     if forward.length_squared() < 0.001:
         forward = Vector3.FORWARD
-    var origin := player.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var origin := _dragon_mouth_world_position(player, player_dragon_visual, forward)
     var flame := Node3D.new()
     flame.name = "DragonFireBreath"
     add_child(flame)
@@ -1342,7 +1372,8 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         forward = Vector3(attacker_direction.x, 0.0, attacker_direction.z).normalized()
     if forward.length_squared() < 0.001:
         forward = Vector3.FORWARD
-    var origin := attacker_root.global_position + Vector3.UP * 0.95 + forward * 1.15
+    var attacker_visual := attacker.get("visual") as Node3D
+    var origin := _dragon_mouth_world_position(attacker_root, attacker_visual, forward)
     var flame := Node3D.new()
     flame.name = "EnemyDragonFireBreath"
     add_child(flame)
