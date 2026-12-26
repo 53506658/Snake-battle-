@@ -123,7 +123,8 @@ func _create_terrain_texture() -> Texture2D:
     # Battle ground colors follow only the seven Battle world packs.
     match selected_world_id:
         "tropical_forest":
-            base_color = Color(0.30, 0.43, 0.25)
+            # Earthy forest floor with warm soil tones instead of a flat green field.
+            base_color = Color(0.39, 0.34, 0.25)
         "farm_village":
             base_color = Color(0.48, 0.40, 0.28)
         "snowy_mountains":
@@ -137,16 +138,23 @@ func _create_terrain_texture() -> Texture2D:
         "brazilian_wetlands":
             base_color = Color(0.39, 0.44, 0.30)
         _:
-            base_color = Color(0.30, 0.43, 0.25)
+            base_color = Color(0.39, 0.34, 0.25)
     var terrain_image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
     for y in range(128):
         for x in range(128):
             var sample := noise.get_noise_2d(float(x), float(y))
-            var grain := clampf(0.88 + sample * 0.26, 0.66, 1.12)
+            var grain := clampf(0.88 + sample * 0.34, 0.58, 1.18)
+            var warm_patch := noise.get_noise_2d(float(x) * 0.31 + 71.0, float(y) * 0.31 - 29.0)
+            var color := base_color * grain
+            # Break up green monotony with visible soil, moss and sunlit grass variation.
+            if selected_world_id in ["tropical_forest", "brazilian_wetlands"]:
+                color.r += maxf(0.0, warm_patch) * 0.12
+                color.g += maxf(0.0, -warm_patch) * 0.08
+                color.b += maxf(0.0, warm_patch) * 0.025
             terrain_image.set_pixel(x, y, Color(
-                clampf(base_color.r * grain, 0.0, 1.0),
-                clampf(base_color.g * grain, 0.0, 1.0),
-                clampf(base_color.b * grain, 0.0, 1.0),
+                clampf(color.r, 0.0, 1.0),
+                clampf(color.g, 0.0, 1.0),
+                clampf(color.b, 0.0, 1.0),
                 1.0
             ))
     return ImageTexture.create_from_image(terrain_image)
@@ -357,6 +365,8 @@ func _add_multimesh_props(mesh: Mesh, material: Material, transforms: Array[Tran
 func _build_3d_environment_props() -> void:
     var trunks: Array[Transform3D] = []
     var crowns: Array[Transform3D] = []
+    var crowns_light: Array[Transform3D] = []
+    var crowns_dark: Array[Transform3D] = []
     var rocks: Array[Transform3D] = []
     var structures: Array[Transform3D] = []
     var trunk_mesh := CylinderMesh.new()
@@ -383,8 +393,14 @@ func _build_3d_environment_props() -> void:
     trunk_material.albedo_color = Color(0.24, 0.12, 0.055)
     trunk_material.roughness = 1.0
     var crown_material := StandardMaterial3D.new()
-    crown_material.albedo_color = Color(0.10, 0.32, 0.12)
+    crown_material.albedo_color = Color(0.20, 0.39, 0.17)
     crown_material.roughness = 0.92
+    var crown_light_material := StandardMaterial3D.new()
+    crown_light_material.albedo_color = Color(0.39, 0.48, 0.20)
+    crown_light_material.roughness = 0.94
+    var crown_dark_material := StandardMaterial3D.new()
+    crown_dark_material.albedo_color = Color(0.10, 0.25, 0.20)
+    crown_dark_material.roughness = 0.96
     var rock_material := StandardMaterial3D.new()
     rock_material.albedo_color = Color(0.34, 0.37, 0.36)
     rock_material.roughness = 1.0
@@ -413,7 +429,14 @@ func _build_3d_environment_props() -> void:
         if forest_theme:
             var trunk_height := rng.randf_range(0.82, 1.2)
             trunks.append(Transform3D(Basis().scaled(Vector3.ONE * trunk_height), position + Vector3.UP * 1.35))
-            crowns.append(Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6)))
+            var crown_transform := Transform3D(Basis().scaled(Vector3(rng.randf_range(0.8, 1.25), rng.randf_range(0.85, 1.25), rng.randf_range(0.8, 1.25))), position + Vector3.UP * rng.randf_range(3.0, 3.6))
+            match i % 3:
+                0:
+                    crowns.append(crown_transform)
+                1:
+                    crowns_light.append(crown_transform)
+                _:
+                    crowns_dark.append(crown_transform)
         elif crystal_theme:
             var height_scale := rng.randf_range(0.65, 1.5)
             structures.append(Transform3D(Basis().scaled(Vector3.ONE * height_scale), position + Vector3.UP * 1.6))
@@ -426,6 +449,8 @@ func _build_3d_environment_props() -> void:
     if forest_theme:
         _add_multimesh_props(trunk_mesh, trunk_material, trunks, "ForestTreeTrunks")
         _add_multimesh_props(crown_mesh, crown_material, crowns, "ForestTreeCanopies")
+        _add_multimesh_props(crown_mesh, crown_light_material, crowns_light, "ForestTreeCanopiesSunlit")
+        _add_multimesh_props(crown_mesh, crown_dark_material, crowns_dark, "ForestTreeCanopiesDeepShade")
     elif crystal_theme:
         _add_multimesh_props(crystal_mesh, crystal_material, structures, "CrystalRockFormations")
     else:
@@ -644,10 +669,9 @@ func _build_player() -> void:
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
         _cache_player_motion_clips()
         _collect_player_leg_bones()
-    if player_dragon_visual != null and selected_dragon_id == "wyvern":
-        # Only the starter Wyvern receives the Emerald tint. Purchased dragon
-        # packs retain their authored colors, independent of Snake skin selection.
-        _apply_skin_tint_recursive(player_dragon_visual)
+    if player_dragon_visual != null:
+        # Preserve authored textures; only color untextured white surfaces by dragon species.
+        _repair_untextured_dragon_materials(player_dragon_visual, _player_dragon_model_for_id(selected_dragon_id))
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -676,6 +700,51 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     visual.rotation.y = PI
     parent.add_child(visual)
     return visual
+
+func _dragon_palette_color(model_path: String) -> Color:
+    var key := model_path.to_lower()
+    if "fire" in key:
+        return Color(0.72, 0.16, 0.09)
+    if "ice" in key:
+        return Color(0.28, 0.66, 0.86)
+    if "forest" in key:
+        return Color(0.35, 0.48, 0.19)
+    if "wyvern" in key:
+        return Color(0.48, 0.29, 0.58)
+    if "sea" in key:
+        return Color(0.10, 0.48, 0.58)
+    if "shadow" in key:
+        return Color(0.25, 0.22, 0.34)
+    if "bone" in key:
+        return Color(0.72, 0.61, 0.43)
+    if "eastern" in key or "hydra" in key:
+        return Color(0.72, 0.34, 0.12)
+    if "saddled" in key:
+        return Color(0.48, 0.30, 0.18)
+    if "hatchling" in key:
+        return Color(0.82, 0.56, 0.20)
+    return Color(0.48, 0.31, 0.24)
+
+func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void:
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                var source := mesh_instance.get_active_material(surface_index)
+                var standard := source as StandardMaterial3D
+                var needs_palette := source == null
+                if standard != null:
+                    var color := standard.albedo_color
+                    needs_palette = standard.albedo_texture == null and color.r > 0.88 and color.g > 0.88 and color.b > 0.88
+                if needs_palette:
+                    var material := StandardMaterial3D.new()
+                    if standard != null:
+                        material = standard.duplicate() as StandardMaterial3D
+                    material.albedo_color = _dragon_palette_color(model_path)
+                    material.roughness = 0.72
+                    mesh_instance.set_surface_override_material(surface_index, material)
+    for child in node.get_children():
+        _repair_untextured_dragon_materials(child, model_path)
 
 func _apply_skin_tint_recursive(node: Node) -> void:
     # Tint every mesh, including a mesh used as the imported scene root.
@@ -2003,6 +2072,8 @@ func _spawn_enemy() -> void:
     root.position = _random_enemy_spawn_position()
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
+    if visual != null:
+        _repair_untextured_dragon_materials(visual, model_path)
     var has_flight_clip := visual != null and _play_dragon_animation(visual)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     if visual == null:
