@@ -4072,8 +4072,13 @@ class _BattleScreenState extends State<BattleScreen>
                     const SizedBox(width: 48),
                   ],
                 ),
-                const SizedBox(height: 14),
-                const Spacer(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(0, 14, 0, 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                 const Icon(Icons.local_fire_department,
                     color: Colors.deepOrangeAccent, size: 74),
                 const SizedBox(height: 12),
@@ -4141,7 +4146,10 @@ class _BattleScreenState extends State<BattleScreen>
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white70),
                 ),
-                const Spacer(),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
