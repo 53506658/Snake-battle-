@@ -2203,9 +2203,16 @@ func _restore_battle_snapshot() -> void:
         restored_enemy["airborne"] = bool(saved_enemy_state.get("airborne", restored_enemy.get("airborne", false)))
         var restored_ground_y := _terrain_height(restored_root.position.x, restored_root.position.z)
         if restored_enemy["airborne"]:
-            restored_root.position.y = player.position.y
+            restored_root.position.y = maxf(restored_root.position.y, restored_ground_y + 5.0)
+            restored_enemy["flight_mode"] = "flying"
+            restored_enemy["flight_target_altitude"] = restored_root.position.y
+            _set_enemy_motion(restored_enemy, true)
         else:
             restored_root.position.y = restored_ground_y
+            restored_enemy["flight_mode"] = "grounded"
+            restored_enemy["flight_target_altitude"] = restored_ground_y
+            _set_enemy_motion(restored_enemy, false)
+        restored_enemy["flight_change_timer"] = rng.randf_range(3.0, 7.0)
         restored_enemy["base_altitude"] = restored_root.position.y
         restored_enemy["size"] = int(saved_enemy_state.get("size", restored_enemy["size"]))
         restored_enemy["roasted"] = bool(saved_enemy_state.get("roasted", false))
