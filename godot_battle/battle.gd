@@ -1019,6 +1019,10 @@ func _build_enemies() -> void:
         root.position = _random_enemy_spawn_position(airborne)
         var model_path: String = ENEMY_DRAGON_MODELS[i % ENEMY_DRAGON_MODELS.size()]
         var visual := _create_dragon_visual(root, model_path, 0.76)
+        if visual != null:
+            # Give untextured/white enemy surfaces their species palette while
+            # preserving authored albedo textures and painted material details.
+            _repair_untextured_dragon_materials(visual, model_path)
         var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
         var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
         var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
