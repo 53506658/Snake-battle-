@@ -60,6 +60,9 @@ class GodotApp : GodotActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A normal Godot exit means the match ended. A physical Back press
+        // explicitly changes the result to CANCELED in onBackPressed().
+        setResult(Activity.RESULT_OK)
         // Godot's Battle scene draws the correct selected-world artwork in its
         // own loading CanvasLayer. A second native overlay here used the old
         // Snake cosmetics and covered that image with an unrelated background.
@@ -322,6 +325,12 @@ class GodotApp : GodotActivity() {
         } catch (_: Exception) {
             // The Yandex fallback is not packaged in non-Yandex product flavors.
         }
+    }
+
+    override fun onBackPressed() {
+        // Leaving the arena with the phone Back button is not a defeat.
+        setResult(Activity.RESULT_CANCELED)
+        super.onBackPressed()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
