@@ -1672,21 +1672,30 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           }
         }
 
-        if (_wrappedDistance(snakeA.head, snakeB.body.first) < 25) {
+        // Resolve head-to-body contact across the full opponent body. The
+        // longer snake wins; a shorter enemy must not damage a longer player.
+        if (!snakeA.alive || !snakeB.alive) continue;
+
+        final aHitsB = snakeB.body
+            .take(math.max(0, snakeB.body.length - 4))
+            .any((segment) => _wrappedDistance(headA, segment) < 25);
+        if (aHitsB) {
           if (snakeA.length > snakeB.length + 1) {
             _eatSnake(snakeA, snakeB);
           } else {
-            if (snakeA.isPlayer) _applyDamage();
-            if (snakeB.isPlayer) _applyDamage();
+            _eatSnake(snakeB, snakeA);
           }
+          continue;
         }
 
-        if (_wrappedDistance(snakeB.head, snakeA.body.first) < 25) {
+        final bHitsA = snakeA.body
+            .take(math.max(0, snakeA.body.length - 4))
+            .any((segment) => _wrappedDistance(headB, segment) < 25);
+        if (bHitsA) {
           if (snakeB.length > snakeA.length + 1) {
             _eatSnake(snakeB, snakeA);
           } else {
-            if (snakeA.isPlayer) _applyDamage();
-            if (snakeB.isPlayer) _applyDamage();
+            _eatSnake(snakeA, snakeB);
           }
         }
       }
@@ -1732,20 +1741,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       if (_wrappedDistance(head, player.body[i]) < 15) {
         _applyDamage();
         return false;
-      }
-    }
-
-    // ✅ Less strict collision with enemies (distance 25 instead of 22)
-    for (final enemy in snakes.where((s) => !s.isPlayer && s.alive)) {
-      if (_wrappedDistance(head, _currentHeadPosition(enemy)) < 25) {
-        _applyDamage();
-        return false;
-      }
-      for (final segment in enemy.body) {
-        if (_wrappedDistance(head, segment) < 25) {
-          _applyDamage();
-          return false;
-        }
       }
     }
 
