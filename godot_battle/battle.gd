@@ -385,8 +385,9 @@ func _build_world() -> void:
     add_child(camera)
 
 func _terrain_height(x: float, z: float) -> float:
-    # Periodic, low rolling terrain keeps the wrap seam visually continuous.
-    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 0.20
+    # A gentle but visible rolling profile keeps the wrap seam continuous
+    # without creating steep slopes for grounded dragons or scattered props.
+    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 1.10
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -740,7 +741,7 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3(0.0, _flight_height_at(0.0, 0.0), 0.0)
-    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
+    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 1.50)
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -763,6 +764,9 @@ func _build_player() -> void:
             print("[DRAGON_BODY] continuous body enabled; replaced_parts=", hidden_body_parts)
         else:
             print("[DRAGON_BODY] model has no replaceable body segments; keeping authored body.")
+        # Imported dragon pivots differ between species. Align the visible
+        # mesh bounds to the player root after hidden body pieces are removed.
+        _settle_dragon_visual_on_root(player_dragon_visual, player)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -791,6 +795,36 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     visual.rotation.y = PI
     parent.add_child(visual)
     return visual
+
+func _settle_dragon_visual_on_root(visual: Node3D, root: Node3D) -> void:
+    if not is_instance_valid(visual) or not is_instance_valid(root):
+        return
+    visual.force_update_transform()
+    var lowest_y := INF
+    var stack: Array[Node] = [visual]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if mesh_instance.visible and mesh_instance.mesh != null:
+                mesh_instance.force_update_transform()
+                var bounds := mesh_instance.get_aabb()
+                for corner_index in range(8):
+                    var corner := Vector3(
+                        bounds.position.x + (bounds.size.x if (corner_index & 1) != 0 else 0.0),
+                        bounds.position.y + (bounds.size.y if (corner_index & 2) != 0 else 0.0),
+                        bounds.position.z + (bounds.size.z if (corner_index & 4) != 0 else 0.0)
+                    )
+                    var world_corner := mesh_instance.global_transform * corner
+                    lowest_y = minf(lowest_y, world_corner.y)
+        for child in current.get_children():
+            stack.append(child)
+    if is_finite(lowest_y):
+        # The dragon root represents its ground/flight reference height.
+        # Correct the imported model pivot once at spawn, not every frame.
+        var correction := root.global_position.y - lowest_y
+        visual.position.y += correction
+        print("[DRAGON_GROUND] visual aligned to root; offset=", correction)
 
 func _dragon_palette_color(model_path: String) -> Color:
     var key := model_path.to_lower()
@@ -2330,7 +2364,6 @@ func _update_player(delta: float) -> void:
     _update_player_body_turn(delta, turn_rate)
     previous_direction = direction
     if player_dragon_visual:
-        player_dragon_visual.scale = Vector3.ONE * 1.50
         var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
@@ -2349,7 +2382,8 @@ func _update_player(delta: float) -> void:
             bob = sin(player_motion_time * 8.0) * 0.04
         player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank, 1.0 - exp(-8.0 * delta))
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch, 1.0 - exp(-5.0 * delta))
-        player_dragon_visual.position.y = 0.14 + bob
+        var visual_lift := 0.035 if flight_state == DragonFlightState.GROUNDED else 0.14
+        player_dragon_visual.position.y = visual_lift + bob
 
     _update_landing_pose(delta)
     player_path.push_front(Vector3(player.position.x, player.position.y + 0.48, player.position.z))
@@ -2563,6 +2597,7 @@ func _spawn_enemy() -> void:
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual != null:
         _repair_untextured_dragon_materials(visual, model_path)
+        _settle_dragon_visual_on_root(visual, root)
     var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
