@@ -1298,7 +1298,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   Future<void> _loadBackgroundImage(String asset) async {
     try {
-      final image = await _loadAssetImage(asset, targetSize: 768);
+      final image = await _loadAssetImage(asset, targetSize: 2048);
       if (!mounted) {
         image.dispose();
         return;
@@ -2724,7 +2724,7 @@ class GamePainter extends CustomPainter {
             image,
             sourceRect,
             destination,
-            Paint()..filterQuality = FilterQuality.medium,
+            Paint()..filterQuality = FilterQuality.high,
           );
         }
       }
