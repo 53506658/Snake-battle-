@@ -865,6 +865,19 @@ class GameModeScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _startCampaign(BuildContext context) async {
+    final stage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count);
+    AdService.instance.setGameplayActive(true);
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: stage)),
+      );
+    } finally {
+      AdService.instance.setGameplayActive(false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('CHOOSE GAME MODE'), backgroundColor: Colors.green.shade900),
@@ -884,13 +897,20 @@ class GameModeScreen extends StatelessWidget {
             )),
             const SizedBox(height: 18),
             SizedBox(width: 280, height: 64, child: ElevatedButton.icon(
+              onPressed: () => _startCampaign(context),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('START', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+            )),
+            const SizedBox(height: 18),
+            SizedBox(width: 280, height: 64, child: ElevatedButton.icon(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StageSelectScreen())),
               icon: const Icon(Icons.flag),
               label: const Text('STAGES', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
             )),
             const SizedBox(height: 18),
-            Text('BATTLE keeps the original open arena. STAGES starts the mission campaign.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
+            Text('START continues from your latest unlocked stage. STAGES lets you replay any unlocked stage.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
           ]),
         ),
       ),
@@ -905,7 +925,7 @@ class StageSelectScreen extends StatefulWidget {
 }
 
 class _StageSelectScreenState extends State<StageSelectScreen> {
-  int _selectedStage = 1;
+  late int _selectedStage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count);
   bool _starting = false;
 
   Future<void> _startSelectedStage() async {
