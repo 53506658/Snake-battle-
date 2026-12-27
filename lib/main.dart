@@ -4634,8 +4634,15 @@ class _BattleScreenState extends State<BattleScreen>
               onPressed: () async {
                 await _clearBattleRecoveryMarker();
                 if (!mounted || !dialogContext.mounted) return;
+                final navigator = Navigator.of(context);
                 Navigator.of(dialogContext).pop();
-                Navigator.of(context).pop();
+                // Recreate the Battle mode menu as the destination instead
+                // of popping an uncertain/stale route left by the native
+                // Godot Activity. This prevents a blank screen after HOME.
+                navigator.pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const GameModeScreen()),
+                  (route) => false,
+                );
               },
               child: const Text('HOME'),
             ),
@@ -4721,7 +4728,7 @@ class _BattleScreenState extends State<BattleScreen>
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', true);
       final adAllowed = AdService.instance.canRequestAds;
-      await _godotChannel.invokeMethod<void>('launchBattle', {
+      final gameOver = await _godotChannel.invokeMethod<bool>('launchBattle', {
         // Keep the six selected Snake backgrounds linked to Battle's
         // transition artwork and terrain theme. The Battle banner palette
         // remains independent and is still selected by worldId in GodotApp.
@@ -4736,9 +4743,15 @@ class _BattleScreenState extends State<BattleScreen>
       // MainActivity completes this call only after GodotApp has closed.
       _inBattle = false;
       AdService.instance.setGameplayActive(false);
-      // Do not clear the recovery marker here. If Android recreated the
-      // Flutter route while Godot was foregrounded, SplashScreen still needs
-      // it to restore Battle Arena and show the game-over choices.
+      if (gameOver != true) {
+        // The player used the phone Back button. This is an ordinary exit,
+        // not a defeat: clear recovery state and return to the Battle menu.
+        await _clearBattleRecoveryMarker();
+        if (mounted) setState(() => _launching = false);
+        return;
+      }
+      // A normal Godot exit is a real match end. Keep the recovery marker
+      // until the player chooses HOME, RETRY, or the rewarded extra life.
       if (mounted) {
         setState(() => _launching = false);
         await _showGameOverDialog();
