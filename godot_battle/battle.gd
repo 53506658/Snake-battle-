@@ -819,6 +819,31 @@ func _dragon_palette_color(model_path: String) -> Color:
         return Color(0.82, 0.56, 0.20)
     return Color(0.48, 0.31, 0.24)
 
+func _create_dragon_detail_texture() -> Texture2D:
+    # Subtle organic mottling prevents fallback-colored GLB surfaces from
+    # looking like a single flat paint layer while retaining species colors.
+    var image := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+    var broad := FastNoiseLite.new()
+    broad.seed = 731
+    broad.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    broad.frequency = 0.035
+    var scales := FastNoiseLite.new()
+    scales.seed = 1947
+    scales.noise_type = FastNoiseLite.TYPE_CELLULAR
+    scales.frequency = 0.105
+    var fine := FastNoiseLite.new()
+    fine.seed = 2903
+    fine.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    fine.frequency = 0.24
+    for y in range(128):
+        for x in range(128):
+            var variation := broad.get_noise_2d(float(x), float(y)) * 0.075
+            variation += scales.get_noise_2d(float(x), float(y)) * 0.035
+            variation += fine.get_noise_2d(float(x), float(y)) * 0.018
+            var value := clampf(0.94 + variation, 0.78, 1.08)
+            image.set_pixel(x, y, Color(value, value, value, 1.0))
+    return ImageTexture.create_from_image(image)
+
 func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void:
     if node is MeshInstance3D:
         var mesh_instance := node as MeshInstance3D
@@ -835,7 +860,10 @@ func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void
                     if standard != null:
                         material = standard.duplicate() as StandardMaterial3D
                     material.albedo_color = _dragon_palette_color(model_path)
-                    material.roughness = 0.72
+                    material.albedo_texture = _create_dragon_detail_texture()
+                    material.uv1_scale = Vector3(3.0, 3.0, 1.0)
+                    material.roughness = 0.86
+                    material.metallic = 0.0
                     mesh_instance.set_surface_override_material(surface_index, material)
     for child in node.get_children():
         _repair_untextured_dragon_materials(child, model_path)
