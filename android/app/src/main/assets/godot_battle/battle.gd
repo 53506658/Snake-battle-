@@ -885,13 +885,13 @@ func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void
     if node is MeshInstance3D:
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh != null:
-            # A GLB can arrive with a white scene-wide override or with a
-            # white albedo texture. Convert the override to per-surface
-            # materials, then apply the species palette without discarding
-            # authored textures (their scale/detail remains visible).
+            # Apply the species color as the material base, not as a weak
+            # blend with a white GLB default. Keep authored albedo textures
+            # so scales, markings and painted details remain visible.
             var global_material := mesh_instance.material_override
             mesh_instance.material_override = null
             var palette := _dragon_palette_color(model_path)
+            var colored_surfaces := 0
             for surface_index in range(mesh_instance.mesh.get_surface_count()):
                 var source: Material = global_material
                 if source == null:
@@ -899,18 +899,23 @@ func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void
                 var material := StandardMaterial3D.new()
                 if source is BaseMaterial3D:
                     var duplicated := (source as BaseMaterial3D).duplicate() as BaseMaterial3D
-                    if duplicated != null:
+                    if duplicated is StandardMaterial3D:
                         material = duplicated as StandardMaterial3D
-                        if material == null:
-                            material = StandardMaterial3D.new()
-                var original_color := material.albedo_color
-                material.albedo_color = original_color.lerp(palette, 0.78)
+                # Multiplying the existing texture by the palette preserves
+                # its detail while ensuring white/default surfaces take color.
+                material.albedo_color = palette
                 if material.albedo_texture == null:
                     material.albedo_texture = _create_dragon_detail_texture()
                     material.uv1_scale = Vector3(3.0, 3.0, 1.0)
-                material.roughness = maxf(material.roughness, 0.72)
+                # Prevent a white emissive map from washing the species color out.
+                material.emission_enabled = false
                 material.metallic = minf(material.metallic, 0.08)
+                material.roughness = maxf(material.roughness, 0.72)
                 mesh_instance.set_surface_override_material(surface_index, material)
+                colored_surfaces += 1
+            if colored_surfaces > 0:
+                print("[DRAGON_COLOR] species palette applied: ", mesh_instance.name,
+                    " surfaces=", colored_surfaces, " color=", palette)
     for child in node.get_children():
         _repair_untextured_dragon_materials(child, model_path)
 
