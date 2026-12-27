@@ -151,7 +151,7 @@ void main() {
 
     size = tester.getSize(gameCanvas());
     expect(size.width, 844);
-    expect(size.height, closeTo(340, 0.1));
+    expect(size.height, closeTo(350, 0.1));
     final leftJoystick =
         tester.getRect(find.byKey(const ValueKey('turbo-joystick')));
     final rightJoystick =
@@ -160,22 +160,51 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('danger-indicator')));
     final statsPanel =
         tester.getRect(find.byKey(const ValueKey('game-stats-panel')));
-    expect(leftJoystick.size, const Size(120, 120));
-    expect(rightJoystick.size, const Size(120, 120));
-    expect(leftJoystick.left, closeTo(25, 0.1));
-    expect(rightJoystick.right, closeTo(844 - 25, 0.1));
-    expect(leftJoystick.bottom, closeTo(390 - 30, 0.1));
+    expect(leftJoystick.size.width, closeTo(93.6, 0.1));
+    expect(leftJoystick.size.height, closeTo(93.6, 0.1));
+    expect(rightJoystick.size.width, closeTo(93.6, 0.1));
+    expect(rightJoystick.size.height, closeTo(93.6, 0.1));
+    expect(leftJoystick.left, closeTo(14, 0.1));
+    expect(rightJoystick.right, closeTo(844 - 14, 0.1));
+    expect(leftJoystick.bottom, closeTo(390 - 10, 0.1));
     expect(dangerBanner.bottom, lessThan(statsPanel.top));
     expect(find.text('Advertisement'), findsNothing);
     final bannerRect =
         tester.getRect(find.byKey(const ValueKey('game-ad-banner-slot')));
-    expect(bannerRect.height, 50);
+    expect(bannerRect.height, 40);
     expect(bannerRect.top, closeTo(0, 0.1));
     final canvasRect = tester.getRect(gameCanvas());
-    expect(canvasRect.top, closeTo(50, 0.1));
+    expect(canvasRect.top, closeTo(40, 0.1));
     expect(bannerRect.bottom, closeTo(canvasRect.top, 0.1));
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Campaign stages with four or five lives render safely', (
+    WidgetTester tester,
+  ) async {
+    final soundWasEnabled = GameSettings.soundEnabled;
+    final vibrationWasEnabled = GameSettings.vibrationEnabled;
+    GameSettings.soundEnabled = false;
+    GameSettings.vibrationEnabled = false;
+    addTearDown(() {
+      GameSettings.soundEnabled = soundWasEnabled;
+      GameSettings.vibrationEnabled = vibrationWasEnabled;
+    });
+
+    final stage = List<int>.generate(StageCampaign.count, (index) => index + 1)
+        .firstWhere(
+          (number) => StageCampaign.profile(number).playerLives > 3,
+        );
+    expect(StageCampaign.profile(stage).playerLives, greaterThan(3));
+
+    await tester.pumpWidget(
+      MaterialApp(home: GamePlayScreen(stageNumber: stage)),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -206,7 +235,7 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('movement-joystick')));
     final statsPanel =
         tester.getRect(find.byKey(const ValueKey('game-stats-panel')));
-    expect(rightJoystick.right, lessThanOrEqualTo(844 - 25 - 32));
+    expect(rightJoystick.right, lessThanOrEqualTo(844 - 14 - 32));
     expect(statsPanel.right, lessThanOrEqualTo(844 - 32));
     expect(tester.takeException(), isNull);
 
