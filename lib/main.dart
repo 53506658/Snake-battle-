@@ -905,8 +905,22 @@ class StageCampaign {
   static String difficultyLabelFor(int stage) => profile(stage).difficultyLabel;
   static int goalFor(int stage) => profile(stage).targetPoints;
 }
-class GameModeScreen extends StatelessWidget {
+class GameModeScreen extends StatefulWidget {
   const GameModeScreen({super.key});
+
+  @override
+  State<GameModeScreen> createState() => _GameModeScreenState();
+}
+
+class _GameModeScreenState extends State<GameModeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AdService.instance.showBannerAd(context);
+    });
+  }
 
   Future<void> _launchOpenBattle(BuildContext context) async {
     AdService.instance.setGameplayActive(true);
@@ -935,15 +949,24 @@ class GameModeScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('CHOOSE GAME MODE'), backgroundColor: Colors.green.shade900),
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
-      child: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 56),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+      child: Column(
+        children: [
+          Container(
+            color: _bannerBackgroundColor(GameSettings.currentBackground),
+            height: 40,
+            width: double.infinity,
+            child: AdService.instance.buildBannerAd(context),
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight - 56),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.sports_esports, color: Colors.white, size: 72),
                 const SizedBox(height: 28),
                 SizedBox(width: 280, height: 64, child: ElevatedButton.icon(
@@ -982,10 +1005,13 @@ class GameModeScreen extends StatelessWidget {
                 )),
                 const SizedBox(height: 18),
                 Text('START continues from your latest unlocked stage. STAGES lets you replay any unlocked stage.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
-              ]),
+                    ]),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     ),
   );
