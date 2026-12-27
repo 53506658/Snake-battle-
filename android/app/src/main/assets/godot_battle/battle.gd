@@ -497,9 +497,7 @@ func _build_3d_environment_props() -> void:
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
     var prop_count := 64
-    for i in range(prop_count):
-        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
-        var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+    for i in range(prop_count):        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)        var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         if Vector2(x, z).length() < 14.0:
             x += 21.0 if x >= 0.0 else -21.0
             z += 21.0 if z >= 0.0 else -21.0
@@ -997,10 +995,8 @@ func _play_dragon_animation(visual: Node3D, allow_flight: bool = true) -> bool:
                     break
             if not animation_player.is_playing():
                 for clip in clips:
-                    var lower_name := String(clip).to_lower()
-                    if lower_name.contains("idle") or lower_name.contains("breath"):
-                        var idle_animation := animation_player.get_animation(clip)
-                        if idle_animation != null:
+                    var lower_name := String(clip).to_lower()                    if lower_name.contains("idle") or lower_name.contains("breath"):
+                        var idle_animation := animation_player.get_animation(clip)                        if idle_animation != null:
                             idle_animation.loop_mode = Animation.LOOP_LINEAR
                         animation_player.play(clip)
                         break
@@ -1497,11 +1493,9 @@ func _hide_embedded_dragon_body(node: Node) -> int:
     for child in node.get_children():
         if child is GeometryInstance3D:
             var part_name := String(child.name)
-            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
-                child.visible = false
+            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":                child.visible = false
                 hidden_count += 1
-        hidden_count += _hide_embedded_dragon_body(child)
-    return hidden_count
+        hidden_count += _hide_embedded_dragon_body(child)    return hidden_count
 
 func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
     var body := MeshInstance3D.new()
@@ -1628,35 +1622,89 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     return particles
 
 func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3) -> Vector3:
-    # Imported dragon skeleton pivots are not always located at the visible
-    # mouth; some GLBs place the head/jaw pivot near the belly. Use the named
-    # node when available, but enforce a head-height muzzle point above the body.
-    var origin := root.global_position
-    var visual_scale := 1.0
-    if is_instance_valid(visual):
-        visual_scale = maxf(visual.scale.y, 0.7)
-        var candidates: Array[Node] = []
-        _collect_dragon_mouth_candidates(visual, candidates)
-        var best: Node3D = null
-        var best_score := -1
-        for candidate in candidates:
-            if not candidate is Node3D:
-                continue
-            var key := String(candidate.name).to_lower()
-            var score := 0
-            if key.contains("mouth") or key.contains("snout") or key.contains("muzzle"):
-                score = 3
-            elif key.contains("jaw") or key.contains("head"):
-                score = 2
-            if score > best_score:
-                best = candidate as Node3D
-                best_score = score
-        if best != null:
-            origin = best.global_position
-    # Keep breath clearly above the torso even when an imported bone pivot is
-    # misplaced. The forward offset moves the emitter beyond the snout.
-    origin.y = maxf(origin.y, root.global_position.y + 1.75 * visual_scale)
-    return origin + Vector3.UP * (0.18 * visual_scale) + forward * 0.62
+    # Find the actual head geometry, not an imported skeleton pivot. Several
+    # dragon packs place the head/jaw pivot at the torso or belly.
+    var fallback := root.global_position + Vector3.UP * 2.4 + forward * 0.8
+    if not is_instance_valid(visual):
+        return fallback
+
+    var best_mesh: MeshInstance3D = null
+    var best_score := 0
+    var all_corners: Array[Vector3] = []
+    var stack: Array[Node] = [visual]
+    while not stack.is_empty():
+        var node: Node = stack.pop_back()
+        if node is MeshInstance3D:
+            var mesh_instance := node as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var bounds := mesh_instance.get_aabb()
+                for ix in range(2):
+                    for iy in range(2):
+                        for iz in range(2):
+                            var local_corner := bounds.position + Vector3(
+                                bounds.size.x * float(ix),
+                                bounds.size.y * float(iy),
+                                bounds.size.z * float(iz)
+                            )
+                            all_corners.append(mesh_instance.global_transform * local_corner)
+
+                # Names may be on the mesh, its parent, or a head/jaw bone.
+                var score := 0
+                var ancestor: Node = mesh_instance
+                while ancestor != null and ancestor != visual.get_parent():
+                    var key := String(ancestor.name).to_lower()
+                    if key.contains("mouth") or key.contains("snout") or key.contains("muzzle"):
+                        score = maxi(score, 4)
+                    elif key.contains("jaw") or key.contains("head") or key.contains("skull"):
+                        score = maxi(score, 3)
+                    ancestor = ancestor.get_parent()
+                if score > best_score:
+                    best_score = score
+                    best_mesh = mesh_instance
+        for child in node.get_children():
+            stack.append(child)
+
+    var mouth_corners: Array[Vector3] = []
+    if is_instance_valid(best_mesh):
+        var bounds := best_mesh.get_aabb()
+        for ix in range(2):
+            for iy in range(2):
+                for iz in range(2):
+                    var local_corner := bounds.position + Vector3(
+                        bounds.size.x * float(ix),
+                        bounds.size.y * float(iy),
+                        bounds.size.z * float(iz)
+                    )
+                    mouth_corners.append(best_mesh.global_transform * local_corner)
+    else:
+        mouth_corners = all_corners
+
+    if mouth_corners.is_empty():
+        return fallback
+
+    # Place the emitter on the forward-most face of the head. If the model
+    # has no named head mesh, use the upper-front edge of its complete bounds.
+    var max_forward := -INF
+    var min_y := INF
+    var max_y := -INF
+    for point in mouth_corners:
+        max_forward = maxf(max_forward, point.dot(forward))
+        min_y = minf(min_y, point.y)
+        max_y = maxf(max_y, point.y)
+
+    var front_sum := Vector3.ZERO
+    var front_count := 0
+    var tolerance := 0.025 if is_instance_valid(best_mesh) else 0.08
+    for point in mouth_corners:
+        if max_forward - point.dot(forward) <= tolerance:
+            front_sum += point
+            front_count += 1
+    var origin := front_sum / float(maxi(1, front_count))
+    if not is_instance_valid(best_mesh):
+        origin.y = lerpf(min_y, max_y, 0.78)
+    else:
+        origin.y = clampf(origin.y + 0.06, min_y, max_y)
+    return origin + Vector3.UP * 0.08 + forward * 0.24
 
 func _collect_dragon_mouth_candidates(node: Node, output: Array[Node]) -> void:
     output.append(node)
@@ -1946,8 +1994,7 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     knob.position = knob_home
     knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
     knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    knob.stretch_mode = TextureRect.STRETCH_SCALE
-    pad.add_child(knob)
+    knob.stretch_mode = TextureRect.STRETCH_SCALE    pad.add_child(knob)
 
     var knob_border := Panel.new()
     knob_border.position = knob_home
@@ -1997,8 +2044,7 @@ func _input(event: InputEvent) -> void:
         pressed = event.pressed
         released = not event.pressed
     elif event is InputEventScreenDrag:
-        touch_index = event.index
-        event_position = event.position
+        touch_index = event.index        event_position = event.position
         moved = true
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         touch_index = -2
@@ -2447,8 +2493,7 @@ func _update_enemies(delta: float) -> void:
         var bot_direction: Vector3 = enemy["direction"]
         var flight_mode := String(enemy.get("flight_mode", "flying" if bool(enemy.get("airborne", false)) else "grounded"))
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
-            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()
-        elif rng.randf() < 0.018:
+            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()        elif rng.randf() < 0.018:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         bot_direction.y = 0.0
         bot_direction = bot_direction.normalized()
@@ -2497,8 +2542,7 @@ func _update_enemies(delta: float) -> void:
                 enemy["flight_target_altitude"] = flight_target
             else:
                 flight_target = maxf(flight_target, enemy_ground + 3.0)
-                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
-                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
+                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
                     enemy["flight_target_altitude"] = flight_target
             root.position.y = move_toward(root.position.y, flight_target, delta * 5.0)
         else:
