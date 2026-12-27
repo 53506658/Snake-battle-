@@ -2117,14 +2117,17 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       ((delta + extent / 2) % extent + extent) % extent - extent / 2;
 
   void _checkCollisionsByLength() {
-    if (_isInvincible) return;
+    if (_isInvincible || _gameOverInProgress || _stageCompletionInProgress) return;
 
     final activeSnakes = snakes.where((s) => s.alive).toList();
 
     for (int i = 0; i < activeSnakes.length; i++) {
+      if (_gameOverInProgress || _stageCompletionInProgress) return;
       for (int j = i + 1; j < activeSnakes.length; j++) {
+        if (_gameOverInProgress || _stageCompletionInProgress) return;
         final snakeA = activeSnakes[i];
         final snakeB = activeSnakes[j];
+        if (!snakeA.alive || !snakeB.alive) continue;
         final headA = _currentHeadPosition(snakeA);
         final headB = _currentHeadPosition(snakeB);
 
@@ -2134,8 +2137,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           } else if (snakeB.length > snakeA.length) {
             _eatSnake(snakeB, snakeA);
           } else {
-            if (snakeA.isPlayer) _applyDamage();
-            if (snakeB.isPlayer) _applyDamage();
+            if (snakeA.isPlayer || snakeB.isPlayer) {
+              _applyDamage();
+              if (_gameOverInProgress || _isInvincible) return;
+            }
 
             final pushBack = _wrappedDirection(headB, headA) * 0.3;
             if (snakeA.body.length > 2) {
@@ -2167,9 +2172,15 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         if (aHitsB) {
           if (snakeA.length > snakeB.length) {
             _eatSnake(snakeA, snakeB);
-          } else {
+          } else if (snakeB.length > snakeA.length) {
             _eatSnake(snakeB, snakeA);
+          } else if (snakeA.isPlayer || snakeB.isPlayer) {
+            // Equal-sized snakes are not allowed to consume one another.
+            // Treat a tie as a non-lethal contact, matching head-to-head rules.
+            _applyDamage();
+            if (_gameOverInProgress || _isInvincible) return;
           }
+          if (_gameOverInProgress || _isInvincible) return;
           continue;
         }
 
@@ -2179,9 +2190,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         if (bHitsA) {
           if (snakeB.length > snakeA.length) {
             _eatSnake(snakeB, snakeA);
-          } else {
+          } else if (snakeA.length > snakeB.length) {
             _eatSnake(snakeA, snakeB);
+          } else if (snakeA.isPlayer || snakeB.isPlayer) {
+            _applyDamage();
+            if (_gameOverInProgress || _isInvincible) return;
           }
+          if (_gameOverInProgress || _isInvincible) return;
         }
       }
     }
@@ -2238,6 +2253,12 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _applyDamage() {
+    // All damage sources (including stage obstacles) must honor the same
+    // invulnerability window. Previously obstacle hits bypassed the flag and
+    // could remove a life before the one-second protection expired.
+    if (!mounted || _gameOverInProgress || _stageCompletionInProgress || _isInvincible) {
+      return;
+    }
     if (_lastDamageTime != null &&
         DateTime.now().difference(_lastDamageTime!).inMilliseconds < 800) {
       return;
