@@ -1900,18 +1900,19 @@ func _fire_flame() -> void:
         var enemy: Dictionary = enemies[i]
         if bool(enemy["roasted"]):
             continue
-        # The player's flame only defeats smaller dragons; larger/equal
-        # opponents must be beaten through growth and direct combat.
-        if int(enemy["size"]) >= player_segments.size():
-            continue
+        # A direct fire-breath hit defeats the target regardless of size.
+        # Size still governs ordinary body-to-body combat.
         var root: Node3D = enemy["root"]
+        if not is_instance_valid(root):
+            continue
         var offset := root.global_position - player.global_position
         var horizontal_offset := Vector3(offset.x, 0.0, offset.z)
         var horizontal_distance := horizontal_offset.length()
         var distance := offset.length()
-        if distance > FLAME_RANGE or distance < 0.01 or absf(offset.y) > 11.0:
+        if distance > FLAME_RANGE or distance < 0.01 or absf(offset.y) > FLAME_RANGE:
             continue
-        if horizontal_distance < 0.01 or direction.dot(horizontal_offset.normalized()) < 0.45:
+        # Give the visible forward flame a forgiving but still directional hit cone.
+        if horizontal_distance < 0.01 or direction.dot(horizontal_offset.normalized()) < 0.15:
             continue
         roasted_indices.append(i)
         if distance < closest_aim_distance:
