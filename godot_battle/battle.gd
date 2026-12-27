@@ -497,7 +497,8 @@ func _build_3d_environment_props() -> void:
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
     var prop_count := 64
-    for i in range(prop_count):        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+    for i in range(prop_count):
+        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         if Vector2(x, z).length() < 14.0:
             x += 21.0 if x >= 0.0 else -21.0
@@ -996,7 +997,8 @@ func _play_dragon_animation(visual: Node3D, allow_flight: bool = true) -> bool:
                     break
             if not animation_player.is_playing():
                 for clip in clips:
-                    var lower_name := String(clip).to_lower()                    if lower_name.contains("idle") or lower_name.contains("breath"):
+                    var lower_name := String(clip).to_lower()
+                    if lower_name.contains("idle") or lower_name.contains("breath"):
                         var idle_animation := animation_player.get_animation(clip)
                         if idle_animation != null:
                             idle_animation.loop_mode = Animation.LOOP_LINEAR
@@ -1495,7 +1497,8 @@ func _hide_embedded_dragon_body(node: Node) -> int:
     for child in node.get_children():
         if child is GeometryInstance3D:
             var part_name := String(child.name)
-            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":                child.visible = false
+            if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
+                child.visible = false
                 hidden_count += 1
         hidden_count += _hide_embedded_dragon_body(child)
     return hidden_count
@@ -2048,7 +2051,8 @@ func _input(event: InputEvent) -> void:
         pressed = event.pressed
         released = not event.pressed
     elif event is InputEventScreenDrag:
-        touch_index = event.index        event_position = event.position
+        touch_index = event.index
+        event_position = event.position
         moved = true
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         touch_index = -2
@@ -2547,7 +2551,8 @@ func _update_enemies(delta: float) -> void:
                 enemy["flight_target_altitude"] = flight_target
             else:
                 flight_target = maxf(flight_target, enemy_ground + 3.0)
-                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
+                if float(enemy.get("flight_change_timer", 0.0)) > 0.0 and rng.randf() < 0.012:
+                    flight_target = maxf(enemy_ground + 3.0, flight_target + rng.randf_range(-5.0, 5.0))
                     enemy["flight_target_altitude"] = flight_target
             root.position.y = move_toward(root.position.y, flight_target, delta * 5.0)
         else:
