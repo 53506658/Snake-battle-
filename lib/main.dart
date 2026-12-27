@@ -870,11 +870,12 @@ class StageCampaign {
     final seed = (stage * 7919 + 104729) & 0x7fffffff;
     final random = math.Random(seed);
     final difficulty = random.nextInt(4);
+    final enemyCount = 2 + random.nextInt(3 + difficulty * 2);
     return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(5),
-      enemyCount: 2 + random.nextInt(3 + difficulty * 2),
+      enemyCount: enemyCount,
       foodCount: 8 + random.nextInt(13), obstacleCount: 5 + random.nextInt(5 + difficulty * 5),
       objective: random.nextInt(4), targetPoints: 180 + random.nextInt(920),
-      targetKills: 1 + random.nextInt(2 + difficulty * 2), targetFood: 5 + random.nextInt(13),
+      targetKills: 1 + random.nextInt(enemyCount), targetFood: 5 + random.nextInt(13),
       surviveSeconds: 25 + random.nextInt(96), enemySpeed: 0.38 + random.nextDouble() * (0.20 + difficulty * 0.13),
       playerSpeed: 0.88 + random.nextDouble() * 0.30,
       aggression: 0.65 + random.nextDouble() * (0.45 + difficulty * 0.35),
@@ -1580,19 +1581,24 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     ];
 
     final enemyCount = profile?.enemyCount ?? 6;
-    final enemyPositions = List<Offset>.generate(enemyCount, (index) {
-      final a = math.pi * 2 * index / enemyCount + (profile == null ? 0 : (profile.seed % 100) / 100);
-      final radius = 520.0 + (index % 3) * 85.0;
-      return center + Offset(math.cos(a) * radius, math.sin(a) * radius);
-    });
+    final enemyPositions = profile == null
+        ? <Offset>[center + const Offset(-240, -240), center + const Offset(240, -240),
+            center + const Offset(-240, 240), center + const Offset(240, 240),
+            center + const Offset(0, -300), center + const Offset(0, 300)]
+        : List<Offset>.generate(enemyCount, (index) {
+            final a = math.pi * 2 * index / enemyCount + (profile.seed % 100) / 100;
+            final radius = 520.0 + (index % 3) * 85.0;
+            return center + Offset(math.cos(a) * radius, math.sin(a) * radius);
+          });
 
     final List<Color> enemyColors = [Colors.blueAccent, Colors.pinkAccent, Colors.orangeAccent,
       Colors.purpleAccent, Colors.redAccent, Colors.tealAccent, Colors.cyanAccent,
       Colors.limeAccent, Colors.deepOrangeAccent];
 
     final List<String> enemySkins = ['ocean', 'sunset', 'gold', 'neon', 'ice'];
-    final List<double> enemyAngles = List<double>.generate(enemyCount,
-      (index) => math.pi * 2 * index / enemyCount + math.pi / 2);
+    final List<double> enemyAngles = profile == null
+        ? <double>[math.pi / 2, -math.pi / 2, math.pi, 0, math.pi / 3, -math.pi / 3]
+        : List<double>.generate(enemyCount, (index) => math.pi * 2 * index / enemyCount + math.pi / 2);
 
     snakes = [
       SnakeEntity(
@@ -1921,10 +1927,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       _applyDamage();
     } else {
       loser.alive = false;
+      if (_activeStageNumber != null) _defeatedEnemies++;
     }
 
     if (winner.isPlayer && !loser.isPlayer) {
-      _defeatedEnemies++;
       GameSettings.totalPoints += loserLength * 10;
       GameSettings.addCoins(loserLength * 3);
 
@@ -2188,6 +2194,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       Navigator.of(context).pop();
       _activeStageNumber = nextStage;
       _resetGame();
+      _loadBackgroundImage(_currentBackgroundAsset);
       _startGameLoop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Stage $stage skipped. Stage $nextStage unlocked.')),
