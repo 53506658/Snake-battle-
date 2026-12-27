@@ -850,24 +850,32 @@ class _StartScreenState extends State<StartScreen> {
 
 class StageProfile {
   final int seed, biome, mapStyle, enemyCount, foodCount, obstacleCount, objective;
-  final int targetPoints, targetKills, targetFood, surviveSeconds, playerLives;
+  final int targetPoints, targetKills, targetFood, surviveSeconds, targetLength, playerLives;
   final double enemySpeed, playerSpeed, aggression;
   const StageProfile({required this.seed, required this.biome, required this.mapStyle,
     required this.enemyCount, required this.foodCount, required this.obstacleCount,
     required this.objective, required this.targetPoints, required this.targetKills,
-    required this.targetFood, required this.surviveSeconds, required this.enemySpeed,
+    required this.targetFood, required this.surviveSeconds, required this.targetLength, required this.enemySpeed,
     required this.playerSpeed, required this.aggression, required this.playerLives});
   String get objectiveLabel => switch (objective) {
     0 => 'SCORE $targetPoints POINTS',
     1 => 'DEFEAT $targetKills RIVAL SNAKES',
     2 => 'SURVIVE $surviveSeconds SECONDS',
-    _ => 'COLLECT $targetFood FOOD ITEMS',
+    3 => 'COLLECT $targetFood FOOD ITEMS',
+    4 => 'GROW TO LENGTH $targetLength',
+    5 => 'KILL $targetKills + COLLECT $targetFood',
+    6 => 'SURVIVE WITHOUT DAMAGE',
+    _ => 'KILL ALL RIVALS',
   };
   String get shortObjectiveLabel => switch (objective) {
     0 => 'SCORE $targetPoints',
     1 => 'DEFEAT $targetKills',
     2 => 'SURVIVE ${surviveSeconds}s',
-    _ => 'COLLECT $targetFood',
+    3 => 'COLLECT $targetFood',
+    4 => 'LENGTH $targetLength',
+    5 => 'KILLS $targetKills + FOOD $targetFood',
+    6 => 'NO DAMAGE',
+    _ => 'ELIMINATE ALL',
   };
 }
 class StageCampaign {
@@ -879,10 +887,10 @@ class StageCampaign {
     final enemyCount = 2 + random.nextInt(3 + difficulty * 2);
     return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(5),
       enemyCount: enemyCount,
-      foodCount: 8 + random.nextInt(13), obstacleCount: 5 + random.nextInt(5 + difficulty * 5),
-      objective: random.nextInt(4), targetPoints: 180 + random.nextInt(920),
-      targetKills: 1 + random.nextInt(enemyCount), targetFood: 5 + random.nextInt(13),
-      surviveSeconds: 25 + random.nextInt(96), enemySpeed: 0.38 + random.nextDouble() * (0.20 + difficulty * 0.13),
+      foodCount: 8 + random.nextInt(13), obstacleCount: 8 + random.nextInt(9 + difficulty * 5),
+      objective: random.nextInt(8), targetPoints: 180 + random.nextInt(920),
+      targetKills: 1 + random.nextInt(enemyCount), targetFood: 4 + random.nextInt(9),
+      surviveSeconds: 25 + random.nextInt(96), targetLength: 9 + random.nextInt(12), enemySpeed: 0.38 + random.nextDouble() * (0.20 + difficulty * 0.13),
       playerSpeed: 0.88 + random.nextDouble() * 0.30,
       aggression: 0.65 + random.nextDouble() * (0.45 + difficulty * 0.35),
       playerLives: 2 + random.nextInt(4));
@@ -1510,9 +1518,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     switch (profile.objective) {
       case 0: return GameSettings.totalPoints >= profile.targetPoints;
       case 1: return _defeatedEnemies >= profile.targetKills;
-      case 2: return gameStartTime != null &&
+      case 2: return gameStartTime != null && DateTime.now().difference(gameStartTime!).inSeconds >= profile.surviveSeconds;
+      case 3: return _foodsCollected >= profile.targetFood;
+      case 4: return snakes.firstWhere((snake) => snake.isPlayer).length >= profile.targetLength;
+      case 5: return _defeatedEnemies >= profile.targetKills && _foodsCollected >= profile.targetFood;
+      case 6: return gameStartTime != null && _playerHealth == _maxPlayerHealth &&
         DateTime.now().difference(gameStartTime!).inSeconds >= profile.surviveSeconds;
-      default: return _foodsCollected >= profile.targetFood;
+      default: return snakes.where((snake) => !snake.isPlayer && snake.alive).isEmpty;
     }
   }
 
@@ -1564,39 +1576,48 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     if (profile != null) {
       final mapRandom = math.Random(profile.seed ^ 0x45D9F3B);
       var attempts = 0;
-      while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 12) {
+      while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 30) {
         attempts++;
         final index = stageObstacles.length;
         final Offset candidate;
         switch (profile.mapStyle) {
-          case 1:
-            candidate = Offset(360 + (index % 5) * 560,
-              220 + mapRandom.nextDouble() * (_worldSize.height - 440));
+          case 1: // Parallel barrier rows with deliberate openings.
+            final column = index % 4;
+            final row = index ~/ 4;
+            final gap = 1 + ((profile.seed >> (column + 2)) % 3);
+            candidate = Offset(420 + column * 720.0, 260 + row * 155.0 + (row >= gap ? 260 : 0));
             break;
-          case 2:
-            final a = mapRandom.nextDouble() * math.pi * 2;
-            final radius = 850 + mapRandom.nextDouble() * 350;
+          case 2: // Circular ring barriers.
+            final a = index * (math.pi * 2 / profile.obstacleCount);
+            final radius = index.isEven ? 780.0 : 1080.0;
             candidate = Offset(_worldSize.width / 2 + math.cos(a) * radius,
               _worldSize.height / 2 + math.sin(a) * radius);
             break;
-          case 3:
-            final quadrant = mapRandom.nextInt(4);
-            final clusterX = quadrant.isEven ? 720.0 : 2280.0;
-            final clusterY = quadrant < 2 ? 720.0 : 2280.0;
-            candidate = Offset((clusterX + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0).toDouble(),
-              (clusterY + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0).toDouble());
+          case 3: // Four obstacle clusters.
+            final quadrant = index % 4;
+            final clusterX = quadrant.isEven ? 620.0 : 2380.0;
+            final clusterY = quadrant < 2 ? 620.0 : 2380.0;
+            candidate = Offset(clusterX + (mapRandom.nextDouble() - 0.5) * 430,
+              clusterY + (mapRandom.nextDouble() - 0.5) * 430);
             break;
-          case 4:
-            final x = 180 + mapRandom.nextDouble() * (_worldSize.width - 360);
-            final y = (x * 0.68 + mapRandom.nextDouble() * 700 + 150) % (_worldSize.height - 300) + 150;
-            candidate = Offset(x, y);
+          case 4: // Zig-zag wall across the arena.
+            final x = 260 + index * 235.0;
+            final y = index.isEven ? 420.0 + mapRandom.nextDouble() * 180 : 2400.0 - mapRandom.nextDouble() * 180;
+            candidate = Offset(x % 2780, y);
             break;
-          default:
+          case 5: // Maze-like alternating corridors.
+            final row = index ~/ 5;
+            final column = index % 5;
+            final gapColumn = (row + profile.seed % 5) % 5;
+            candidate = Offset(300 + column * 600.0, 360 + row * 570.0 + (column == gapColumn ? 210 : 0));
+            break;
+          default: // Scattered rocks.
             candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
               180 + mapRandom.nextDouble() * (_worldSize.height - 360));
         }
         if ((candidate - Offset(_worldSize.width / 2, _worldSize.height / 2)).distance < 470) continue;
-        if (stageObstacles.any((point) => (point - candidate).distance < 115)) continue;
+        if (candidate.dx < 100 || candidate.dx > 2900 || candidate.dy < 100 || candidate.dy > 2900) continue;
+        if (stageObstacles.any((point) => (point - candidate).distance < 92)) continue;
         stageObstacles.add(candidate);
       }
     }
@@ -1966,7 +1987,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       _applyDamage();
     } else {
       loser.alive = false;
-      if (_activeStageNumber != null) _defeatedEnemies++;
+      if (_activeStageNumber != null && winner.isPlayer) _defeatedEnemies++;
     }
 
     if (winner.isPlayer && !loser.isPlayer) {
@@ -3180,12 +3201,22 @@ class GamePainter extends CustomPainter {
       }
       for (var index = 0; index < stageObstacles.length; index++) {
         final pos = toCanvas(stageObstacles[index]);
-        final radius = (22.0 + (index % 4) * 8.0) * cameraZoom;
+        final radius = (24.0 + (index % 4) * 7.0) * cameraZoom;
         final rockColor = biomeColors[(stageBiome + index) % biomeColors.length];
-        final rect = Rect.fromCenter(center: pos, width: radius * (stageMapStyle.isEven ? 2.0 : 1.45), height: radius * (stageMapStyle.isEven ? 1.35 : 2.0));
-        canvas.drawOval(rect.shift(Offset(0, 3 * cameraZoom)), Paint()..color = Colors.black.withValues(alpha: 0.35));
-        canvas.drawOval(rect, Paint()..color = rockColor.withValues(alpha: 0.95));
-        canvas.drawOval(rect.deflate(radius * 0.22), Paint()..color = Colors.white.withValues(alpha: 0.16)..style = PaintingStyle.stroke..strokeWidth = 2 * cameraZoom);
+        if (stageMapStyle == 1 || stageMapStyle == 4 || stageMapStyle == 5) {
+          final horizontal = stageMapStyle == 4;
+          final rect = Rect.fromCenter(center: pos,
+            width: (horizontal ? 78.0 : 46.0) * cameraZoom,
+            height: (horizontal ? 46.0 : 78.0) * cameraZoom);
+          canvas.drawRRect(RRect.fromRectAndRadius(rect.shift(Offset(0, 3 * cameraZoom)), Radius.circular(7 * cameraZoom)), Paint()..color = Colors.black.withValues(alpha: 0.4));
+          canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(7 * cameraZoom)), Paint()..color = rockColor);
+          canvas.drawLine(Offset(rect.left + 5 * cameraZoom, rect.center.dy), Offset(rect.right - 5 * cameraZoom, rect.center.dy), Paint()..color = Colors.white.withValues(alpha: 0.5)..strokeWidth = 2 * cameraZoom);
+        } else {
+          final rect = Rect.fromCenter(center: pos, width: radius * 2, height: radius * 1.55);
+          canvas.drawOval(rect.shift(Offset(0, 3 * cameraZoom)), Paint()..color = Colors.black.withValues(alpha: 0.35));
+          canvas.drawOval(rect, Paint()..color = rockColor.withValues(alpha: 0.95));
+          canvas.drawOval(rect.deflate(radius * 0.22), Paint()..color = Colors.white.withValues(alpha: 0.16)..style = PaintingStyle.stroke..strokeWidth = 2 * cameraZoom);
+        }
       }
     }
     for (final food in foods) {
