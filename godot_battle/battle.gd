@@ -107,19 +107,67 @@ func _ready() -> void:
     loading_layer.queue_free()
 
 func _show_loading_screen() -> CanvasLayer:
-    # Keep the selected arena artwork visible during scene construction.
-    # No logo, title, subtitle, tint, or loading text is drawn over it.
+    # Keep the selected arena artwork visible while the 3D world is prepared.
     var layer := CanvasLayer.new()
     layer.layer = 100
     add_child(layer)
+
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    # Fill the entire mobile viewport; centered mode left empty bars on
-    # wide and tall device aspect ratios.
     background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
     layer.add_child(background)
+
+    # Keep this lightweight overlay visible until all gameplay systems are ready.
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.015, 0.025, 0.035, 0.48)
+    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(shade)
+
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(center)
+
+    var panel := PanelContainer.new()
+    panel.custom_minimum_size = Vector2(280.0, 124.0)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.025, 0.055, 0.075, 0.92)
+    panel_style.border_color = Color(0.95, 0.38, 0.08, 0.95)
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(14)
+    panel.add_theme_stylebox_override("panel", panel_style)
+    center.add_child(panel)
+
+    var content := VBoxContainer.new()
+    content.alignment = BoxContainer.ALIGNMENT_CENTER
+    content.add_theme_constant_override("separation", 12)
+    panel.add_child(content)
+
+    var title := Label.new()
+    title.text = "PREPARING BATTLE"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 22)
+    title.add_theme_color_override("font_color", Color(1.0, 0.95, 0.88))
+    content.add_child(title)
+
+    var subtitle := Label.new()
+    subtitle.text = "Loading arena and dragons..."
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 14)
+    subtitle.add_theme_color_override("font_color", Color(0.78, 0.84, 0.88))
+    content.add_child(subtitle)
+
+    var progress := ProgressBar.new()
+    progress.custom_minimum_size = Vector2(230.0, 10.0)
+    progress.min_value = 0.0
+    progress.max_value = 100.0
+    progress.indeterminate = true
+    progress.show_percentage = false
+    content.add_child(progress)
+
     return layer
 
 func _create_terrain_texture() -> Texture2D:
