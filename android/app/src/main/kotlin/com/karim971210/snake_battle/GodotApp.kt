@@ -328,17 +328,25 @@ class GodotApp : GodotActivity() {
         }
     }
 
+    private fun hasConfirmedBattleGameOver(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.sb_battle_game_over_confirmed", false)
+
+    // Godot may finish its Activity through its native quit lifecycle without
+    // dispatching onBackPressed(). Resolve the result at the final Activity
+    // finish boundary so a confirmed defeat always reaches MainActivity.
+    override fun finish() {
+        setResult(
+            if (hasConfirmedBattleGameOver()) Activity.RESULT_OK
+            else Activity.RESULT_CANCELED
+        )
+        super.finish()
+    }
+
     override fun onBackPressed() {
         val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-        val gameOverConfirmed = preferences.getBoolean(
-            "flutter.sb_battle_game_over_confirmed",
-            false
-        )
-
-        if (gameOverConfirmed) {
-            // Godot calls quit() after recording a confirmed defeat. GodotActivity
-            // can route that shutdown through onBackPressed(); never overwrite
-            // the RESULT_OK game-over result with RESULT_CANCELED here.
+        if (hasConfirmedBattleGameOver()) {
+            // Preserve the explicit defeat signal while Godot shuts down.
             setResult(Activity.RESULT_OK)
             Log.i("GodotApp", "Preserving confirmed Battle game-over result")
         } else {
