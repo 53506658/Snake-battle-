@@ -1021,51 +1021,87 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
       appBar: AppBar(title: const Text('STAGE SELECT'), backgroundColor: Colors.green.shade900),
       body: Container(
         decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
-        child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text('UNLOCKED: $unlocked / 5000', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17))),
-          Expanded(child: GridView.builder(
-            padding: const EdgeInsets.all(14),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.15),
-            itemCount: StageCampaign.count,
-            itemBuilder: (context, index) {
-              final stage = index + 1;
-              final isUnlocked = stage <= unlocked;
-              final isSelected = stage == _selectedStage;
-              final isCompleted = stage < unlocked;
-              return InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: isUnlocked ? () => setState(() => _selectedStage = stage) : null,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isSelected ? Colors.amber.shade700 : Colors.black.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: isSelected ? Colors.white : (isUnlocked ? Colors.white30 : Colors.white12), width: isSelected ? 2.5 : 1),
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(!isUnlocked ? Icons.lock : (isCompleted ? Icons.check_circle : Icons.flag), color: !isUnlocked ? Colors.white38 : Colors.white, size: 25),
-                    const SizedBox(height: 5),
-                    Text('STAGE $stage', style: TextStyle(color: isUnlocked ? Colors.white : Colors.white38, fontWeight: FontWeight.bold)),
-                    Text(isUnlocked ? StageCampaign.shortObjectiveFor(stage) : 'LOCKED', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
-                  ]),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final landscape = constraints.maxWidth > constraints.maxHeight;
+            final compact = constraints.maxHeight < 430;
+            final details = Padding(
+              padding: EdgeInsets.fromLTRB(landscape ? 12 : 18, 6, landscape ? 12 : 18, landscape ? 8 : 14),
+              child: landscape
+                  ? Row(children: [
+                      Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('STAGE ${_selectedStage} • ${StageCampaign.challengeLabelFor(_selectedStage)} • ${StageCampaign.difficultyLabelFor(_selectedStage)}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                        const SizedBox(height: 3),
+                        Text(StageCampaign.objectiveFor(_selectedStage), maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                      ])),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 190, height: 46, child: ElevatedButton.icon(
+                        onPressed: _starting ? null : _startSelectedStage,
+                        icon: _starting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+                        label: Text(_starting ? 'LOADING...' : 'START STAGE ${_selectedStage}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                      )),
+                    ])
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('STAGE ${_selectedStage} • ${StageCampaign.challengeLabelFor(_selectedStage)} • ${StageCampaign.difficultyLabelFor(_selectedStage)}',
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Text(StageCampaign.objectiveFor(_selectedStage), textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, height: 50, child: ElevatedButton.icon(
+                        onPressed: _starting ? null : _startSelectedStage,
+                        icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+                        label: Text(_starting ? 'LOADING...' : 'START STAGE ${_selectedStage}'),
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                      )),
+                    ]),
+            );
+            return Column(children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, compact ? 5 : 10, 16, 4),
+                child: Text('UNLOCKED: ${unlocked} / 5000', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+              Expanded(child: GridView.builder(
+                padding: EdgeInsets.all(landscape ? 8 : 12),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: landscape ? 6 : 3,
+                  crossAxisSpacing: landscape ? 7 : 10,
+                  mainAxisSpacing: landscape ? 7 : 10,
+                  childAspectRatio: landscape ? 1.55 : 1.15,
                 ),
-              );
-            },
-          )),
-          Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 18), child: Column(children: [
-            Text('STAGE $_selectedStage • ${StageCampaign.challengeLabelFor(_selectedStage)} • ${StageCampaign.difficultyLabelFor(_selectedStage)}',
-              textAlign: TextAlign.center, style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 12)),
-            const SizedBox(height: 4),
-            Text(StageCampaign.objectiveFor(_selectedStage), textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            SizedBox(width: double.infinity, height: 54, child: ElevatedButton.icon(
-              onPressed: _starting ? null : _startSelectedStage,
-              icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
-              label: Text(_starting ? 'LOADING...' : 'START STAGE $_selectedStage'),
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
-            )),
-          ])),
-        ]),
+                itemCount: StageCampaign.count,
+                itemBuilder: (context, index) {
+                  final stage = index + 1;
+                  final isUnlocked = stage <= unlocked;
+                  final isSelected = stage == _selectedStage;
+                  final isCompleted = stage < unlocked;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: isUnlocked ? () => setState(() => _selectedStage = stage) : null,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isSelected ? Colors.amber.shade700 : Colors.black.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: isSelected ? Colors.white : (isUnlocked ? Colors.white30 : Colors.white12), width: isSelected ? 2.5 : 1),
+                      ),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(!isUnlocked ? Icons.lock : (isCompleted ? Icons.check_circle : Icons.flag), color: !isUnlocked ? Colors.white38 : Colors.white, size: landscape ? 19 : 25),
+                        SizedBox(height: landscape ? 2 : 5),
+                        Text('STAGE ${stage}', style: TextStyle(color: isUnlocked ? Colors.white : Colors.white38, fontWeight: FontWeight.bold, fontSize: landscape ? 11 : 14)),
+                        Text(isUnlocked ? StageCampaign.shortObjectiveFor(stage) : 'LOCKED', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: landscape ? 9 : 11)),
+                      ]),
+                    ),
+                  );
+                },
+              )),
+              details,
+            ]);
+          },
+        ),
       ),
     );
   }
@@ -2999,14 +3035,24 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 ),
               ),
               Positioned(
-                bottom: 30 + bottomSafeInset,
-                left: 25,
-                child: _joystickPad(1, turbo: true),
+                bottom: (boardWidth > boardHeight ? 10.0 : 24.0) + bottomSafeInset,
+                left: boardWidth > boardHeight ? 14.0 : 20.0,
+                child: _joystickPad(
+                  boardWidth > boardHeight
+                      ? (boardHeight / 190).clamp(0.58, 0.78).toDouble()
+                      : 1.0,
+                  turbo: true,
+                ),
               ),
               Positioned(
-                bottom: 30 + bottomSafeInset,
-                right: 25 + rightSafeInset,
-                child: _joystickPad(1, turbo: false),
+                bottom: (boardWidth > boardHeight ? 10.0 : 24.0) + bottomSafeInset,
+                right: (boardWidth > boardHeight ? 14.0 : 20.0) + rightSafeInset,
+                child: _joystickPad(
+                  boardWidth > boardHeight
+                      ? (boardHeight / 190).clamp(0.58, 0.78).toDouble()
+                      : 1.0,
+                  turbo: false,
+                ),
               ),
               Positioned.fill(
                 child: IgnorePointer(
