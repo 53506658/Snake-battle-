@@ -39,6 +39,8 @@ var flight_state: DragonFlightState = DragonFlightState.FLYING
 var player_ground_height := 0.0
 var flame_aim_direction := Vector3.FORWARD
 var player_leg_bones: Array[Dictionary] = []
+var player_turn_bones: Array[Dictionary] = []
+var player_body_turn_angle := 0.0
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
 var player_ground_clip := ""
@@ -2097,6 +2099,42 @@ func _collect_player_leg_bones() -> void:
             player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side})
     print("[DRAGON_LANDING] Leg pose bones detected: ", player_leg_bones.size())
 
+    player_turn_bones.clear()
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        var weight := 0.0
+        if bone_name.contains("tail"):
+            weight = 1.0
+        elif bone_name.contains("spine") or bone_name.contains("body"):
+            weight = 0.62
+        elif bone_name.contains("neck"):
+            weight = 0.24
+        if weight > 0.0:
+            player_turn_bones.append({
+                "skeleton": skeleton,
+                "index": bone_index,
+                "base": skeleton.get_bone_pose_rotation(bone_index),
+                "weight": weight
+            })
+    print("[DRAGON_TURN] Flexible body bones detected: ", player_turn_bones.size())
+
+func _update_player_body_turn(delta: float, turn_amount: float) -> void:
+    if player_turn_bones.is_empty():
+        return
+    # Counter the rigid-root feeling by twisting the neck, spine and tail
+    # progressively. The tail follows the turn more strongly than the neck.
+    var target_angle := clampf(turn_amount * 0.52, -0.42, 0.42)
+    player_body_turn_angle = lerpf(player_body_turn_angle, target_angle, 1.0 - exp(-7.0 * delta))
+    for bone in player_turn_bones:
+        var skeleton := bone["skeleton"] as Skeleton3D
+        if not is_instance_valid(skeleton):
+            continue
+        var index := int(bone["index"])
+        var base: Quaternion = bone["base"]
+        var weight := float(bone["weight"])
+        var target := base * Quaternion(Vector3.UP, player_body_turn_angle * weight)
+        skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, 1.0 - exp(-11.0 * delta)))
+
 func _update_landing_pose(delta: float) -> void:
     if player_leg_bones.is_empty():
         return
@@ -2243,6 +2281,7 @@ func _update_player(delta: float) -> void:
     player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
     player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
     var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
+    _update_player_body_turn(delta, turn)
     previous_direction = direction
     if player_dragon_visual:
         player_dragon_visual.scale = Vector3.ONE * 1.50
