@@ -1566,8 +1566,35 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       var attempts = 0;
       while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 12) {
         attempts++;
-        final candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
-          180 + mapRandom.nextDouble() * (_worldSize.height - 360));
+        final index = stageObstacles.length;
+        final Offset candidate;
+        switch (profile.mapStyle) {
+          case 1:
+            candidate = Offset(360 + (index % 5) * 560,
+              220 + mapRandom.nextDouble() * (_worldSize.height - 440));
+            break;
+          case 2:
+            final a = mapRandom.nextDouble() * math.pi * 2;
+            final radius = 850 + mapRandom.nextDouble() * 350;
+            candidate = Offset(_worldSize.width / 2 + math.cos(a) * radius,
+              _worldSize.height / 2 + math.sin(a) * radius);
+            break;
+          case 3:
+            final quadrant = mapRandom.nextInt(4);
+            final clusterX = quadrant.isEven ? 720.0 : 2280.0;
+            final clusterY = quadrant < 2 ? 720.0 : 2280.0;
+            candidate = Offset((clusterX + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0),
+              (clusterY + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0));
+            break;
+          case 4:
+            final x = 180 + mapRandom.nextDouble() * (_worldSize.width - 360);
+            final y = (x * 0.68 + mapRandom.nextDouble() * 700 + 150) % (_worldSize.height - 300) + 150;
+            candidate = Offset(x, y);
+            break;
+          default:
+            candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
+              180 + mapRandom.nextDouble() * (_worldSize.height - 360));
+        }
         if ((candidate - Offset(_worldSize.width / 2, _worldSize.height / 2)).distance < 470) continue;
         if (stageObstacles.any((point) => (point - candidate).distance < 115)) continue;
         stageObstacles.add(candidate);
@@ -1659,13 +1686,18 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   FoodItem _randomFood() {
-    return FoodItem(
-      pos: Offset(
-        (_stageRandom ?? _rnd).nextDouble() * (_worldSize.width - 80) + 40,
-        (_stageRandom ?? _rnd).nextDouble() * (_worldSize.height - 80) + 40,
-      ),
-      color: _fruitColors[(_stageRandom ?? _rnd).nextInt(_fruitColors.length)],
-    );
+    final random = _stageRandom ?? _rnd;
+    var position = Offset.zero;
+    var attempts = 0;
+    do {
+      position = Offset(
+        random.nextDouble() * (_worldSize.width - 80) + 40,
+        random.nextDouble() * (_worldSize.height - 80) + 40,
+      );
+      attempts++;
+    } while (_activeStageNumber != null && attempts < 30 &&
+        stageObstacles.any((obstacle) => _wrappedDistance(position, obstacle) < 72));
+    return FoodItem(pos: position, color: _fruitColors[random.nextInt(_fruitColors.length)]);
   }
 
   void _updateGame() {
