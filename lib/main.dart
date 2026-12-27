@@ -2710,7 +2710,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             );
           },
         ),
-      );;
+      );
     }
   }
 
