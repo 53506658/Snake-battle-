@@ -2942,9 +2942,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           ),
                                                         ),
                                                         Text(
-                                                          _activeStageNumber == null
-                                                              ? 'Level ${GameSettings.level}'
-                                                              : 'Level ${GameSettings.level} • STAGE $_activeStageNumber',
+                                                          'Level ${GameSettings.level}',
                                                           style:
                                                               const TextStyle(
                                                             color: Colors.yellow,
@@ -2953,9 +2951,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           ),
                                                         ),
                                                         Text(
-                                                          _activeStageNumber == null
-                                                              ? 'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}'
-                                                              : 'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length} • $_stageProgressLabel',
+                                                          'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}',
                                                           style:
                                                               const TextStyle(
                                                             color: Colors.orange,
