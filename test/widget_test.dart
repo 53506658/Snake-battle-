@@ -613,8 +613,13 @@ void main() {
     expect(turboJoystick, findsOneWidget);
     expect(minimap, findsOneWidget);
     expect(tester.getSize(minimap).width, greaterThan(60));
-    expect(tester.getSize(movementJoystick), const Size(120, 120));
-    expect(tester.getSize(turboJoystick), const Size(120, 120));
+    final movementJoystickSize = tester.getSize(movementJoystick);
+    final turboJoystickSize = tester.getSize(turboJoystick);
+    // Joysticks intentionally scale down in landscape layouts to preserve
+    // usable board space; verify their responsive bounds and matching sizes.
+    expect(movementJoystickSize.width, inInclusiveRange(69.6, 120.0));
+    expect(movementJoystickSize.height, movementJoystickSize.width);
+    expect(turboJoystickSize, movementJoystickSize);
 
     await dragToDirection(0);
     expect(await playerAngle(), closeTo(0, 0.01));
