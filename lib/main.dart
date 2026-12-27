@@ -2765,7 +2765,7 @@ class GamePainter extends CustomPainter {
     ];
     final spritePaint = Paint()
       ..isAntiAlias = true
-      ..filterQuality = FilterQuality.medium;
+      ..filterQuality = FilterQuality.high;
     for (final snake in renderOrder) {
       if (!snake.alive) continue;
 
@@ -2773,16 +2773,6 @@ class GamePainter extends CustomPainter {
       if (snake.body.length > 1) {
         final bodyPath = Path();
         final bodyPaint = Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color.lerp(snake.color, Colors.white, 0.42)!,
-              snake.color,
-              Color.lerp(snake.color, Colors.black, 0.38)!,
-            ],
-            stops: const [0, 0.48, 1],
-          ).createShader(Offset.zero & size)
           ..style = PaintingStyle.stroke
           ..strokeWidth = cellSize * 0.72
           ..strokeCap = StrokeCap.round
@@ -2808,7 +2798,10 @@ class GamePainter extends CustomPainter {
               canvas.translate(0, cellSize * 0.08);
               canvas.drawPath(bodyPath, shadowPaint);
               canvas.restore();
-              canvas.drawPath(bodyPath, bodyPaint);
+              canvas.drawPath(
+                bodyPath,
+                bodyPaint..shader = _bodyShader(snake.color, bodyPath.getBounds()),
+              );
             }
             bodyPath
               ..reset()
@@ -2884,6 +2877,26 @@ class GamePainter extends CustomPainter {
   }
 
   static final Map<int, ColorFilter> _skinColorFilters = {};
+
+  Shader _bodyShader(Color color, Rect bounds) {
+    final shaderBounds = Rect.fromLTWH(
+      bounds.left,
+      bounds.top,
+      math.max(bounds.width, 1.0),
+      math.max(bounds.height, 1.0),
+    );
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color.lerp(color, Colors.white, 0.48)!,
+        Color.lerp(color, Colors.white, 0.12)!,
+        color,
+        Color.lerp(color, Colors.black, 0.30)!,
+      ],
+      stops: const [0.0, 0.24, 0.62, 1.0],
+    ).createShader(shaderBounds);
+  }
 
   ColorFilter _skinColorFilter(Color color) {
     return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
@@ -2997,9 +3010,7 @@ class GamePainter extends CustomPainter {
         sourceRect,
         destinationRect,
         spritePaint
-          ..colorFilter = snake.isPlayer && snake.skinId == 'default'
-              ? null
-              : _skinColorFilter(snake.color),
+          ..colorFilter = _skinColorFilter(snake.color),
       );
       canvas.restore();
       return;
