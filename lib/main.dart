@@ -1583,8 +1583,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             final quadrant = mapRandom.nextInt(4);
             final clusterX = quadrant.isEven ? 720.0 : 2280.0;
             final clusterY = quadrant < 2 ? 720.0 : 2280.0;
-            candidate = Offset((clusterX + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0),
-              (clusterY + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0));
+            candidate = Offset((clusterX + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0).toDouble(),
+              (clusterY + (mapRandom.nextDouble() - 0.5) * 520).clamp(180.0, 2820.0).toDouble());
             break;
           case 4:
             final x = 180 + mapRandom.nextDouble() * (_worldSize.width - 360);
