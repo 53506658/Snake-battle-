@@ -1660,7 +1660,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 30) {
         attempts++;
         final index = attempts - 1;
-        final Offset candidate;
+        Offset candidate;
         switch (profile.mapStyle) {
           case 1: // Parallel barrier rows with deliberate openings.
             final column = index % 4;
@@ -1681,10 +1681,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             candidate = Offset(clusterX + (mapRandom.nextDouble() - 0.5) * 430,
               clusterY + (mapRandom.nextDouble() - 0.5) * 430);
             break;
-          case 4: // Zig-zag wall across the arena.
-            final x = 260 + index * 235.0;
-            final y = index.isEven ? 420.0 + mapRandom.nextDouble() * 180 : 2400.0 - mapRandom.nextDouble() * 180;
-            candidate = Offset(x % 2780, y);
+          case 4: // Multi-row zig-zag lanes with safe gaps.
+            final column = index % 10;
+            final row = index ~/ 10;
+            candidate = Offset(
+              180 + column * 290.0,
+              380 + row * 720.0 + (column.isEven ? 0 : 180),
+            );
             break;
           case 5: // Maze-like alternating corridors.
             final row = index ~/ 4;
@@ -1747,6 +1750,17 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           default: // Scattered rocks.
             candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
               180 + mapRandom.nextDouble() * (_worldSize.height - 360));
+        }
+
+        // Keep the designed pattern as the primary layout. If a dense pattern
+        // runs out of valid unique positions, fill the remaining slots with
+        // deterministic seeded positions instead of silently creating a
+        // shorter obstacle course.
+        if (attempts > profile.obstacleCount * 10) {
+          candidate = Offset(
+            180 + mapRandom.nextDouble() * (_worldSize.width - 360),
+            180 + mapRandom.nextDouble() * (_worldSize.height - 360),
+          );
         }
         if ((candidate - Offset(_worldSize.width / 2, _worldSize.height / 2)).distance < 470) continue;
         if (candidate.dx < 100 || candidate.dx > 2900 || candidate.dy < 100 || candidate.dy > 2900) continue;
