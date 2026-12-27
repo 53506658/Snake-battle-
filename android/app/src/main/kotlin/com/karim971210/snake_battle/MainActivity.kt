@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
                 getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
                     .edit()
                     .putBoolean("flutter.sb_resume_battle_arena", false)
+                    .putBoolean("flutter.sb_battle_game_over_confirmed", false)
                     .apply()
             }
             // RESULT_OK is reserved for a normal match exit (game over).
