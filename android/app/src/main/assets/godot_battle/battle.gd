@@ -2198,9 +2198,11 @@ func _update_player_body_turn(delta: float, turn_amount: float) -> void:
         var index := int(bone["index"])
         var base: Quaternion = bone["base"]
         var current_pose := skeleton.get_bone_pose_rotation(index)
-        # When an AnimationPlayer is present, start from this frame's authored
-        # pose; without one, return to the cached rest pose without accumulating.
-        if is_instance_valid(player_animation_player):
+        # Only use the live pose while an authored clip is actively writing
+        # the skeleton. A stopped AnimationPlayer leaves the previous
+        # procedural pose in place; using it as a new base accumulates twist
+        # every frame and makes the dragon look rigidly over-rotated.
+        if is_instance_valid(player_animation_player) and player_animation_player.is_playing():
             base = current_pose
         var weight := float(bone["weight"])
         var target := base * Quaternion(Vector3.UP, player_body_turn_angle * weight)
