@@ -199,7 +199,9 @@ func _create_terrain_texture() -> Texture2D:
     var palette: Array[Color] = []
     match selected_world_id:
         "tropical_forest":
-            palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
+            # Earthy forest floor: brown soil, leaf litter and muted olive patches,
+            # not a continuous saturated green carpet.
+            palette = [Color(0.25, 0.19, 0.12), Color(0.36, 0.26, 0.16), Color(0.45, 0.34, 0.22), Color(0.27, 0.31, 0.18), Color(0.50, 0.42, 0.29), Color(0.33, 0.29, 0.20)]
         "farm_village":
             palette = [Color(0.39, 0.27, 0.16), Color(0.54, 0.39, 0.23), Color(0.34, 0.31, 0.21), Color(0.62, 0.51, 0.34), Color(0.30, 0.39, 0.22), Color(0.47, 0.42, 0.29)]
         "snowy_mountains":
@@ -251,7 +253,7 @@ func _repair_missing_model_materials(node: Node, model_name: String) -> void:
                 var missing_texture := current_material == null
                 if standard_material != null:
                     var color := standard_material.albedo_color
-                    missing_texture = standard_material.albedo_texture == null and color.r > 0.88 and color.g > 0.88 and color.b > 0.88
+                    missing_texture = standard_material.albedo_texture == null
                 if missing_texture:
                     var repaired := StandardMaterial3D.new()
                     if standard_material != null:
@@ -271,8 +273,8 @@ func _build_world() -> void:
     floor.name = "Procedural3DTerrain"
     floor.mesh = _create_terrain_mesh()
     arena_material = StandardMaterial3D.new()
-    # The generated texture already contains the arena's earth/grass palette.
-    # White albedo keeps those natural colors intact instead of crushing them.
+    # The generated texture carries the arena's earth/grass palette.
+    # Keep the material neutral so it cannot add a green cast.
     arena_material.albedo_color = Color.WHITE
     arena_material.albedo_texture = _create_terrain_texture()
     arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
@@ -359,10 +361,10 @@ func _build_world() -> void:
             environment.fog_light_color = Color(0.63, 0.74, 0.76)
     sky.sky_material = sky_material
     environment.sky = sky
-    # Use the sky as a neutral, broad light source instead of tinting every
-    # model with one biome color. This restores the different colors/materials
-    # in trees, rocks, buildings, water and terrain.
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    # Use neutral color ambient light. Sampling the green-biased forest horizon
+    # as ambient illumination was tinting rocks, buildings and ground alike.
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.78, 0.78, 0.78)
     environment.ambient_light_energy = 0.78
     environment.fog_enabled = true
     # Very light neutral atmospheric depth; colored fog was washing out each
