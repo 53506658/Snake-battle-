@@ -12,7 +12,9 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == godotRequestCode) {
-            pendingGodotResult?.success(null)
+            // RESULT_OK is reserved for a normal match exit (game over).
+            // RESULT_CANCELED means the player left with the phone Back button.
+            pendingGodotResult?.success(resultCode == RESULT_OK)
             pendingGodotResult = null
         }
     }
