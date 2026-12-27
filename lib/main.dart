@@ -4570,6 +4570,7 @@ class _BattleScreenState extends State<BattleScreen>
   bool _inBattle = false;
   bool _rewardInProgress = false;
   bool _gameOverDialogOpen = false;
+  bool _recoveredGameOverActive = false;
 
   Future<void> _watchLifeReward() async {
     if (_rewardInProgress) return;
@@ -4633,6 +4634,8 @@ class _BattleScreenState extends State<BattleScreen>
             TextButton(
               onPressed: () async {
                 await _clearBattleRecoveryMarker();
+                AdService.instance.setGameplayActive(false);
+                _recoveredGameOverActive = false;
                 if (!mounted || !dialogContext.mounted) return;
                 final navigator = Navigator.of(context);
                 Navigator.of(dialogContext).pop();
@@ -4686,6 +4689,12 @@ class _BattleScreenState extends State<BattleScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (GameSettings.showRecoveredBattleGameOver) {
+      // A restored defeat dialog is still part of the Battle session. Keep
+      // App Open ads suppressed before banner initialization can start.
+      _recoveredGameOverActive = true;
+      AdService.instance.setGameplayActive(true);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       AdService.instance.showBannerAd(context);
@@ -4708,7 +4717,9 @@ class _BattleScreenState extends State<BattleScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (_inBattle) AdService.instance.setGameplayActive(false);
+    // This route owns the Battle gameplay gate, including a restored or
+    // newly displayed YOU LOST dialog. Always release it when leaving.
+    AdService.instance.setGameplayActive(false);
     super.dispose();
   }
 
@@ -4742,8 +4753,8 @@ class _BattleScreenState extends State<BattleScreen>
       });
       // MainActivity completes this call only after GodotApp has closed.
       _inBattle = false;
-      AdService.instance.setGameplayActive(false);
       if (gameOver != true) {
+        AdService.instance.setGameplayActive(false);
         // The player used the phone Back button. This is an ordinary exit,
         // not a defeat: clear recovery state and return to the Battle menu.
         await _clearBattleRecoveryMarker();
