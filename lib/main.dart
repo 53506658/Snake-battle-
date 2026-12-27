@@ -4570,7 +4570,6 @@ class _BattleScreenState extends State<BattleScreen>
   bool _inBattle = false;
   bool _rewardInProgress = false;
   bool _gameOverDialogOpen = false;
-  bool _recoveredGameOverActive = false;
 
   Future<void> _watchLifeReward() async {
     if (_rewardInProgress) return;
@@ -4635,7 +4634,6 @@ class _BattleScreenState extends State<BattleScreen>
               onPressed: () async {
                 await _clearBattleRecoveryMarker();
                 AdService.instance.setGameplayActive(false);
-                _recoveredGameOverActive = false;
                 if (!mounted || !dialogContext.mounted) return;
                 final navigator = Navigator.of(context);
                 Navigator.of(dialogContext).pop();
@@ -4692,7 +4690,6 @@ class _BattleScreenState extends State<BattleScreen>
     if (GameSettings.showRecoveredBattleGameOver) {
       // A restored defeat dialog is still part of the Battle session. Keep
       // App Open ads suppressed before banner initialization can start.
-      _recoveredGameOverActive = true;
       AdService.instance.setGameplayActive(true);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
