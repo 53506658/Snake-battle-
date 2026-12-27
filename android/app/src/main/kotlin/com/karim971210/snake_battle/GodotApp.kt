@@ -329,15 +329,26 @@ class GodotApp : GodotActivity() {
     }
 
     override fun onBackPressed() {
-        // Clear the persisted recovery marker before Flutter can be recreated.
-        // Otherwise SplashScreen may mistake this voluntary exit for a defeat
-        // and reopen Battle Arena with a stale YOU LOST dialog.
-        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-            .edit()
-            .putBoolean("flutter.sb_resume_battle_arena", false)
-            .putBoolean("flutter.sb_battle_game_over_confirmed", false)
-            .apply()
-        setResult(Activity.RESULT_CANCELED)
+        val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        val gameOverConfirmed = preferences.getBoolean(
+            "flutter.sb_battle_game_over_confirmed",
+            false
+        )
+
+        if (gameOverConfirmed) {
+            // Godot calls quit() after recording a confirmed defeat. GodotActivity
+            // can route that shutdown through onBackPressed(); never overwrite
+            // the RESULT_OK game-over result with RESULT_CANCELED here.
+            setResult(Activity.RESULT_OK)
+            Log.i("GodotApp", "Preserving confirmed Battle game-over result")
+        } else {
+            // A real user Back action is an ordinary exit, not a defeat.
+            preferences.edit()
+                .putBoolean("flutter.sb_resume_battle_arena", false)
+                .putBoolean("flutter.sb_battle_game_over_confirmed", false)
+                .apply()
+            setResult(Activity.RESULT_CANCELED)
+        }
         super.onBackPressed()
     }
 
