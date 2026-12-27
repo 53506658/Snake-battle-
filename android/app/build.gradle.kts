@@ -162,6 +162,26 @@ tasks.register<Sync>("syncGodotBattleAssets") {
         exclude("**/*.zip", "**/*.7z", "**/*.rar", "**/*.tar", "**/*.tar.gz")
     }
     into(layout.projectDirectory.dir("src/main/assets"))
+    doLast {
+        val requiredBattleBackgrounds = listOf(
+            "battle_world_tropical.jpg",
+            "battle_world_village.jpg",
+            "battle_world_snow.jpg",
+            "battle_world_river.jpg",
+            "battle_world_bridges.jpg",
+            "battle_world_railway.jpg",
+            "battle_world_wetlands.jpg"
+        )
+        val missingBattleBackgrounds = requiredBattleBackgrounds.filter { name ->
+            !layout.projectDirectory.file("src/main/assets/assets/images/$name").asFile.isFile
+        }
+        if (missingBattleBackgrounds.isNotEmpty()) {
+            throw GradleException(
+                "Battle world images were not copied into Android assets: " +
+                    missingBattleBackgrounds.joinToString()
+            )
+        }
+    }
 }
 
 tasks.named("preBuild").configure {
