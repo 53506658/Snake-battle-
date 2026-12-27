@@ -2910,12 +2910,17 @@ func _finish_godot_activity_for_flutter() -> void:
             if activity != null:
                 activity.setResult(-1) # Activity.RESULT_OK
                 var preferences = activity.getSharedPreferences("FlutterSharedPreferences", 0)
-                preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).apply()
+                preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).commit()
+                # Explicitly finish the Android Activity after setting RESULT_OK.
+                # Relying on get_tree().quit() alone can tear down the Godot loop
+                # without reliably delivering the Activity result to Flutter.
+                activity.finish()
+                print("[BATTLE_RESULT] confirmed defeat: Activity.finish() requested")
             else:
                 push_warning("Battle game-over result could not reach the Android Activity.")
         else:
             push_warning("AndroidRuntime is unavailable; Battle result remains canceled.")
-    # Quit through Godot's orderly lifecycle to protect renderer teardown.
+    # Finish the engine after the Android Activity has received the result.
     get_tree().quit()
 
 func _update_camera(delta: float) -> void:
