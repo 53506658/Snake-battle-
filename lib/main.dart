@@ -2160,6 +2160,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
               snakeB.body.removeAt(0);
             }
           }
+          // A player hit applies knockback and starts invulnerability. Stop
+          // this collision pass immediately so another pair cannot damage the
+          // same player during the same movement frame.
+          if ((snakeA.isPlayer || snakeB.isPlayer) && _isInvincible) return;
         }
 
         // Resolve head-to-body contact across the full opponent body. The
