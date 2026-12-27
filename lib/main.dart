@@ -863,6 +863,12 @@ class StageProfile {
     2 => 'SURVIVE $surviveSeconds SECONDS',
     _ => 'COLLECT $targetFood FOOD ITEMS',
   };
+  String get shortObjectiveLabel => switch (objective) {
+    0 => 'SCORE $targetPoints',
+    1 => 'DEFEAT $targetKills',
+    2 => 'SURVIVE ${surviveSeconds}s',
+    _ => 'COLLECT $targetFood',
+  };
 }
 class StageCampaign {
   static const int count = 5000;
@@ -883,6 +889,7 @@ class StageCampaign {
   }
   static String backgroundId(int stage) => GameSettings.backgrounds[profile(stage).biome].id;
   static String objectiveFor(int stage) => profile(stage).objectiveLabel;
+  static String shortObjectiveFor(int stage) => profile(stage).shortObjectiveLabel;
   static int goalFor(int stage) => profile(stage).targetPoints;
 }
 
@@ -1004,7 +1011,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                     Icon(!isUnlocked ? Icons.lock : (isCompleted ? Icons.check_circle : Icons.flag), color: !isUnlocked ? Colors.white38 : Colors.white, size: 25),
                     const SizedBox(height: 5),
                     Text('STAGE $stage', style: TextStyle(color: isUnlocked ? Colors.white : Colors.white38, fontWeight: FontWeight.bold)),
-                    Text(isUnlocked ? StageCampaign.objectiveFor(stage) : 'LOCKED', style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
+                    Text(isUnlocked ? StageCampaign.shortObjectiveFor(stage) : 'LOCKED', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
                   ]),
                 ),
               );
@@ -2064,7 +2071,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 _wrappedDistance(b.pos, enemyHead)
             ? a
             : b);
-    addDirection(_wrappedDirection(enemyHead, nearestFood.pos), 1.0);
+    final aggression = _stageProfile?.aggression ?? 1.0;
+    addDirection(_wrappedDirection(enemyHead, nearestFood.pos), aggression);
 
     for (final other in snakes) {
       if (other == enemy || !other.alive) continue;
@@ -2085,7 +2093,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       } else if (isSmaller && distance < 230) {
         // Hunt a nearby weaker opponent, including the player, but only
         // when there is a safe size advantage.
-        addDirection(towardOther, distance < 120 ? 2.0 : 1.25);
+        addDirection(towardOther, (distance < 120 ? 2.0 : 1.25) * aggression);
       }
 
       // Avoid the entire body, not just the opponent's head. This reduces
