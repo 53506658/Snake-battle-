@@ -1644,9 +1644,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         final headB = _currentHeadPosition(snakeB);
 
         if (_wrappedDistance(headA, headB) < 25) {
-          if (snakeA.length > snakeB.length + 2) {
+          if (snakeA.length > snakeB.length) {
             _eatSnake(snakeA, snakeB);
-          } else if (snakeB.length > snakeA.length + 2) {
+          } else if (snakeB.length > snakeA.length) {
             _eatSnake(snakeB, snakeA);
           } else {
             if (snakeA.isPlayer) _applyDamage();
@@ -1680,7 +1680,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             .take(snakeB.body.length > 4 ? snakeB.body.length - 4 : 0)
             .any((segment) => _wrappedDistance(headA, segment) < 25);
         if (aHitsB) {
-          if (snakeA.length > snakeB.length + 1) {
+          if (snakeA.length > snakeB.length) {
             _eatSnake(snakeA, snakeB);
           } else {
             _eatSnake(snakeB, snakeA);
@@ -1692,7 +1692,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             .take(snakeA.body.length > 4 ? snakeA.body.length - 4 : 0)
             .any((segment) => _wrappedDistance(headB, segment) < 25);
         if (bHitsA) {
-          if (snakeB.length > snakeA.length + 1) {
+          if (snakeB.length > snakeA.length) {
             _eatSnake(snakeB, snakeA);
           } else {
             _eatSnake(snakeA, snakeB);
