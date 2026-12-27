@@ -151,10 +151,10 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) {
         final restoreBattleArena = GameSettings.resumeBattleArena;
         if (restoreBattleArena) {
-          // Keep the persisted recovery marker until BattleScreen has
-          // actually pushed the YOU LOST dialog. Clearing it here creates
-          // a race if Android recreates MainActivity during route navigation.
-          GameSettings.showRecoveredBattleGameOver = true;
+          // Restore a defeat dialog only after Godot explicitly persisted it.
+          // An active-session marker alone must not create a false YOU LOST.
+          GameSettings.showRecoveredBattleGameOver =
+              GameSettings.battleGameOverConfirmed;
         }
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -357,6 +357,7 @@ class GameSettings {
   // Restore the Battle Arena route if Android recreates the Flutter process
   // after the separate Godot Activity exits under memory pressure.
   static bool resumeBattleArena = false;
+  static bool battleGameOverConfirmed = false;
   static bool showRecoveredBattleGameOver = false;
   static int totalPoints = 0;
   static int coins = 0;
@@ -380,6 +381,8 @@ class GameSettings {
     try {
       final p = await SharedPreferences.getInstance();
       resumeBattleArena = p.getBool('sb_resume_battle_arena') ?? false;
+      battleGameOverConfirmed =
+          p.getBool('sb_battle_game_over_confirmed') ?? false;
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
       maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 5000).toInt();
@@ -4598,7 +4601,9 @@ class _BattleScreenState extends State<BattleScreen>
   Future<void> _clearBattleRecoveryMarker() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('sb_resume_battle_arena', false);
+    await preferences.setBool('sb_battle_game_over_confirmed', false);
     GameSettings.resumeBattleArena = false;
+    GameSettings.battleGameOverConfirmed = false;
     GameSettings.showRecoveredBattleGameOver = false;
   }
 
@@ -4733,8 +4738,10 @@ class _BattleScreenState extends State<BattleScreen>
       // marker. SplashScreen reads this static value if Android recreates
       // the Flutter Activity without restarting the Dart process.
       GameSettings.resumeBattleArena = true;
+      GameSettings.battleGameOverConfirmed = false;
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', true);
+      await preferences.setBool('sb_battle_game_over_confirmed', false);
       final adAllowed = AdService.instance.canRequestAds;
       final gameOver = await _godotChannel.invokeMethod<bool>('launchBattle', {
         // Keep the six selected Snake backgrounds linked to Battle's
@@ -4769,7 +4776,9 @@ class _BattleScreenState extends State<BattleScreen>
       AdService.instance.setGameplayActive(false);
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', false);
+      await preferences.setBool('sb_battle_game_over_confirmed', false);
       GameSettings.resumeBattleArena = false;
+      GameSettings.battleGameOverConfirmed = false;
       GameSettings.showRecoveredBattleGameOver = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -4781,7 +4790,9 @@ class _BattleScreenState extends State<BattleScreen>
       AdService.instance.setGameplayActive(false);
       final preferences = await SharedPreferences.getInstance();
       await preferences.setBool('sb_resume_battle_arena', false);
+      await preferences.setBool('sb_battle_game_over_confirmed', false);
       GameSettings.resumeBattleArena = false;
+      GameSettings.battleGameOverConfirmed = false;
       GameSettings.showRecoveredBattleGameOver = false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
