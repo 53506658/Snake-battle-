@@ -336,10 +336,9 @@ class GodotApp : GodotActivity() {
     // dispatching onBackPressed(). Resolve the result at the final Activity
     // finish boundary so a confirmed defeat always reaches MainActivity.
     override fun finish() {
-        setResult(
-            if (hasConfirmedBattleGameOver()) Activity.RESULT_OK
-            else Activity.RESULT_CANCELED
-        )
+        val confirmed = hasConfirmedBattleGameOver()
+        setResult(if (confirmed) Activity.RESULT_OK else Activity.RESULT_CANCELED)
+        Log.i("GodotApp", "finish(): confirmedBattleGameOver=$confirmed")
         super.finish()
     }
 
