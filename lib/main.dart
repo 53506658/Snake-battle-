@@ -1821,6 +1821,19 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+  // Limit enemy steering to a gradual turn so each body segment follows
+  // the previous one instead of folding across the snake's own body.
+  double _turnAngleToward(double currentAngle, double targetAngle) {
+    final delta = (targetAngle - currentAngle + math.pi) %
+            (math.pi * 2) -
+        math.pi;
+    const maxTurnPerSegment = math.pi / 10; // 18 degrees per body segment.
+    final limitedDelta = delta
+        .clamp(-maxTurnPerSegment, maxTurnPerSegment)
+        .toDouble();
+    return currentAngle + limitedDelta;
+  }
+
   void _updateEnemyAngle(SnakeEntity enemy) {
     if (foods.isEmpty) return;
 
@@ -1835,12 +1848,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       return da < db ? a : b;
     });
 
+    var desiredAngle = enemy.angle;
     if (playerDistance < 200 && enemy.length >= player.length - 2) {
       final direction = _wrappedDirection(enemyHead, playerHead).direction;
-      enemy.angle = direction + (_rnd.nextDouble() - 0.5) * 0.3;
+      desiredAngle = direction + (_rnd.nextDouble() - 0.5) * 0.3;
     } else {
       final direction = _wrappedDirection(enemyHead, nearestFood.pos).direction;
-      enemy.angle = direction + (_rnd.nextDouble() - 0.5) * 0.2;
+      desiredAngle = direction + (_rnd.nextDouble() - 0.5) * 0.2;
     }
 
     for (final other in snakes) {
@@ -1851,10 +1865,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             otherHead,
             enemyHead,
           ).direction;
-          enemy.angle = avoidDirection + (_rnd.nextDouble() - 0.5);
+          desiredAngle = avoidDirection + (_rnd.nextDouble() - 0.5);
         }
       }
     }
+
+    // Apply one bounded turn after all steering decisions. This prevents
+    // instant reversals and sharp corners that make enemy body segments overlap.
+    enemy.angle = _turnAngleToward(enemy.angle, desiredAngle);
   }
 
   Future<void> _reviveAfterReward() async {
