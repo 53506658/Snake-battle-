@@ -3730,6 +3730,21 @@ class GamePainter extends CustomPainter {
     });
   }
 
+  // Keep sprite artwork inside the same tapered silhouette as the
+  // smooth body ribbon. Index 0 is the tail; the last index meets the head.
+  double _segmentTaper(SnakeEntity snake, int index) {
+    final lastIndex = snake.body.length - 1;
+    if (lastIndex <= 0) return 1.0;
+    final tailTaper = (0.32 + index / 2.0 * 0.68)
+        .clamp(0.32, 1.0)
+        .toDouble();
+    final segmentsFromHead = lastIndex - index;
+    final neckTaper = (0.68 + segmentsFromHead / 2.0 * 0.32)
+        .clamp(0.68, 1.0)
+        .toDouble();
+    return math.min(tailTaper, neckTaper).toDouble();
+  }
+
   void _drawSegment(
     Canvas canvas,
     SnakeEntity snake,
@@ -3755,7 +3770,8 @@ class GamePainter extends CustomPainter {
                 ? (body2Image ?? body1Image)
                 : (body1Image ?? body2Image);
     if (image != null) {
-      final spriteSize = cellSize * 1.12;
+      final taper = isHead ? 1.0 : _segmentTaper(snake, index);
+      final spriteSize = cellSize * 1.12 * taper;
       final sourceSize = math.min(image.width, image.height).toDouble();
       final sourceRect = isHead || isTail
           ? Rect.fromLTWH(
@@ -3770,10 +3786,12 @@ class GamePainter extends CustomPainter {
               sourceSize,
               sourceSize,
             );
+      // The old fixed-size sprites covered the tapered ribbon beneath
+      // them. Scale every body sprite by its local taper, including the tail.
       final spriteWidth = isHead
           ? spriteSize * image.width / image.height
           : isTail
-              ? spriteSize * 1.7
+              ? spriteSize * 1.35
               : spriteSize;
       final spriteHeight = isHead
           ? spriteSize
@@ -3793,15 +3811,17 @@ class GamePainter extends CustomPainter {
               ? angle + math.pi
               : angle;
       canvas.rotate(spriteAngle);
-      if (!isHead && !isTail) {
+      if (!isHead) {
+        // Clip the texture to a compact rounded silhouette so transparent
+        // margins and broad sprite edges cannot undo the tail/neck taper.
         canvas.clipRRect(
           RRect.fromRectAndRadius(
             Rect.fromCenter(
               center: Offset.zero,
-              width: spriteSize,
-              height: spriteSize,
+              width: spriteWidth,
+              height: spriteHeight,
             ),
-            Radius.circular(spriteSize / 2),
+            Radius.circular(math.min(spriteWidth, spriteHeight) * 0.48),
           ),
         );
       }
