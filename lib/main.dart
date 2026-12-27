@@ -2397,6 +2397,24 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                             fontSize: 14,
                                                           ),
                                                         ),
+                                                        if (widget.stageNumber != null) ...[
+                                                          Text(
+                                                            'STAGE ${widget.stageNumber}',
+                                                            style: const TextStyle(
+                                                              color: Colors.lightGreenAccent,
+                                                              fontSize: 14,
+                                                              fontWeight: FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            'GOAL: ${StageCampaign.goalFor(widget.stageNumber!)}',
+                                                            style: const TextStyle(
+                                                              color: Colors.amberAccent,
+                                                              fontSize: 12,
+                                                              fontWeight: FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                        ],
                                                         Text(
                                                           'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}',
                                                           style:
