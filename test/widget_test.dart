@@ -465,6 +465,61 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Equal-sized body contact does not grow the enemy', (
+    WidgetTester tester,
+  ) async {
+    final soundWasEnabled = GameSettings.soundEnabled;
+    final vibrationWasEnabled = GameSettings.vibrationEnabled;
+    GameSettings.soundEnabled = false;
+    GameSettings.vibrationEnabled = false;
+    addTearDown(() {
+      GameSettings.soundEnabled = soundWasEnabled;
+      GameSettings.vibrationEnabled = vibrationWasEnabled;
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: GamePlayScreen()));
+    var gameCanvas = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is GamePainter,
+    );
+    var painter = tester.widget<CustomPaint>(gameCanvas).painter as GamePainter;
+    final player = painter.snakes.firstWhere((snake) => snake.isPlayer);
+    final enemies = painter.snakes.where((snake) => !snake.isPlayer).toList();
+    for (final enemy in enemies) {
+      enemy.alive = false;
+    }
+    for (final food in painter.foods) {
+      food.pos = const Offset(100, 100);
+    }
+
+    await tester.pump(const Duration(seconds: 3, milliseconds: 100));
+    gameCanvas = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is GamePainter,
+    );
+    painter = tester.widget<CustomPaint>(gameCanvas).painter as GamePainter;
+    final enemy = enemies.first;
+    final originalLength = player.length;
+    final collisionTarget = player.head + const Offset(20, 0);
+    enemy
+      ..alive = true
+      ..angle = 0;
+    enemy.body
+      ..clear()
+      ..addAll([
+        collisionTarget,
+        collisionTarget + const Offset(20, 0),
+        collisionTarget + const Offset(40, 0),
+        collisionTarget + const Offset(60, 0),
+        collisionTarget + const Offset(80, 0),
+      ]);
+
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(enemy.length, originalLength);
+    expect(find.text('Health: 2 / 3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test(
       'Enemy skin replaces source sprite color without affecting food or background',
       () async {
