@@ -382,7 +382,7 @@ class GameSettings {
       resumeBattleArena = p.getBool('sb_resume_battle_arena') ?? false;
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
-      maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 20).toInt();
+      maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 5000).toInt();
       soundEnabled = p.getBool('sb_sound') ?? soundEnabled;
       vibrationEnabled = p.getBool('sb_vibration') ?? vibrationEnabled;
       currentBackground = p.getString('sb_background') ?? currentBackground;
@@ -848,9 +848,41 @@ class _StartScreenState extends State<StartScreen> {
       );
 }
 
+class StageProfile {
+  final int seed, biome, mapStyle, enemyCount, foodCount, obstacleCount, objective;
+  final int targetPoints, targetKills, targetFood, surviveSeconds, playerLives;
+  final double enemySpeed, playerSpeed, aggression;
+  const StageProfile({required this.seed, required this.biome, required this.mapStyle,
+    required this.enemyCount, required this.foodCount, required this.obstacleCount,
+    required this.objective, required this.targetPoints, required this.targetKills,
+    required this.targetFood, required this.surviveSeconds, required this.enemySpeed,
+    required this.playerSpeed, required this.aggression, required this.playerLives});
+  String get objectiveLabel => switch (objective) {
+    0 => 'SCORE $targetPoints POINTS',
+    1 => 'DEFEAT $targetKills RIVAL SNAKES',
+    2 => 'SURVIVE $surviveSeconds SECONDS',
+    _ => 'COLLECT $targetFood FOOD ITEMS',
+  };
+}
 class StageCampaign {
-  static const int count = 20;
-  static int goalFor(int stage) => stage * 100;
+  static const int count = 5000;
+  static StageProfile profile(int stage) {
+    final seed = (stage * 7919 + 104729) & 0x7fffffff;
+    final random = math.Random(seed);
+    final difficulty = random.nextInt(4);
+    return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(5),
+      enemyCount: 2 + random.nextInt(3 + difficulty * 2),
+      foodCount: 8 + random.nextInt(13), obstacleCount: 5 + random.nextInt(5 + difficulty * 5),
+      objective: random.nextInt(4), targetPoints: 180 + random.nextInt(920),
+      targetKills: 1 + random.nextInt(2 + difficulty * 2), targetFood: 5 + random.nextInt(13),
+      surviveSeconds: 25 + random.nextInt(96), enemySpeed: 0.38 + random.nextDouble() * (0.20 + difficulty * 0.13),
+      playerSpeed: 0.88 + random.nextDouble() * 0.30,
+      aggression: 0.65 + random.nextDouble() * (0.45 + difficulty * 0.35),
+      playerLives: 2 + random.nextInt(4));
+  }
+  static String backgroundId(int stage) => GameSettings.backgrounds[profile(stage).biome].id;
+  static String objectiveFor(int stage) => profile(stage).objectiveLabel;
+  static int goalFor(int stage) => profile(stage).targetPoints;
 }
 
 class GameModeScreen extends StatelessWidget {
@@ -948,7 +980,7 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
       body: Container(
         decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
         child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text('UNLOCKED: $unlocked / 20', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text('UNLOCKED: $unlocked / 5000', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17))),
           Expanded(child: GridView.builder(
             padding: const EdgeInsets.all(14),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.15),
@@ -971,14 +1003,14 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
                     Icon(!isUnlocked ? Icons.lock : (isCompleted ? Icons.check_circle : Icons.flag), color: !isUnlocked ? Colors.white38 : Colors.white, size: 25),
                     const SizedBox(height: 5),
                     Text('STAGE $stage', style: TextStyle(color: isUnlocked ? Colors.white : Colors.white38, fontWeight: FontWeight.bold)),
-                    Text(isUnlocked ? '${StageCampaign.goalFor(stage)} PTS' : 'LOCKED', style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
+                    Text(isUnlocked ? StageCampaign.objectiveFor(stage) : 'LOCKED', style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
                   ]),
                 ),
               );
             },
           )),
           Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 18), child: Column(children: [
-            Text('STAGE $_selectedStage GOAL: ${StageCampaign.goalFor(_selectedStage)} POINTS', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            Text('STAGE $_selectedStage • ${StageCampaign.objectiveFor(_selectedStage)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, height: 54, child: ElevatedButton.icon(
               onPressed: _starting ? null : _startSelectedStage,
@@ -1044,7 +1076,12 @@ class GamePlayScreen extends StatefulWidget {
 class _GamePlayScreenState extends State<GamePlayScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   final math.Random _rnd = math.Random();
+  math.Random? _stageRandom;
   late List<SnakeEntity> snakes;
+  List<Offset> stageObstacles = <Offset>[];
+  int _defeatedEnemies = 0;
+  int _foodsCollected = 0;
+  int _maxPlayerHealth = 3;
   late List<FoodItem> foods;
   bool _gameInitialized = false;
   bool _gameOverInProgress = false;
@@ -1449,12 +1486,27 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
-  String get _currentBackgroundAsset => GameSettings.backgrounds
-      .firstWhere(
-        (background) => background.id == GameSettings.currentBackground,
-        orElse: () => GameSettings.backgrounds.first,
-      )
-      .asset;
+  String get _currentBackgroundAsset {
+    final stage = _activeStageNumber;
+    final id = stage == null ? GameSettings.currentBackground : StageCampaign.backgroundId(stage);
+    return GameSettings.backgrounds.firstWhere((background) => background.id == id,
+      orElse: () => GameSettings.backgrounds.first).asset;
+  }
+  StageProfile? get _stageProfile {
+    final stage = _activeStageNumber;
+    return stage == null ? null : StageCampaign.profile(stage);
+  }
+  bool _isStageObjectiveComplete() {
+    final profile = _stageProfile;
+    if (profile == null) return false;
+    switch (profile.objective) {
+      case 0: return GameSettings.totalPoints >= profile.targetPoints;
+      case 1: return _defeatedEnemies >= profile.targetKills;
+      case 2: return gameStartTime != null &&
+        DateTime.now().difference(gameStartTime!).inSeconds >= profile.surviveSeconds;
+      default: return _foodsCollected >= profile.targetFood;
+    }
+  }
 
   void _startGameLoop() {
     gameTimer?.cancel();
@@ -1493,8 +1545,26 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     gameStartTime = DateTime.now();
     GameSettings.totalPoints = 0;
     GameSettings.level = 1;
-    _playerHealth = 3;
-    _currentSpeed = _baseSpeed;
+    final profile = _stageProfile;
+    _maxPlayerHealth = profile?.playerLives ?? 3;
+    _playerHealth = _maxPlayerHealth;
+    _defeatedEnemies = 0;
+    _foodsCollected = 0;
+    _stageRandom = profile == null ? null : math.Random(profile.seed);
+    _currentSpeed = _baseSpeed * (profile?.playerSpeed ?? 1.0);
+    stageObstacles = <Offset>[];
+    if (profile != null) {
+      final mapRandom = math.Random(profile.seed ^ 0x45D9F3B);
+      var attempts = 0;
+      while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 12) {
+        attempts++;
+        final candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
+          180 + mapRandom.nextDouble() * (_worldSize.height - 360));
+        if ((candidate - Offset(_worldSize.width / 2, _worldSize.height / 2)).distance < 470) continue;
+        if (stageObstacles.any((point) => (point - candidate).distance < 115)) continue;
+        stageObstacles.add(candidate);
+      }
+    }
     _shakeOffset = 0;
     _isInvincible = true; // ✅ Set invincibility flag when resetting
     angle = 0;
@@ -1509,40 +1579,20 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       Offset(center.dx, center.dy),
     ];
 
-    final List<Offset> enemyPositions = [
-      center + const Offset(-240, -240),
-      center + const Offset(240, -240),
-      center + const Offset(-240, 240),
-      center + const Offset(240, 240),
-      center + const Offset(0, -300),
-      center + const Offset(0, 300),
-    ];
+    final enemyCount = profile?.enemyCount ?? 6;
+    final enemyPositions = List<Offset>.generate(enemyCount, (index) {
+      final a = math.pi * 2 * index / enemyCount + (profile == null ? 0 : (profile.seed % 100) / 100);
+      final radius = 520.0 + (index % 3) * 85.0;
+      return center + Offset(math.cos(a) * radius, math.sin(a) * radius);
+    });
 
-    final List<Color> enemyColors = [
-      Colors.blueAccent,
-      Colors.pinkAccent,
-      Colors.orangeAccent,
-      Colors.purpleAccent,
-      Colors.redAccent,
-      Colors.tealAccent,
-    ];
+    final List<Color> enemyColors = [Colors.blueAccent, Colors.pinkAccent, Colors.orangeAccent,
+      Colors.purpleAccent, Colors.redAccent, Colors.tealAccent, Colors.cyanAccent,
+      Colors.limeAccent, Colors.deepOrangeAccent];
 
-    final List<String> enemySkins = [
-      'ocean',
-      'sunset',
-      'gold',
-      'neon',
-      'ice',
-      'ocean',
-    ];
-    final List<double> enemyAngles = [
-      math.pi / 2,
-      -math.pi / 2,
-      math.pi,
-      0,
-      math.pi / 3,
-      -math.pi / 3,
-    ];
+    final List<String> enemySkins = ['ocean', 'sunset', 'gold', 'neon', 'ice'];
+    final List<double> enemyAngles = List<double>.generate(enemyCount,
+      (index) => math.pi * 2 * index / enemyCount + math.pi / 2);
 
     snakes = [
       SnakeEntity(
@@ -1556,7 +1606,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       ),
     ];
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < enemyCount; i++) {
       final startPos = enemyPositions[i % enemyPositions.length];
       final body = <Offset>[];
       for (int j = 0; j < 5; j++) {
@@ -1570,11 +1620,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       snakes.add(
         SnakeEntity(
           body: body,
-          color: enemyColors[i % enemyColors.length],
-          skinId: enemySkins[i % enemySkins.length],
+          color: enemyColors[(i + (profile?.seed ?? 0)) % enemyColors.length],
+          skinId: enemySkins[(i + (profile?.seed ?? 0)) % enemySkins.length],
           bodyStyle: GameSettings.skins
               .firstWhere(
-                (skin) => skin.id == enemySkins[i % enemySkins.length],
+                (skin) => skin.id == enemySkins[(i + (profile?.seed ?? 0)) % enemySkins.length],
                 orElse: () => GameSettings.skins.first,
               )
               .bodyStyle,
@@ -1585,7 +1635,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       );
     }
 
-    foods = List.generate(15, (_) => _randomFood());
+    foods = List.generate(profile?.foodCount ?? 15, (_) => _randomFood());
     isDanger = false;
     _gameInitialized = true;
 
@@ -1598,18 +1648,24 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   FoodItem _randomFood() {
     return FoodItem(
       pos: Offset(
-        _rnd.nextDouble() * (_worldSize.width - 80) + 40,
-        _rnd.nextDouble() * (_worldSize.height - 80) + 40,
+        (_stageRandom ?? _rnd).nextDouble() * (_worldSize.width - 80) + 40,
+        (_stageRandom ?? _rnd).nextDouble() * (_worldSize.height - 80) + 40,
       ),
-      color: _fruitColors[_rnd.nextInt(_fruitColors.length)],
+      color: _fruitColors[(_stageRandom ?? _rnd).nextInt(_fruitColors.length)],
     );
   }
 
   void _updateGame() {
     if (!mounted) return;
 
-    _currentSpeed = _baseSpeed + (GameSettings.totalPoints / 150) * 0.4;
+    final profile = _stageProfile;
+    _currentSpeed = (_baseSpeed + (GameSettings.totalPoints / 150) * 0.4) * (profile?.playerSpeed ?? 1.0);
     if (_currentSpeed > 8.5) _currentSpeed = 8.5;
+    if (_activeStageNumber != null && !_gameOverInProgress && !_stageCompletionInProgress &&
+        _playerHealth > 0 && _isStageObjectiveComplete()) {
+      unawaited(_completeStage());
+      return;
+    }
 
     final int newLevel = (GameSettings.totalPoints ~/ 100) + 1;
     if (newLevel > GameSettings.level) {
@@ -1670,7 +1726,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     for (final snake in snakes) {
       if (!snake.alive) continue;
 
-      final double speedMultiplier = snake.isPlayer ? 1.0 : 0.55;
+      final double speedMultiplier = snake.isPlayer ? 1.0 : (_stageProfile?.enemySpeed ?? 0.55);
       final double turboMultiplier = (isTurbo && snake.isPlayer) ? 1.9 : 1.0;
       final double speed = _currentSpeed * speedMultiplier * turboMultiplier;
       snake.movementProgress += speed * elapsedFrames;
@@ -1688,6 +1744,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             _worldSize.height,
           ),
         );
+        if (_activeStageNumber != null && stageObstacles.any((obstacle) => _wrappedDistance(nextHead, obstacle) < 34)) {
+          if (snake.isPlayer) { _applyDamage(); angle += math.pi / 2; snake.angle = angle; }
+          else { snake.angle += (snake.body.length.isEven ? 1 : -1) * math.pi / 2; }
+          continue;
+        }
         snake.body.add(nextHead);
         moved = true;
 
@@ -1698,6 +1759,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             foods.add(_randomFood());
 
             if (snake.isPlayer) {
+              _foodsCollected++;
               GameSettings.totalPoints += 10;
               GameSettings.addCoins(5);
               if (GameSettings.totalPoints > GameSettings.highScore) {
@@ -1737,7 +1799,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       _checkCollisionsByLength();
       final stage = _activeStageNumber;
       if (stage != null && !_gameOverInProgress && !_stageCompletionInProgress &&
-          _playerHealth > 0 && GameSettings.totalPoints >= StageCampaign.goalFor(stage)) {
+          _playerHealth > 0 && _isStageObjectiveComplete()) {
         unawaited(_completeStage());
         return;
       }
@@ -1862,6 +1924,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
 
     if (winner.isPlayer && !loser.isPlayer) {
+      _defeatedEnemies++;
       GameSettings.totalPoints += loserLength * 10;
       GameSettings.addCoins(loserLength * 3);
 
@@ -1947,7 +2010,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Health: $_playerHealth / 3',
+                    'Health: $_playerHealth / $_maxPlayerHealth',
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                 ),
@@ -2036,7 +2099,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     // Tiny stable variation keeps enemies from moving in identical lines
     // without introducing abrupt random turns.
     final desiredAngle = math.atan2(steerY, steerX) +
-        (_rnd.nextDouble() - 0.5) * 0.035;
+        (_rnd.nextDouble() - 0.5) * (0.035 / (_stageProfile?.aggression ?? 1.0));
     enemy.angle = _turnAngleToward(enemy.angle, desiredAngle);
   }
 
@@ -2162,7 +2225,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Stage $stage completed', style: const TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Text('Points: ${GameSettings.totalPoints} / ${StageCampaign.goalFor(stage)}'),
+          Text('Points: ${GameSettings.totalPoints}'),
+          Text(StageCampaign.objectiveFor(stage)),
           Text(stage < StageCampaign.count ? 'Stage $nextStage is now unlocked.' : 'You completed the entire campaign!', textAlign: TextAlign.center),
         ]),
         actions: [
@@ -2173,6 +2237,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           TextButton(onPressed: () {
             Navigator.of(dialogContext).pop();
             _resetGame();
+            _loadBackgroundImage(_currentBackgroundAsset);
             _startGameLoop();
           }, child: const Text('REPLAY')),
           if (stage < StageCampaign.count)
@@ -2180,6 +2245,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
               Navigator.of(dialogContext).pop();
               _activeStageNumber = nextStage;
               _resetGame();
+              _loadBackgroundImage(_currentBackgroundAsset);
               _startGameLoop();
             }, child: const Text('NEXT STAGE')),
         ],
@@ -2385,6 +2451,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                         backgroundImage,
                                                     backgroundColor:
                                                         _getBackgroundColor(),
+                                                    stageObstacles: stageObstacles,
+                                                    stageBiome: _stageProfile?.biome ?? -1,
+                                                    stageMapStyle: _stageProfile?.mapStyle ?? -1,
                                                     headImage: snakeHeadImage,
                                                     body1Image: snakeBody1Image,
                                                     body2Image: snakeBody2Image,
@@ -2506,7 +2575,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                             ),
                                                           ),
                                                           Text(
-                                                            'GOAL: ${StageCampaign.goalFor(_activeStageNumber!)}',
+                                                            StageCampaign.objectiveFor(_activeStageNumber!),
                                                             style: const TextStyle(
                                                               color: Colors.amberAccent,
                                                               fontSize: 12,
@@ -2947,8 +3016,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   double _wrapCoordinate(double coordinate, double extent) =>
       (coordinate % extent + extent) % extent;
 
-  Color _getBackgroundColor() =>
-      _bannerBackgroundColor(GameSettings.currentBackground);
+  Color _getBackgroundColor() => _bannerBackgroundColor(
+    _activeStageNumber == null ? GameSettings.currentBackground : StageCampaign.backgroundId(_activeStageNumber!));
 }
 
 class GamePainter extends CustomPainter {
@@ -2958,6 +3027,9 @@ class GamePainter extends CustomPainter {
   final double worldCellSize;
   final ui.Image? backgroundImage;
   final Color backgroundColor;
+  final List<Offset> stageObstacles;
+  final int stageBiome;
+  final int stageMapStyle;
   final ui.Image? headImage;
   final ui.Image? body1Image;
   final ui.Image? body2Image;
@@ -2971,6 +3043,9 @@ class GamePainter extends CustomPainter {
     required this.worldCellSize,
     required this.backgroundImage,
     required this.backgroundColor,
+    this.stageObstacles = const <Offset>[],
+    this.stageBiome = -1,
+    this.stageMapStyle = -1,
     this.headImage,
     this.body1Image,
     this.body2Image,
@@ -3047,6 +3122,23 @@ class GamePainter extends CustomPainter {
             Paint()..filterQuality = FilterQuality.high,
           );
         }
+      }
+    }
+    if (stageBiome >= 0) {
+      final biomeColors = <Color>[const Color(0xFF315B38), const Color(0xFFB8793C), const Color(0xFF53616E), const Color(0xFF26354D), const Color(0xFF3B315D), const Color(0xFF176A78)];
+      final terrainPaint = Paint()..color = biomeColors[stageBiome % biomeColors.length].withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke..strokeWidth = (stageMapStyle % 3 + 1) * cameraZoom;
+      for (var ring = 1; ring <= 7; ring++) {
+        canvas.drawCircle(viewportCenter, (180.0 + ring * 150.0) * cameraZoom, terrainPaint);
+      }
+      for (var index = 0; index < stageObstacles.length; index++) {
+        final pos = toCanvas(stageObstacles[index]);
+        final radius = (22.0 + (index % 4) * 8.0) * cameraZoom;
+        final rockColor = biomeColors[(stageBiome + index) % biomeColors.length];
+        final rect = Rect.fromCenter(center: pos, width: radius * (stageMapStyle.isEven ? 2.0 : 1.45), height: radius * (stageMapStyle.isEven ? 1.35 : 2.0));
+        canvas.drawOval(rect.shift(Offset(0, 3 * cameraZoom)), Paint()..color = Colors.black.withValues(alpha: 0.35));
+        canvas.drawOval(rect, Paint()..color = rockColor.withValues(alpha: 0.95));
+        canvas.drawOval(rect.deflate(radius * 0.22), Paint()..color = Colors.white.withValues(alpha: 0.16)..style = PaintingStyle.stroke..strokeWidth = 2 * cameraZoom);
       }
     }
     for (final food in foods) {
