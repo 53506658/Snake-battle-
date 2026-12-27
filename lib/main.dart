@@ -3471,7 +3471,11 @@ class GamePainter extends CustomPainter {
           ..style = PaintingStyle.fill;
 
         final points = <Offset>[];
-        void drawSmoothChunk() {
+        var isFirstChunk = true;
+        void drawSmoothChunk({
+          bool taperTail = false,
+          bool taperNeck = false,
+        }) {
           if (points.length < 2) {
             points.clear();
             return;
@@ -3522,12 +3526,16 @@ class GamePainter extends CustomPainter {
               final tangent = metric.getTangentForOffset(distance);
               if (tangent == null) continue;
 
-              final tailTaper =
-                  (0.18 + progress / 0.18 * 0.82).clamp(0.18, 1.0).toDouble();
-              final neckTaper =
-                  (0.62 + (1.0 - progress) / 0.16 * 0.38)
+              final tailTaper = taperTail
+                  ? (0.18 + progress / 0.18 * 0.82)
+                      .clamp(0.18, 1.0)
+                      .toDouble()
+                  : 1.0;
+              final neckTaper = taperNeck
+                  ? (0.62 + (1.0 - progress) / 0.16 * 0.38)
                       .clamp(0.62, 1.0)
-                      .toDouble();
+                      .toDouble()
+                  : 1.0;
               final taper = math.min(tailTaper, neckTaper).toDouble();
               final radius = cellSize * 0.41 * taper;
               final position = tangent.position;
@@ -3548,12 +3556,13 @@ class GamePainter extends CustomPainter {
         for (var i = 1; i < snake.body.length; i++) {
           final center = toCanvas(_renderedSegmentPosition(snake, i));
           if ((center - previous).distance > cellSize * 1.5) {
-            drawSmoothChunk();
+            drawSmoothChunk(taperTail: isFirstChunk);
+            isFirstChunk = false;
           }
           points.add(center);
           previous = center;
         }
-        drawSmoothChunk();
+        drawSmoothChunk(taperTail: isFirstChunk, taperNeck: true);
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
