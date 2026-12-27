@@ -3735,13 +3735,13 @@ class GamePainter extends CustomPainter {
   double _segmentTaper(SnakeEntity snake, int index) {
     final lastIndex = snake.body.length - 1;
     if (lastIndex <= 0) return 1.0;
-    final tailTaper = (0.32 + index / 2.0 * 0.68)
-        .clamp(0.32, 1.0)
-        .toDouble();
+
+    // Index 0 is the tail and the final body point joins the head.
+    // Taper the two end sections decisively; keep the middle at full width.
+    final tailTaper = (0.28 + index * 0.36).clamp(0.28, 1.0).toDouble();
     final segmentsFromHead = lastIndex - index;
-    final neckTaper = (0.68 + segmentsFromHead / 2.0 * 0.32)
-        .clamp(0.68, 1.0)
-        .toDouble();
+    final neckTaper =
+        (0.62 + segmentsFromHead * 0.19).clamp(0.62, 1.0).toDouble();
     return math.min(tailTaper, neckTaper).toDouble();
   }
 
@@ -3771,7 +3771,6 @@ class GamePainter extends CustomPainter {
                 : (body1Image ?? body2Image);
     if (image != null) {
       final taper = isHead ? 1.0 : _segmentTaper(snake, index);
-      final spriteSize = cellSize * 1.12 * taper;
       final sourceSize = math.min(image.width, image.height).toDouble();
       final sourceRect = isHead || isTail
           ? Rect.fromLTWH(
@@ -3786,18 +3785,21 @@ class GamePainter extends CustomPainter {
               sourceSize,
               sourceSize,
             );
-      // The old fixed-size sprites covered the tapered ribbon beneath
-      // them. Scale every body sprite by its local taper, including the tail.
+
+      // Keep each sprite's length along the snake's direction, but scale
+      // only its cross-section. Scaling both axes made short tapered sprites
+      // look like detached beads and let the tail artwork remain too broad.
       final spriteWidth = isHead
-          ? spriteSize * image.width / image.height
+          ? cellSize * 1.12 * image.width / image.height
           : isTail
-              ? spriteSize * 1.35
-              : spriteSize;
-      final spriteHeight = isHead
-          ? spriteSize
+              ? cellSize * 1.25
+              : cellSize * 1.12;
+      final fullSpriteHeight = isHead
+          ? cellSize * 1.12
           : isTail
               ? spriteWidth * image.height / image.width
-              : spriteSize;
+              : cellSize * 1.12;
+      final spriteHeight = isHead ? fullSpriteHeight : fullSpriteHeight * taper;
       final destinationRect = Rect.fromCenter(
         center: pos,
         width: spriteWidth,
@@ -3812,8 +3814,9 @@ class GamePainter extends CustomPainter {
               : angle;
       canvas.rotate(spriteAngle);
       if (!isHead) {
-        // Clip the texture to a compact rounded silhouette so transparent
-        // margins and broad sprite edges cannot undo the tail/neck taper.
+        // The clip follows the narrowed cross-section while retaining the
+        // segment's longitudinal footprint, preventing overlap from hiding
+        // the tapered ribbon underneath.
         canvas.clipRRect(
           RRect.fromRectAndRadius(
             Rect.fromCenter(
@@ -3821,7 +3824,7 @@ class GamePainter extends CustomPainter {
               width: spriteWidth,
               height: spriteHeight,
             ),
-            Radius.circular(math.min(spriteWidth, spriteHeight) * 0.48),
+            Radius.circular(math.min(spriteWidth, spriteHeight) * 0.42),
           ),
         );
       }
