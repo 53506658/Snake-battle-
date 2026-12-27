@@ -3,6 +3,8 @@ extends Node3D
 const WORLD_SIZE := 420.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
+# Start among the enemy size range so growth and the stronger-eats-weaker rule matter from the first encounter.
+const PLAYER_START_SIZE := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 14.0
 const FLAME_RANGE := 12.0
@@ -755,7 +757,7 @@ func _build_player() -> void:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
         player.add_child(fallback)
-    for i in range(12):
+    for i in range(PLAYER_START_SIZE):
         _add_player_segment()
     player_path.clear()
     for i in range(180):
@@ -2641,7 +2643,8 @@ func _restore_battle_snapshot() -> void:
         player_ground_height = _terrain_height(player.position.x, player.position.z)
         flight_state = DragonFlightState.GROUNDED if player.position.y <= player_ground_height + 0.6 else DragonFlightState.FLYING
     player_segments.clear()
-    var segment_count := maxi(10, int(snapshot.get("segments", 10)))
+    # Restore the actual saved size; do not silently inflate a small dragon after a rewarded revive.
+    var segment_count := maxi(1, int(snapshot.get("segments", PLAYER_START_SIZE)))
     for i in range(segment_count):
         player_segments.append(i)
     score = int(snapshot.get("score", 0))
