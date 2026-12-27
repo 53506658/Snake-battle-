@@ -2902,26 +2902,34 @@ func _show_game_over() -> void:
 
 func _finish_godot_activity_for_flutter() -> void:
     # Only a confirmed defeat may return RESULT_OK to Flutter.
-    # GodotApp defaults to RESULT_CANCELED for every other exit.
-    if OS.get_name() == "Android":
-        var android_runtime = Engine.get_singleton("AndroidRuntime")
-        if android_runtime != null:
-            var activity = android_runtime.getActivity()
-            if activity != null:
-                activity.setResult(-1) # Activity.RESULT_OK
-                var preferences = activity.getSharedPreferences("FlutterSharedPreferences", 0)
-                preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).commit()
-                # Explicitly finish the Android Activity after setting RESULT_OK.
-                # Relying on get_tree().quit() alone can tear down the Godot loop
-                # without reliably delivering the Activity result to Flutter.
-                activity.finish()
-                print("[BATTLE_RESULT] confirmed defeat: Activity.finish() requested")
-            else:
-                push_warning("Battle game-over result could not reach the Android Activity.")
-        else:
-            push_warning("AndroidRuntime is unavailable; Battle result remains canceled.")
-    # Finish the engine after the Android Activity has received the result.
-    get_tree().quit()
+    # Android Activity lifecycle operations must run on Android's UI thread.
+    if OS.get_name() != "Android":
+        get_tree().quit()
+        return
+
+    var android_runtime = Engine.get_singleton("AndroidRuntime")
+    if android_runtime == null:
+        push_error("[BATTLE_RESULT] AndroidRuntime is unavailable; keeping the game-over screen open.")
+        return
+
+    var activity = android_runtime.getActivity()
+    if activity == null:
+        push_error("[BATTLE_RESULT] Android Activity is unavailable; keeping the game-over screen open.")
+        return
+
+    # Post the entire result handoff to the Android UI thread. Do not quit
+    # Godot immediately: doing so can tear down the runtime before this
+    # queued callback finishes and before MainActivity receives the result.
+    var finish_on_ui_thread = func() -> void:
+        var preferences = activity.getSharedPreferences("FlutterSharedPreferences", 0)
+        var saved = preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).commit()
+        activity.setResult(-1) # Activity.RESULT_OK
+        print("[BATTLE_RESULT] defeat marker persisted=%s; finishing Godot Activity" % str(saved))
+        activity.finish()
+
+    var runnable = android_runtime.createRunnableFromGodotCallable(finish_on_ui_thread)
+    activity.runOnUiThread(runnable)
+    print("[BATTLE_RESULT] Activity finish queued on Android UI thread")
 
 func _update_camera(delta: float) -> void:
     # Keep the chase camera on a stable world-space bearing. Following the
