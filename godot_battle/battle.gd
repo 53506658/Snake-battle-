@@ -281,29 +281,10 @@ func _build_world() -> void:
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
-    sun.light_energy = 1.05
-    match selected_world_id:
-        "tropical_forest":
-            sun.light_color = Color(1.0, 0.94, 0.82)
-            sun.light_energy = 1.02
-        "farm_village":
-            sun.light_color = Color(1.0, 0.86, 0.68)
-            sun.light_energy = 1.08
-        "snowy_mountains":
-            sun.light_color = Color(0.78, 0.87, 1.0)
-            sun.light_energy = 1.32
-        "river_waterfall":
-            sun.light_color = Color(0.78, 0.91, 1.0)
-            sun.light_energy = 1.05
-        "bridges_dam":
-            sun.light_color = Color(0.91, 0.94, 0.96)
-            sun.light_energy = 0.98
-        "railway_tunnel":
-            sun.light_color = Color(0.78, 0.80, 0.84)
-            sun.light_energy = 0.78
-        "brazilian_wetlands":
-            sun.light_color = Color(1.0, 0.91, 0.72)
-            sun.light_energy = 1.04
+    # Neutral daylight preserves the authored colors of every arena asset.
+    # Biome identity comes from the scenery and sky, not a full-scene color cast.
+    sun.light_color = Color(1.0, 1.0, 1.0)
+    sun.light_energy = 1.15
     sun.shadow_enabled = true
     add_child(sun)
 
@@ -372,28 +353,21 @@ func _build_world() -> void:
             environment.fog_light_color = Color(0.63, 0.74, 0.76)
     sky.sky_material = sky_material
     environment.sky = sky
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_energy = 0.72
+    # Use the sky as a neutral, broad light source instead of tinting every
+    # model with one biome color. This restores the different colors/materials
+    # in trees, rocks, buildings, water and terrain.
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    environment.ambient_light_energy = 0.78
     environment.fog_enabled = true
-    # Atmospheric depth is biome-specific; keep nearby dragons and scenery clear.
+    # Very light neutral atmospheric depth; colored fog was washing out each
+    # arena and making the whole background look like one flat color.
+    environment.fog_light_color = Color(0.72, 0.76, 0.79)
     match selected_world_id:
-        "tropical_forest":
-            environment.fog_density = 0.000075
-        "farm_village":
-            environment.fog_density = 0.000035
-        "snowy_mountains":
-            environment.fog_density = 0.000065
-        "river_waterfall":
-            environment.fog_density = 0.000095
-        "bridges_dam":
-            environment.fog_density = 0.000045
         "railway_tunnel":
-            environment.fog_density = 0.00012
-        "brazilian_wetlands":
-            environment.fog_density = 0.00011
+            environment.fog_density = 0.00004
         _:
-            environment.fog_density = 0.000075
-    environment.fog_sky_affect = 0.035
+            environment.fog_density = 0.000025
+    environment.fog_sky_affect = 0.01
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
