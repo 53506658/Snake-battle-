@@ -8,7 +8,7 @@ const PLAYER_START_SIZE := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 14.0
 const FLAME_RANGE := 12.0
-const FLAME_COOLDOWN := 3.6
+const FLAME_COOLDOWN := 1.4
 const FLIGHT_ALTITUDE := 7.0
 const GROUND_DRAGON_SPEED := 7.2
 enum DragonFlightState { FLYING, LANDING_ARMED, DESCENDING, GROUNDED, TAKING_OFF }
@@ -1461,6 +1461,8 @@ func _make_flame_button(parent: Control) -> void:
     button.offset_top = button.offset_bottom - button_size
     button.add_theme_font_size_override("font_size", roundi(30.0 * ui_scale))
     button.focus_mode = Control.FOCUS_NONE
+    button.mouse_filter = Control.MOUSE_FILTER_STOP
+    button.z_index = 20
     var normal := StyleBoxFlat.new()
     normal.bg_color = Color(0.82, 0.20, 0.035, 0.94)
     normal.border_color = Color(1.0, 0.72, 0.30, 0.95)
@@ -1475,7 +1477,8 @@ func _make_flame_button(parent: Control) -> void:
     pressed.set_corner_radius_all(button_size * 0.5)
     button.add_theme_stylebox_override("pressed", pressed)
     parent.add_child(button)
-    button.pressed.connect(_fire_flame)
+    # Fire on touch-down, not touch-up: finger drift/release outside the circle must not cancel the attack.
+    button.button_down.connect(_fire_flame)
 
 func _get_dragon_body_color(node: Node, fallback_color: Color) -> Color:
     var stack: Array[Node] = [node]
