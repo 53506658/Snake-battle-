@@ -37,6 +37,35 @@ void main() {
     expect(middleWidth, 16.4);
   });
 
+  test('all 5000 campaign profiles are deterministic and bounded', () {
+    expect(StageCampaign.count, 5000);
+    for (var stage = 1; stage <= StageCampaign.count; stage++) {
+      final profile = StageCampaign.profile(stage);
+      final repeated = StageCampaign.profile(stage);
+
+      expect(profile.challengeId, ((stage - 1) % StageCampaign.challengeCount) + 1);
+      expect(profile.seed, repeated.seed);
+      expect(profile.objective, inInclusiveRange(0, 7));
+      expect(profile.biome, inInclusiveRange(0, 5));
+      expect(profile.mapStyle, inInclusiveRange(0, 11));
+      expect(profile.enemyCount, inInclusiveRange(2, 12));
+      expect(profile.foodCount, inInclusiveRange(6, 22));
+      expect(profile.obstacleCount, inInclusiveRange(7, 34));
+      expect(profile.targetKills, inInclusiveRange(1, profile.enemyCount));
+      expect(profile.targetPoints, inInclusiveRange(120, 1419));
+      expect(profile.targetFood, inInclusiveRange(3, 18));
+      expect(profile.surviveSeconds, inInclusiveRange(20, 160));
+      expect(profile.targetLength, inInclusiveRange(7, 26));
+      expect(profile.playerLives, inInclusiveRange(1, 5));
+      expect(profile.enemySpeed, inInclusiveRange(0.32, 1.10));
+      expect(profile.playerSpeed, inInclusiveRange(0.82, 1.24));
+      expect(profile.aggression, inInclusiveRange(0.55, 2.70));
+      expect(profile.objective, repeated.objective);
+      expect(profile.enemyCount, repeated.enemyCount);
+      expect(profile.obstacleCount, repeated.obstacleCount);
+    }
+  });
+
   test('bundled game images decode and audio files are present', () async {
     final imageAssets = <String>{
       GameAssets.loading,
