@@ -1834,43 +1834,75 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _updateEnemyAngle(SnakeEntity enemy) {
-    if (foods.isEmpty) return;
+    if (foods.isEmpty || !enemy.alive) return;
 
-    final player = snakes.firstWhere((s) => s.isPlayer);
-    final playerHead = _currentHeadPosition(player);
     final enemyHead = _currentHeadPosition(enemy);
-    final playerDistance = _wrappedDistance(playerHead, enemyHead);
+    var steerX = 0.0;
+    var steerY = 0.0;
 
-    final nearestFood = foods.reduce((a, b) {
-      final da = _wrappedDistance(a.pos, enemyHead);
-      final db = _wrappedDistance(b.pos, enemyHead);
-      return da < db ? a : b;
-    });
-
-    var desiredAngle = enemy.angle;
-    if (playerDistance < 200 && enemy.length >= player.length - 2) {
-      final direction = _wrappedDirection(enemyHead, playerHead).direction;
-      desiredAngle = direction + (_rnd.nextDouble() - 0.5) * 0.3;
-    } else {
-      final direction = _wrappedDirection(enemyHead, nearestFood.pos).direction;
-      desiredAngle = direction + (_rnd.nextDouble() - 0.5) * 0.2;
+    void addDirection(Offset direction, double weight) {
+      steerX += direction.dx * weight;
+      steerY += direction.dy * weight;
     }
 
+    // Food is the default objective; avoid random target switching so the
+    // enemy follows a readable path instead of twitching between updates.
+    final nearestFood = foods.reduce((a, b) =>
+        _wrappedDistance(a.pos, enemyHead) <
+                _wrappedDistance(b.pos, enemyHead)
+            ? a
+            : b);
+    addDirection(_wrappedDirection(enemyHead, nearestFood.pos), 1.0);
+
+    var fleeingFromLarger = false;
     for (final other in snakes) {
-      if (other != enemy && other.alive) {
-        final otherHead = _currentHeadPosition(other);
-        if (_wrappedDistance(enemyHead, otherHead) < 80) {
-          final avoidDirection = _wrappedDirection(
-            otherHead,
-            enemyHead,
-          ).direction;
-          desiredAngle = avoidDirection + (_rnd.nextDouble() - 0.5);
-        }
+      if (other == enemy || !other.alive) continue;
+
+      final otherHead = _currentHeadPosition(other);
+      final distance = _wrappedDistance(enemyHead, otherHead);
+      if (distance > 300) continue;
+
+      final towardOther = _wrappedDirection(enemyHead, otherHead);
+      final isLarger = other.length > enemy.length;
+      final isSmaller = other.length < enemy.length;
+
+      // A smaller enemy actively escapes a larger snake instead of
+      // suicidally chasing it. Threat avoidance takes priority over food.
+      if (isLarger && distance < 190) {
+        final away = Offset(-towardOther.dx, -towardOther.dy);
+        addDirection(away, distance < 85 ? 5.0 : 3.2);
+        fleeingFromLarger = true;
+      } else if (isSmaller && distance < 230) {
+        // Hunt a nearby weaker opponent, including the player, but only
+        // when there is a safe size advantage.
+        addDirection(towardOther, distance < 120 ? 2.0 : 1.25);
+      }
+
+      // Avoid the entire body, not just the opponent's head. This reduces
+      // head-on traps and prevents the AI from steering through long bodies.
+      for (var index = 0; index < other.body.length - 3; index++) {
+        final segment = other.body[index];
+        final away = _wrappedDirection(segment, enemyHead);
+        final bodyDistance = away.distance;
+        if (bodyDistance > 72 || bodyDistance < 0.001) continue;
+        final strength = (72 - bodyDistance) / 72;
+        addDirection(away, strength * (isLarger ? 4.5 : 2.8));
       }
     }
 
-    // Apply one bounded turn after all steering decisions. This prevents
-    // instant reversals and sharp corners that make enemy body segments overlap.
+    if (fleeingFromLarger) {
+      // When threatened, do not let food attraction pull the enemy back
+      // toward the larger snake.
+      steerX *= 1.0;
+      steerY *= 1.0;
+    }
+
+    if (steerX.abs() + steerY.abs() < 0.001) return;
+
+    // Tiny stable variation keeps enemies from moving in identical lines
+    // without introducing abrupt random turns.
+    final desiredAngle = math.atan2(steerY, steerX) +
+        (_rnd.nextDouble() - 0.5) * 0.035;
     enemy.angle = _turnAngleToward(enemy.angle, desiredAngle);
   }
 
