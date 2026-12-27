@@ -2885,8 +2885,8 @@ class GamePainter extends CustomPainter {
     final shaderBounds = Rect.fromLTWH(
       bounds.left,
       bounds.top,
-      math.max(bounds.width, 1.0),
-      math.max(bounds.height, 1.0),
+      math.max(bounds.width, 1.0).toDouble(),
+      math.max(bounds.height, 1.0).toDouble(),
     );
     return LinearGradient(
       begin: Alignment.topCenter,
