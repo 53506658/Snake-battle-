@@ -866,7 +866,7 @@ class GameModeScreen extends StatelessWidget {
   }
 
   Future<void> _startCampaign(BuildContext context) async {
-    final stage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count);
+    final stage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count).toInt();
     AdService.instance.setGameplayActive(true);
     try {
       await Navigator.push(
@@ -925,7 +925,7 @@ class StageSelectScreen extends StatefulWidget {
 }
 
 class _StageSelectScreenState extends State<StageSelectScreen> {
-  late int _selectedStage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count);
+  late int _selectedStage = GameSettings.maxUnlockedStage.clamp(1, StageCampaign.count).toInt();
   bool _starting = false;
 
   Future<void> _startSelectedStage() async {
