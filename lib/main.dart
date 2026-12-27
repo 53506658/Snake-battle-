@@ -885,7 +885,7 @@ class StageCampaign {
     final random = math.Random(seed);
     final difficulty = random.nextInt(4);
     final enemyCount = 2 + random.nextInt(3 + difficulty * 2);
-    return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(5),
+    return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(6),
       enemyCount: enemyCount,
       foodCount: 8 + random.nextInt(13), obstacleCount: 8 + random.nextInt(9 + difficulty * 5),
       objective: random.nextInt(8), targetPoints: 180 + random.nextInt(920),
@@ -1512,6 +1512,21 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final stage = _activeStageNumber;
     return stage == null ? null : StageCampaign.profile(stage);
   }
+  String get _stageProgressLabel {
+    final profile = _stageProfile;
+    if (profile == null) return '';
+    switch (profile.objective) {
+      case 0: return 'Progress: ${GameSettings.totalPoints} / ${profile.targetPoints} points';
+      case 1: return 'Enemies defeated: $_defeatedEnemies / ${profile.targetKills}';
+      case 2: return 'Time: ${gameStartTime == null ? 0 : DateTime.now().difference(gameStartTime!).inSeconds} / ${profile.surviveSeconds}s';
+      case 3: return 'Food collected: $_foodsCollected / ${profile.targetFood}';
+      case 4: return 'Snake length: ${snakes.where((snake) => snake.isPlayer).firstOrNull?.length ?? 0} / ${profile.targetLength}';
+      case 5: return 'Enemies: $_defeatedEnemies / ${profile.targetKills}  •  Food: $_foodsCollected / ${profile.targetFood}';
+      case 6: return 'Lives left: $_playerHealth / $_maxPlayerHealth';
+      default: return 'Rivals eliminated: $_defeatedEnemies / ${profile.enemyCount}';
+    }
+  }
+
   bool _isStageObjectiveComplete() {
     final profile = _stageProfile;
     if (profile == null) return false;
@@ -1524,7 +1539,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       case 5: return _defeatedEnemies >= profile.targetKills && _foodsCollected >= profile.targetFood;
       case 6: return gameStartTime != null && _playerHealth == _maxPlayerHealth &&
         DateTime.now().difference(gameStartTime!).inSeconds >= profile.surviveSeconds;
-      default: return snakes.where((snake) => !snake.isPlayer && snake.alive).isEmpty;
+      default: return _defeatedEnemies >= profile.enemyCount;
     }
   }
 
@@ -1987,7 +2002,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       _applyDamage();
     } else {
       loser.alive = false;
-      if (_activeStageNumber != null && winner.isPlayer) _defeatedEnemies++;
+      if (_activeStageNumber != null) _defeatedEnemies++;
     }
 
     if (winner.isPlayer && !loser.isPlayer) {
@@ -2644,11 +2659,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           ),
                                                           Text(
                                                             StageCampaign.objectiveFor(_activeStageNumber!),
-                                                            style: const TextStyle(
-                                                              color: Colors.amberAccent,
-                                                              fontSize: 12,
-                                                              fontWeight: FontWeight.bold,
-                                                            ),
+                                                            style: const TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                                                          ),
+                                                          Text(
+                                                            _stageProgressLabel,
+                                                            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
                                                           ),
                                                         ],
                                                         Text(
