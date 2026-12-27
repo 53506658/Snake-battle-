@@ -1841,8 +1841,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     var steerY = 0.0;
 
     void addDirection(Offset direction, double weight) {
-      steerX += direction.dx * weight;
-      steerY += direction.dy * weight;
+      final magnitude = direction.distance;
+      if (magnitude < 0.001) return;
+      steerX += direction.dx / magnitude * weight;
+      steerY += direction.dy / magnitude * weight;
     }
 
     // Food is the default objective; avoid random target switching so the
