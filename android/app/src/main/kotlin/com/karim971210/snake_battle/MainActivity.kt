@@ -1,6 +1,7 @@
 package com.karim971210.snake_battle
 
 import android.content.Intent
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,8 +16,9 @@ class MainActivity : FlutterActivity() {
             val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
             // The explicit defeat marker is a fallback if an Android/Godot
             // shutdown path changes the Activity result before delivery.
-            val gameOverConfirmed = resultCode == RESULT_OK ||
-                preferences.getBoolean("flutter.sb_battle_game_over_confirmed", false)
+            val persistedDefeat = preferences.getBoolean("flutter.sb_battle_game_over_confirmed", false)
+            val gameOverConfirmed = resultCode == RESULT_OK || persistedDefeat
+            Log.i("MainActivity", "Godot result received: request=$requestCode result=$resultCode persistedDefeat=$persistedDefeat confirmed=$gameOverConfirmed")
             if (!gameOverConfirmed) {
                 // A real Back/ordinary exit must not leave stale recovery state.
                 preferences.edit()
