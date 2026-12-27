@@ -2093,6 +2093,54 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+  Future<void> _skipStageAfterReward() async {
+    if (_rewardRequestInProgress || !mounted) return;
+    final stage = _activeStageNumber;
+    if (stage == null) return;
+    setState(() => _rewardRequestInProgress = true);
+    var rewarded = false;
+    try {
+      rewarded = await AdService.instance.showRewardedAd();
+    } catch (error, stackTrace) {
+      debugPrint('Stage-skip rewarded flow failed: $error\\n$stackTrace');
+    }
+    if (!mounted) return;
+    setState(() => _rewardRequestInProgress = false);
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reward unavailable. The stage was not skipped.')),
+      );
+      return;
+    }
+
+    // A rewarded skip counts as completing this stage and permanently
+    // unlocks the next one, so campaign progress remains consistent.
+    if (stage < StageCampaign.count) {
+      final nextStage = stage + 1;
+      GameSettings.maxUnlockedStage =
+          math.max(GameSettings.maxUnlockedStage, nextStage).toInt();
+      await GameSettings.save();
+      if (!mounted) return;
+      _gameOverInProgress = false;
+      Navigator.of(context).pop();
+      _activeStageNumber = nextStage;
+      _resetGame();
+      _startGameLoop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Stage $stage skipped. Stage $nextStage unlocked.')),
+      );
+    } else {
+      await GameSettings.save();
+      if (!mounted) return;
+      _gameOverInProgress = false;
+      Navigator.of(context).pop();
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Campaign completed!')),
+      );
+    }
+  }
+
   Future<void> _completeStage() async {
     final stage = _activeStageNumber;
     if (stage == null || _stageCompletionInProgress || !mounted) return;
@@ -2208,6 +2256,31 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                     ),
                   ),
                 ),
+                if (_activeStageNumber != null) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: _rewardRequestInProgress
+                          ? null
+                          : () async {
+                              setDialogState(() {});
+                              await _skipStageAfterReward();
+                              if (dialogContext.mounted) setDialogState(() {});
+                            },
+                      icon: const Icon(Icons.skip_next),
+                      label: Text(_rewardRequestInProgress
+                          ? 'LOADING AD...'
+                          : 'WATCH AD — SKIP STAGE'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.teal.shade800,
+                        disabledBackgroundColor: Colors.grey,
+                        minimumSize: const Size.fromHeight(46),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
             actions: [
