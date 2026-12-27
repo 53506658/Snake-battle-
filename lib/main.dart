@@ -2813,58 +2813,66 @@ class GamePainter extends CustomPainter {
 
       canvas.save();
       if (snake.body.length > 1) {
-        final bodyPath = Path();
         final bodyPaint = Paint()
+          ..isAntiAlias = true
           ..style = PaintingStyle.stroke
-          ..strokeWidth = cellSize * 0.72
+          ..strokeWidth = cellSize * 0.82
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round;
         final shadowPaint = Paint()
-          ..color = Colors.black.withValues(alpha: 0.3)
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            cellSize * 0.1,
-          )
+          ..isAntiAlias = true
+          ..color = Colors.black.withValues(alpha: 0.24)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, cellSize * 0.09)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = cellSize * 0.78
+          ..strokeWidth = cellSize * 0.9
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round;
-        var previous = toCanvas(_renderedSegmentPosition(snake, 0));
-        bodyPath.moveTo(previous.dx.roundToDouble(), previous.dy.roundToDouble());
-        var hasConnectedSegment = false;
-        for (var i = 1; i < snake.body.length; i++) {
-          final center = toCanvas(_renderedSegmentPosition(snake, i));
-          if ((center - previous).distance > cellSize * 1.5) {
-            if (hasConnectedSegment) {
-              canvas.save();
-              canvas.translate(0, cellSize * 0.08);
-              canvas.drawPath(bodyPath, shadowPaint);
-              canvas.restore();
-              canvas.drawPath(
-                bodyPath,
-                bodyPaint..shader = _bodyShader(snake.color, bodyPath.getBounds()),
-              );
-            }
-            bodyPath
-              ..reset()
-              ..moveTo(center.dx.roundToDouble(), center.dy.roundToDouble());
-            hasConnectedSegment = false;
-          } else {
-            bodyPath.lineTo(center.dx.roundToDouble(), center.dy.roundToDouble());
-            hasConnectedSegment = true;
+
+        final points = <Offset>[];
+        void drawSmoothChunk() {
+          if (points.length < 2) {
+            points.clear();
+            return;
           }
-          previous = center;
-        }
-        if (hasConnectedSegment) {
+          final bodyPath = Path()..moveTo(points.first.dx, points.first.dy);
+          for (var i = 1; i < points.length - 1; i++) {
+            final current = points[i];
+            final next = points[i + 1];
+            final midpoint = Offset(
+              (current.dx + next.dx) * 0.5,
+              (current.dy + next.dy) * 0.5,
+            );
+            bodyPath.quadraticBezierTo(
+              current.dx,
+              current.dy,
+              midpoint.dx,
+              midpoint.dy,
+            );
+          }
+          bodyPath.lineTo(points.last.dx, points.last.dy);
+
           canvas.save();
-          canvas.translate(0, cellSize * 0.08);
+          canvas.translate(0, cellSize * 0.07);
           canvas.drawPath(bodyPath, shadowPaint);
           canvas.restore();
           canvas.drawPath(
             bodyPath,
             bodyPaint..shader = _bodyShader(snake.color, bodyPath.getBounds()),
           );
+          points.clear();
         }
+
+        var previous = toCanvas(_renderedSegmentPosition(snake, 0));
+        points.add(previous);
+        for (var i = 1; i < snake.body.length; i++) {
+          final center = toCanvas(_renderedSegmentPosition(snake, i));
+          if ((center - previous).distance > cellSize * 1.5) {
+            drawSmoothChunk();
+          }
+          points.add(center);
+          previous = center;
+        }
+        drawSmoothChunk();
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
@@ -2931,15 +2939,15 @@ class GamePainter extends CustomPainter {
       math.max(bounds.height, 1.0).toDouble(),
     );
     return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
       colors: [
-        Color.lerp(color, Colors.white, 0.48)!,
-        Color.lerp(color, Colors.white, 0.12)!,
+        Color.lerp(color, Colors.white, 0.58)!,
+        Color.lerp(color, Colors.white, 0.22)!,
         color,
-        Color.lerp(color, Colors.black, 0.30)!,
+        Color.lerp(color, Colors.black, 0.24)!,
       ],
-      stops: const [0.0, 0.24, 0.62, 1.0],
+      stops: const [0.0, 0.28, 0.68, 1.0],
     ).createShader(shaderBounds);
   }
 
