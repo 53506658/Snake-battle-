@@ -1639,7 +1639,6 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
         if target["root"] != target_root or bool(target["roasted"]):
             continue
         _roast_enemy(target, false)
-        var attacker_size := int(attacker["size"])
         attacker_size += int(target["size"])
         attacker["size"] = attacker_size
         attacker["segments"] = range(attacker_size)
