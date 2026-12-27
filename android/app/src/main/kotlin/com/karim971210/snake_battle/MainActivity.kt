@@ -12,19 +12,19 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == godotRequestCode) {
-            // A canceled result must also clear Flutter's persisted recovery
-            // marker. This covers cases where the Flutter Activity survived
-            // but the Godot Activity was closed through Android navigation.
-            if (resultCode != RESULT_OK) {
-                getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-                    .edit()
+            val preferences = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            // The explicit defeat marker is a fallback if an Android/Godot
+            // shutdown path changes the Activity result before delivery.
+            val gameOverConfirmed = resultCode == RESULT_OK ||
+                preferences.getBoolean("flutter.sb_battle_game_over_confirmed", false)
+            if (!gameOverConfirmed) {
+                // A real Back/ordinary exit must not leave stale recovery state.
+                preferences.edit()
                     .putBoolean("flutter.sb_resume_battle_arena", false)
                     .putBoolean("flutter.sb_battle_game_over_confirmed", false)
                     .apply()
             }
-            // RESULT_OK is reserved for a normal match exit (game over).
-            // RESULT_CANCELED is an ordinary exit, never a defeat.
-            pendingGodotResult?.success(resultCode == RESULT_OK)
+            pendingGodotResult?.success(gameOverConfirmed)
             pendingGodotResult = null
         }
     }
