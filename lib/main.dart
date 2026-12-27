@@ -4836,11 +4836,24 @@ class _BattleScreenState extends State<BattleScreen>
       (item) => item.id == GameSettings.selectedBattleDragonId,
       orElse: () => GameSettings.battleDragons.first,
     );
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Battle uses its own arena color and preview only. Snake store
+    final canReturnToPreviousRoute = Navigator.of(context).canPop();
+    return PopScope<Object?>(
+      canPop: canReturnToPreviousRoute,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || canReturnToPreviousRoute) return;
+        // Android system Back can arrive while Battle is the root route
+        // after Activity recreation. Route it to the original menu instead
+        // of allowing the root Navigator to close into a blank surface.
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const StartScreen()),
+          (route) => false,
+        );
+      },
+      child: Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Battle uses its own arena color and preview only. Snake store
           // backgrounds (assets/background/1.jpg ... 6.jpg) never paint this
           // screen, preventing the selected Snake background from bleeding
           // underneath or overlapping the Battle menu.
@@ -4970,7 +4983,8 @@ class _BattleScreenState extends State<BattleScreen>
               ],
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
