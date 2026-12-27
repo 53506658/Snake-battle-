@@ -741,6 +741,10 @@ func _build_player() -> void:
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+        if is_instance_valid(player_animation_player):
+            # Let authored animation evaluate first; procedural spine/leg poses
+            # are applied afterward by this controller in the same frame.
+            player_animation_player.process_priority = -10
         _cache_player_motion_clips()
         _collect_player_leg_bones()
     if player_dragon_visual != null:
@@ -2131,9 +2135,14 @@ func _update_player_body_turn(delta: float, turn_amount: float) -> void:
             continue
         var index := int(bone["index"])
         var base: Quaternion = bone["base"]
+        var current_pose := skeleton.get_bone_pose_rotation(index)
+        # When an AnimationPlayer is present, start from this frame's authored
+        # pose; without one, return to the cached rest pose without accumulating.
+        if is_instance_valid(player_animation_player):
+            base = current_pose
         var weight := float(bone["weight"])
         var target := base * Quaternion(Vector3.UP, player_body_turn_angle * weight)
-        skeleton.set_bone_pose_rotation(index, skeleton.get_bone_pose_rotation(index).slerp(target, 1.0 - exp(-11.0 * delta)))
+        skeleton.set_bone_pose_rotation(index, current_pose.slerp(target, 1.0 - exp(-11.0 * delta)))
 
 func _update_landing_pose(delta: float) -> void:
     if player_leg_bones.is_empty():
@@ -2224,6 +2233,7 @@ func _update_player(delta: float) -> void:
         else:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
+    var speed_multiplier := 2.2 if turbo_active else 1.0
     var has_horizontal_input := (
         (flight_state == DragonFlightState.GROUNDED and movement_joystick_active)
         or (flight_state != DragonFlightState.GROUNDED and turbo_joystick_active)
@@ -2231,7 +2241,7 @@ func _update_player(delta: float) -> void:
     if has_horizontal_input and desired_direction.length_squared() > 0.001:
         var steering_blend := 1.0 - exp(-12.0 * delta)
         direction = direction.slerp(desired_direction, steering_blend).normalized()
-        var speed_multiplier := 2.2 if turbo_active else 1.0
+        speed_multiplier = 2.2 if turbo_active else 1.0
         var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
         if flight_state == DragonFlightState.GROUNDED:
             speed_multiplier = 1.0
@@ -2281,7 +2291,10 @@ func _update_player(delta: float) -> void:
     player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
     player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
     var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
-    _update_player_body_turn(delta, turn)
+    # Convert per-frame heading delta into angular turn intensity. The old
+    # value was almost zero at normal frame rates, so the body never articulated.
+    var turn_rate := clampf(previous_direction.cross(direction).y / maxf(delta, 0.001) * 0.75, -1.0, 1.0)
+    _update_player_body_turn(delta, turn_rate)
     previous_direction = direction
     if player_dragon_visual:
         player_dragon_visual.scale = Vector3.ONE * 1.50
