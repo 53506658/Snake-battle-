@@ -63,10 +63,15 @@ class GodotApp : GodotActivity() {
         // Only an explicit game-over signal from Battle may return RESULT_OK.
         // Back, renderer failures, and unexpected closes remain canceled.
         setResult(Activity.RESULT_CANCELED)
-        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-            .edit()
-            .putBoolean("flutter.sb_battle_game_over_confirmed", false)
-            .apply()
+        // Clear the defeat marker only for a brand-new Battle launch.
+        // Android may recreate this Activity after process/configuration recovery;
+        // never erase a result that was already persisted by the game-over handoff.
+        if (savedInstanceState == null) {
+            getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+                .edit()
+                .putBoolean("flutter.sb_battle_game_over_confirmed", false)
+                .commit()
+        }
         // Keep the original Snake Battle background visible while Godot starts.
         // The overlay is removed only after PixelCopy detects a rendered battle frame.
         window.decorView.post { showBattleTransitionBackground() }
