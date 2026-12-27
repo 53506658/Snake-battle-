@@ -2538,34 +2538,12 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) => AlertDialog(
-            title: const FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text('GAME OVER', style: TextStyle(color: Colors.red)),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Points: ${GameSettings.totalPoints}',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('Level: ${GameSettings.level}', style: const TextStyle(fontSize: 16)),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('High Score: ${GameSettings.highScore}', style: const TextStyle(color: Colors.yellow)),
-                ),
-                const SizedBox(height: 10),
-                const Text('Watch a rewarded video to continue with one extra life.'),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
+          builder: (dialogContext, setDialogState) {
+            final isLandscape =
+                MediaQuery.orientationOf(dialogContext) == Orientation.landscape;
+
+            Widget extraLifeButton() => SizedBox(
+                  height: 48,
                   child: TextButton.icon(
                     onPressed: _rewardRequestInProgress
                         ? null
@@ -2575,64 +2553,164 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                             if (dialogContext.mounted) setDialogState(() {});
                           },
                     icon: _rewardRequestInProgress
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.favorite),
-                    label: Text(_rewardRequestInProgress ? 'LOADING AD...' : 'WATCH AD — EXTRA LIFE'),
+                    label: Text(
+                      _rewardRequestInProgress
+                          ? 'LOADING AD...'
+                          : 'WATCH AD — EXTRA LIFE',
+                      textAlign: TextAlign.center,
+                    ),
                     style: TextButton.styleFrom(
                       foregroundColor: Colors.white,
                       backgroundColor: Colors.deepPurple,
                       disabledBackgroundColor: Colors.grey,
-                      minimumSize: const Size.fromHeight(46),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                   ),
-                ),
-                if (_activeStageNumber != null) ...[
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: _rewardRequestInProgress
-                          ? null
-                          : () async {
-                              setDialogState(() {});
-                              await _skipStageAfterReward();
-                              if (dialogContext.mounted) setDialogState(() {});
-                            },
-                      icon: const Icon(Icons.skip_next),
-                      label: Text(_rewardRequestInProgress
+                );
+
+            Widget skipStageButton() => SizedBox(
+                  height: 48,
+                  child: TextButton.icon(
+                    onPressed: _rewardRequestInProgress
+                        ? null
+                        : () async {
+                            setDialogState(() {});
+                            await _skipStageAfterReward();
+                            if (dialogContext.mounted) setDialogState(() {});
+                          },
+                    icon: const Icon(Icons.skip_next),
+                    label: Text(
+                      _rewardRequestInProgress
                           ? 'LOADING AD...'
-                          : 'WATCH AD — SKIP STAGE'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.teal.shade800,
-                        disabledBackgroundColor: Colors.grey,
-                        minimumSize: const Size.fromHeight(46),
+                          : 'WATCH AD — SKIP STAGE',
+                      textAlign: TextAlign.center,
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.teal.shade800,
+                      disabledBackgroundColor: Colors.grey,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
+                );
+
+            Widget retryButton() => SizedBox(
+                  height: 46,
+                  child: TextButton(
+                    onPressed: _rewardRequestInProgress
+                        ? null
+                        : () {
+                            Navigator.of(dialogContext).pop();
+                            _resetGame();
+                            _startGameLoop();
+                          },
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('RETRY'),
+                  ),
+                );
+
+            Widget homeButton() => SizedBox(
+                  height: 46,
+                  child: TextButton(
+                    onPressed: _rewardRequestInProgress
+                        ? null
+                        : () => Navigator.of(dialogContext)
+                            .popUntil((route) => route.isFirst),
+                    child: const Text('HOME'),
+                  ),
+                );
+
+            Widget pair(Widget first, Widget second) => Row(
+                  children: [
+                    Expanded(child: first),
+                    const SizedBox(width: 10),
+                    Expanded(child: second),
+                  ],
+                );
+
+            return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              title: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('GAME OVER', style: TextStyle(color: Colors.red)),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Points: ${GameSettings.totalPoints}',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: _rewardRequestInProgress ? null : () {
-                  Navigator.of(dialogContext).pop();
-                  _resetGame();
-                  _startGameLoop();
-                },
-                style: TextButton.styleFrom(backgroundColor: Colors.green),
-                child: const Text('RETRY', style: TextStyle(color: Colors.white)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Level: ${GameSettings.level}',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'High Score: ${GameSettings.highScore}',
+                        style: const TextStyle(color: Colors.yellow),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Watch a rewarded video to continue with one extra life.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    if (isLandscape) ...[
+                      pair(
+                        extraLifeButton(),
+                        if (_activeStageNumber != null)
+                          skipStageButton()
+                        else
+                          const SizedBox.shrink(),
+                      ),
+                      const SizedBox(height: 8),
+                      pair(retryButton(), homeButton()),
+                    ] else ...[
+                      SizedBox(width: double.infinity, child: extraLifeButton()),
+                      if (_activeStageNumber != null) ...[
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: skipStageButton(),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      pair(retryButton(), homeButton()),
+                    ],
+                  ],
+                ),
               ),
-              TextButton(
-                onPressed: _rewardRequestInProgress
-                    ? null
-                    : () => Navigator.of(dialogContext).popUntil((route) => route.isFirst),
-                child: const Text('HOME'),
-              ),
-            ],
-          ),
+            );
+          },
         ),
-      );
+      );;
     }
   }
 
