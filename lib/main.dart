@@ -1677,7 +1677,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         if (!snakeA.alive || !snakeB.alive) continue;
 
         final aHitsB = snakeB.body
-            .take(math.max(0, snakeB.body.length - 4))
+            .take(snakeB.body.length > 4 ? snakeB.body.length - 4 : 0)
             .any((segment) => _wrappedDistance(headA, segment) < 25);
         if (aHitsB) {
           if (snakeA.length > snakeB.length + 1) {
@@ -1689,7 +1689,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         }
 
         final bHitsA = snakeA.body
-            .take(math.max(0, snakeA.body.length - 4))
+            .take(snakeA.body.length > 4 ? snakeA.body.length - 4 : 0)
             .any((segment) => _wrappedDistance(headB, segment) < 25);
         if (bHitsA) {
           if (snakeB.length > snakeA.length + 1) {
