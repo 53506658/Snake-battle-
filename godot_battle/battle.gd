@@ -2526,6 +2526,16 @@ func _check_enemy_combat() -> void:
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
+        elif player_segments.size() == enemy_size:
+            # Equal-sized dragons cannot eat one another. Separate them without
+            # taking a life so only the stronger dragon wins a collision.
+            var separation := player.global_position - root.global_position
+            separation.y = 0.0
+            if separation.length_squared() < 0.001:
+                separation = direction
+            separation = separation.normalized()
+            player.position += separation * 1.2
+            root.position -= separation * 1.2
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
