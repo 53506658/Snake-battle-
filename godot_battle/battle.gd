@@ -752,7 +752,17 @@ func _build_player() -> void:
         _collect_player_leg_bones()
     if player_dragon_visual != null:
         # Preserve authored textures; only color untextured white surfaces by dragon species.
-        _repair_untextured_dragon_materials(player_dragon_visual, _player_dragon_model_for_id(selected_dragon_id))
+        var player_model_path := _player_dragon_model_for_id(selected_dragon_id)
+        _repair_untextured_dragon_materials(player_dragon_visual, player_model_path)
+        # When a model contains separate decorative body spheres, replace them
+        # with one continuous path-following body that grows with collected food.
+        var body_color := _get_dragon_body_color(player_dragon_visual, _dragon_palette_color(player_model_path))
+        var hidden_body_parts := _hide_embedded_dragon_body(player_dragon_visual)
+        if hidden_body_parts > 0:
+            player_body_mesh = _create_dragon_body_mesh(body_color)
+            print("[DRAGON_BODY] continuous body enabled; replaced_parts=", hidden_body_parts)
+        else:
+            print("[DRAGON_BODY] model has no replaceable body segments; keeping authored body.")
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -1423,7 +1433,7 @@ func _make_flame_button(parent: Control) -> void:
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
 
-func _get_dragon_body_color(node: Node) -> Color:
+func _get_dragon_body_color(node: Node, fallback_color: Color) -> Color:
     var stack: Array[Node] = [node]
     while not stack.is_empty():
         var current: Node = stack.pop_back()
@@ -1435,17 +1445,19 @@ func _get_dragon_body_color(node: Node) -> Color:
                     return material.albedo_color
         for child in current.get_children():
             stack.append(child)
-    return selected_skin_color
+    return fallback_color
 
-func _hide_embedded_dragon_body(node: Node) -> void:
-    # The source GLB contains decorative spherical body pieces. Hide them:
-    # the runtime replaces them with a single smooth, connected tube mesh.
+func _hide_embedded_dragon_body(node: Node) -> int:
+    # Replace only models that actually contain the source pack's segmented body.
+    var hidden_count := 0
     for child in node.get_children():
         if child is GeometryInstance3D:
             var part_name := String(child.name)
             if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
                 child.visible = false
-        _hide_embedded_dragon_body(child)
+                hidden_count += 1
+        hidden_count += _hide_embedded_dragon_body(child)
+    return hidden_count
 
 func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
     var body := MeshInstance3D.new()
@@ -2345,7 +2357,8 @@ func _update_player(delta: float) -> void:
     var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
-    # The imported dragon body follows its animated model; no detached trail mesh is drawn.
+    if is_instance_valid(player_body_mesh):
+        _update_dragon_body(player_body_mesh, player_path, body_length, 0.52)
 
 func _set_enemy_motion(enemy: Dictionary, flying: bool) -> void:
     var animation_player := enemy.get("animation_player") as AnimationPlayer
