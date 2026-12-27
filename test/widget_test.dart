@@ -12,6 +12,31 @@ import 'package:snake_battle/main.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('snake tail and neck sprites stay narrower than the body', () {
+    final snake = SnakeEntity(
+      body: List<Offset>.generate(
+        10,
+        (index) => Offset(400 + index * 20.0, 500),
+      ),
+      color: Colors.green,
+      skinId: 'default',
+      isPlayer: true,
+    );
+
+    final tailTaper = SnakeBodyGeometry.taper(snake, 0);
+    final middleTaper = SnakeBodyGeometry.taper(snake, 4);
+    final neckTaper = SnakeBodyGeometry.taper(snake, 9);
+    final tailWidth = SnakeBodyGeometry.spriteCrossSection(20, tailTaper);
+    final middleWidth = SnakeBodyGeometry.spriteCrossSection(20, middleTaper);
+    final neckWidth = SnakeBodyGeometry.spriteCrossSection(20, neckTaper);
+
+    expect(tailTaper, lessThan(middleTaper));
+    expect(neckTaper, lessThan(middleTaper));
+    expect(tailWidth, lessThan(middleWidth));
+    expect(neckWidth, lessThan(middleWidth));
+    expect(middleWidth, 16.4);
+  });
+
   test('bundled game images decode and audio files are present', () async {
     final imageAssets = <String>{
       GameAssets.loading,
