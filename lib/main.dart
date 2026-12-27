@@ -345,8 +345,8 @@ Color _bannerBackgroundColor(String backgroundId) {
 }
 
 class GameSettings {
-  // Restore the Battle Arena route if Android recreates the Flutter process
-  // after the separate Godot Activity exits under memory pressure.
+  // Legacy session markers are cleared on every fresh launch. They must
+  // never decide the initial route; the original main menu is always first.
   static bool resumeBattleArena = false;
   static bool battleGameOverConfirmed = false;
   static bool showRecoveredBattleGameOver = false;
@@ -371,9 +371,9 @@ class GameSettings {
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      // A persisted Battle marker is not proof that a Godot session is
-      // still alive. Treat every fresh Flutter process launch as a clean
-      // app entry so a stale marker can never bypass the main menu.
+      // Every fresh Flutter process starts at the original main menu.
+      // Clear legacy Battle markers so an interrupted session cannot
+      // bypass the menu or leave a stale recovery destination.
       resumeBattleArena = false;
       battleGameOverConfirmed = false;
       showRecoveredBattleGameOver = false;
@@ -4630,9 +4630,9 @@ class _BattleScreenState extends State<BattleScreen>
   Future<void> _showGameOverDialog() async {
     if (!mounted || _gameOverDialogOpen) return;
     _gameOverDialogOpen = true;
-    // Keep the persisted recovery marker for the entire time this dialog is
-    // visible. Android may recreate the Flutter Activity at any point before
-    // the player chooses an action; SplashScreen must then restore this dialog.
+    // Keep the Battle session state until the player chooses HOME, RETRY,
+    // or an extra life. A fresh app launch intentionally clears legacy
+    // recovery markers and starts from the original main menu.
     final dialogFuture = showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -4751,12 +4751,9 @@ class _BattleScreenState extends State<BattleScreen>
     _inBattle = true;
     AdService.instance.setGameplayActive(true);
     try {
-      // Persist the destination before launching Godot. If Android kills and
-      // recreates Flutter while the 3D renderer is active, SplashScreen can
-      // restore Battle Arena instead of dropping the player at the main menu.
-      // Update memory before awaiting disk I/O as well as persisting the
-      // marker. SplashScreen reads this static value if Android recreates
-      // the Flutter Activity without restarting the Dart process.
+      // Mark the active Godot handoff while this Flutter session is alive.
+      // The marker is legacy compatibility state only: a fresh app launch
+      // clears it and always enters through the original main menu.
       GameSettings.resumeBattleArena = true;
       GameSettings.battleGameOverConfirmed = false;
       final preferences = await SharedPreferences.getInstance();
