@@ -1856,7 +1856,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             : b);
     addDirection(_wrappedDirection(enemyHead, nearestFood.pos), 1.0);
 
-    var fleeingFromLarger = false;
     for (final other in snakes) {
       if (other == enemy || !other.alive) continue;
 
@@ -1873,7 +1872,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       if (isLarger && distance < 190) {
         final away = Offset(-towardOther.dx, -towardOther.dy);
         addDirection(away, distance < 85 ? 5.0 : 3.2);
-        fleeingFromLarger = true;
       } else if (isSmaller && distance < 230) {
         // Hunt a nearby weaker opponent, including the player, but only
         // when there is a safe size advantage.
@@ -1890,13 +1888,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
         final strength = (72 - bodyDistance) / 72;
         addDirection(away, strength * (isLarger ? 4.5 : 2.8));
       }
-    }
-
-    if (fleeingFromLarger) {
-      // When threatened, do not let food attraction pull the enemy back
-      // toward the larger snake.
-      steerX *= 1.0;
-      steerY *= 1.0;
     }
 
     if (steerX.abs() + steerY.abs() < 0.001) return;
