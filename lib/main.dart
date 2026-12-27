@@ -849,14 +849,17 @@ class _StartScreenState extends State<StartScreen> {
 }
 
 class StageProfile {
-  final int seed, biome, mapStyle, enemyCount, foodCount, obstacleCount, objective;
+  final int challengeId, difficulty, seed, biome, mapStyle, enemyCount, foodCount, obstacleCount, objective;
   final int targetPoints, targetKills, targetFood, surviveSeconds, targetLength, playerLives;
   final double enemySpeed, playerSpeed, aggression;
-  const StageProfile({required this.seed, required this.biome, required this.mapStyle,
-    required this.enemyCount, required this.foodCount, required this.obstacleCount,
-    required this.objective, required this.targetPoints, required this.targetKills,
-    required this.targetFood, required this.surviveSeconds, required this.targetLength, required this.enemySpeed,
-    required this.playerSpeed, required this.aggression, required this.playerLives});
+  const StageProfile({required this.challengeId, required this.difficulty, required this.seed,
+    required this.biome, required this.mapStyle, required this.enemyCount, required this.foodCount,
+    required this.obstacleCount, required this.objective, required this.targetPoints,
+    required this.targetKills, required this.targetFood, required this.surviveSeconds,
+    required this.targetLength, required this.enemySpeed, required this.playerSpeed,
+    required this.aggression, required this.playerLives});
+  String get challengeLabel => 'CHALLENGE ${challengeId.toString().padLeft(3, '0')} / 1000';
+  String get difficultyLabel => 'DIFFICULTY ${difficulty + 1}/5';
   String get objectiveLabel => switch (objective) {
     0 => 'SCORE $targetPoints POINTS',
     1 => 'DEFEAT $targetKills RIVAL SNAKES',
@@ -878,29 +881,52 @@ class StageProfile {
     _ => 'ELIMINATE ALL',
   };
 }
+
 class StageCampaign {
   static const int count = 5000;
+  static const int challengeCount = 1000;
+
+  // The 1,000 challenge archetypes are generated from a stable catalogue ID.
+  // Each archetype combines objective, map pattern, enemy pressure, resources,
+  // speed and survival rules. The five campaign cycles remix the same catalogue
+  // with a new deterministic seed, so replaying a stage never changes it.
   static StageProfile profile(int stage) {
-    final seed = (stage * 7919 + 104729) & 0x7fffffff;
+    final safeStage = stage.clamp(1, count).toInt();
+    final challengeId = ((safeStage - 1) % challengeCount) + 1;
+    final cycle = (safeStage - 1) ~/ challengeCount;
+    final seed = (challengeId * 7919 + 104729 + cycle * 15485863) & 0x7fffffff;
     final random = math.Random(seed);
-    final difficulty = random.nextInt(4);
+    final difficulty = random.nextInt(5);
     final enemyCount = 2 + random.nextInt(3 + difficulty * 2);
-    return StageProfile(seed: seed, biome: random.nextInt(6), mapStyle: random.nextInt(6),
+    return StageProfile(
+      challengeId: challengeId,
+      difficulty: difficulty,
+      seed: seed,
+      biome: random.nextInt(6),
+      mapStyle: random.nextInt(12),
       enemyCount: enemyCount,
-      foodCount: 8 + random.nextInt(13), obstacleCount: 8 + random.nextInt(9 + difficulty * 5),
-      objective: random.nextInt(8), targetPoints: 180 + random.nextInt(920),
-      targetKills: 1 + random.nextInt(enemyCount), targetFood: 4 + random.nextInt(9),
-      surviveSeconds: 25 + random.nextInt(96), targetLength: 9 + random.nextInt(12), enemySpeed: 0.38 + random.nextDouble() * (0.20 + difficulty * 0.13),
-      playerSpeed: 0.88 + random.nextDouble() * 0.30,
-      aggression: 0.65 + random.nextDouble() * (0.45 + difficulty * 0.35),
-      playerLives: 2 + random.nextInt(4));
+      foodCount: 6 + random.nextInt(17),
+      obstacleCount: 7 + random.nextInt(8 + difficulty * 5),
+      objective: random.nextInt(8),
+      targetPoints: 120 + random.nextInt(1300),
+      targetKills: 1 + random.nextInt(enemyCount),
+      targetFood: 3 + random.nextInt(16),
+      surviveSeconds: 20 + random.nextInt(141),
+      targetLength: 7 + random.nextInt(20),
+      enemySpeed: 0.32 + random.nextDouble() * (0.22 + difficulty * 0.14),
+      playerSpeed: 0.82 + random.nextDouble() * 0.42,
+      aggression: 0.55 + random.nextDouble() * (0.55 + difficulty * 0.40),
+      playerLives: 1 + random.nextInt(5),
+    );
   }
+
   static String backgroundId(int stage) => GameSettings.backgrounds[profile(stage).biome].id;
   static String objectiveFor(int stage) => profile(stage).objectiveLabel;
   static String shortObjectiveFor(int stage) => profile(stage).shortObjectiveLabel;
+  static String challengeLabelFor(int stage) => profile(stage).challengeLabel;
+  static String difficultyLabelFor(int stage) => profile(stage).difficultyLabel;
   static int goalFor(int stage) => profile(stage).targetPoints;
 }
-
 class GameModeScreen extends StatelessWidget {
   const GameModeScreen({super.key});
 
@@ -1026,7 +1052,11 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
             },
           )),
           Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 18), child: Column(children: [
-            Text('STAGE $_selectedStage • ${StageCampaign.objectiveFor(_selectedStage)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            Text('STAGE $_selectedStage • ${StageCampaign.challengeLabelFor(_selectedStage)} • ${StageCampaign.difficultyLabelFor(_selectedStage)}',
+              textAlign: TextAlign.center, style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+            const SizedBox(height: 4),
+            Text(StageCampaign.objectiveFor(_selectedStage), textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, height: 54, child: ElevatedButton.icon(
               onPressed: _starting ? null : _startSelectedStage,
@@ -1625,6 +1655,58 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             final column = index % 5;
             final gapColumn = (row + profile.seed % 5) % 5;
             candidate = Offset(300 + column * 600.0, 360 + row * 570.0 + (column == gapColumn ? 210 : 0));
+            break;
+          case 6: // Diagonal staggered lanes.
+            candidate = Offset(220 + (index * 187.0) % 2560,
+              240 + (index * 293.0 + (index.isEven ? 0 : 420)) % 2520);
+            break;
+          case 7: // Expanding spiral route.
+            final angle = index * 2.399963229728653;
+            final radius = 520.0 + (index % 7) * 105.0;
+            candidate = Offset(_worldSize.width / 2 + math.cos(angle) * radius,
+              _worldSize.height / 2 + math.sin(angle) * radius);
+            break;
+          case 8: // Four cross-lanes with alternating gaps.
+            final lane = index % 4;
+            final step = index ~/ 4;
+            final offset = 250.0 + step * 260.0;
+            candidate = switch (lane) {
+              0 => Offset(offset, 420 + (step.isEven ? 0 : 520)),
+              1 => Offset(2580 - offset, 2580 - (step.isEven ? 520 : 0)),
+              2 => Offset(420 + (step.isEven ? 0 : 520), offset),
+              _ => Offset(2580 - (step.isEven ? 520 : 0), 2580 - offset),
+            };
+            break;
+          case 9: // Perimeter route with broken corners.
+            final side = index % 4;
+            final step = index ~/ 4;
+            final along = 420.0 + step * 245.0;
+            candidate = switch (side) {
+              0 => Offset(along, 220),
+              1 => Offset(2780, along),
+              2 => Offset(2780 - along, 2780),
+              _ => Offset(220, 2780 - along),
+            };
+            break;
+          case 10: // Dense grid with offset openings.
+            final row = index ~/ 6;
+            final column = index % 6;
+            final gap = (row * 3 + profile.seed % 6) % 6;
+            candidate = Offset(260 + column * 495.0,
+              300 + row * 490.0 + (column == gap ? 170 : 0));
+            break;
+          case 11: // Uneven island groups.
+            final island = index % 5;
+            final centers = <Offset>[
+              const Offset(520, 520), const Offset(2480, 520),
+              const Offset(520, 2480), const Offset(2480, 2480),
+              const Offset(1500, 1500),
+            ];
+            final centerPoint = centers[island];
+            candidate = centerPoint + Offset(
+              (mapRandom.nextDouble() - 0.5) * 560,
+              (mapRandom.nextDouble() - 0.5) * 560,
+            );
             break;
           default: // Scattered rocks.
             candidate = Offset(180 + mapRandom.nextDouble() * (_worldSize.width - 360),
@@ -2660,6 +2742,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           Text(
                                                             StageCampaign.objectiveFor(_activeStageNumber!),
                                                             style: const TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                                                          ),
+                                                          Text(
+                                                            '${_stageProfile!.challengeLabel} • ${_stageProfile!.difficultyLabel}',
+                                                            style: const TextStyle(color: Colors.amberAccent, fontSize: 10, fontWeight: FontWeight.bold),
                                                           ),
                                                           Text(
                                                             _stageProgressLabel,
