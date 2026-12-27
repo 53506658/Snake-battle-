@@ -3649,8 +3649,11 @@ class GamePainter extends CustomPainter {
             ..shader = bodyGradient
             ..color = Colors.white;
 
-          // Draw overlapping circles along the path. Their radius tapers
-          // toward both ends: a thin tail and a narrower neck near the head.
+          // Build one continuous body mask from the existing body radius.
+          // The selected skin color is painted only inside this mask, so it
+          // cannot bleed beyond the snake silhouette. Keep the original
+          // radius/taper values unchanged: clipping must never resize the snake.
+          final bodyMask = Path();
           for (final metric in bodyPath.computeMetrics()) {
             if (metric.length <= 0) continue;
             final sampleSpacing = math.max(1.0, cellSize * 0.10);
@@ -3675,14 +3678,21 @@ class GamePainter extends CustomPainter {
               final radius = cellSize * 0.41 * taper;
               final position = tangent.position;
 
+              bodyMask.addOval(Rect.fromCircle(center: position, radius: radius));
               canvas.drawCircle(
                 position + Offset(0, cellSize * 0.07),
                 radius * 1.08,
                 shadowPaint,
               );
-              canvas.drawCircle(position, radius, bodyPaint);
             }
           }
+
+          // Clip the gradient to the union of the original-width body samples.
+          // This changes only the color boundary; no body dimensions are scaled.
+          canvas.save();
+          canvas.clipPath(bodyMask);
+          canvas.drawRect(bodyBounds.inflate(cellSize), bodyPaint);
+          canvas.restore();
           points.clear();
         }
 
