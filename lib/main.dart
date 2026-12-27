@@ -745,28 +745,7 @@ class _StartScreenState extends State<StartScreen> {
                   Icons.play_arrow,
                   () => unawaited(_startGame()),
                 ),
-                const SizedBox(height: 15),
-                _btn(
-                  context,
-                  'SHOP',
-                  Colors.orange,
-                  Icons.store,
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (c) => const StoreScreen()),
-                  ),
-                ),
-                const SizedBox(height: 15),
-                _btn(
-                  context,
-                  'SETTINGS',
-                  Colors.blue,
-                  Icons.settings,
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (c) => const SettingsScreen()),
-                  ),
-                ),
+                const SizedBox(height: 30),
                 const SizedBox(height: 30),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -982,6 +961,20 @@ class GameModeScreen extends StatelessWidget {
               icon: const Icon(Icons.flag),
               label: const Text('STAGES', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
+            )),
+            const SizedBox(height: 18),
+            SizedBox(width: 280, height: 58, child: ElevatedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StoreScreen())),
+              icon: const Icon(Icons.store),
+              label: const Text('SNAKE BATTLE SHOP', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
+            )),
+            const SizedBox(height: 12),
+            SizedBox(width: 280, height: 58, child: ElevatedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              icon: const Icon(Icons.settings),
+              label: const Text('SNAKE BATTLE SETTINGS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blueGrey, foregroundColor: Colors.white),
             )),
             const SizedBox(height: 18),
             Text('START continues from your latest unlocked stage. STAGES lets you replay any unlocked stage.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
