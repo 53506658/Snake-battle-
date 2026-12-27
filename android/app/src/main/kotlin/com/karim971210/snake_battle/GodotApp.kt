@@ -328,7 +328,13 @@ class GodotApp : GodotActivity() {
     }
 
     override fun onBackPressed() {
-        // Leaving the arena with the phone Back button is not a defeat.
+        // Clear the persisted recovery marker before Flutter can be recreated.
+        // Otherwise SplashScreen may mistake this voluntary exit for a defeat
+        // and reopen Battle Arena with a stale YOU LOST dialog.
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .edit()
+            .putBoolean("flutter.sb_resume_battle_arena", false)
+            .apply()
         setResult(Activity.RESULT_CANCELED)
         super.onBackPressed()
     }
