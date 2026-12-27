@@ -3501,11 +3501,24 @@ class GamePainter extends CustomPainter {
           canvas.translate(0, cellSize * 0.07);
           canvas.drawPath(bodyPath, shadowPaint);
           canvas.restore();
+          final bodyBounds = bodyPath.getBounds();
+          final baseColor = snake.color;
+          final bodyGradient = ui.Gradient.linear(
+            bodyBounds.topLeft,
+            bodyBounds.bottomRight,
+            [
+              Color.lerp(baseColor, Colors.black, 0.24)!,
+              Color.lerp(baseColor, Colors.white, 0.22)!,
+              baseColor,
+              Color.lerp(baseColor, Colors.black, 0.16)!,
+            ],
+            const [0.0, 0.32, 0.62, 1.0],
+          );
           canvas.drawPath(
             bodyPath,
             bodyPaint
-              ..shader = null
-              ..color = snake.color,
+              ..shader = bodyGradient
+              ..color = Colors.white,
           );
           points.clear();
         }
@@ -3580,12 +3593,13 @@ class GamePainter extends CustomPainter {
   static final Map<int, ColorFilter> _skinColorFilters = {};
   static final Map<int, ColorFilter> _stageSkinColorFilters = {};
 
-  // Stage snakes retain the source sprite's natural markings and surface
-  // contrast while receiving the selected skin hue. The classic game keeps
-  // its original color filter unchanged.
-  ColorFilter _stageSkinColorFilter(Color color) {
-    return _stageSkinColorFilters.putIfAbsent(color.toARGB32(), () {
-      const sourceDetail = 0.28;
+  static final Map<int, ColorFilter> _skinColorFilters = {};
+
+  // Apply the selected hue without erasing the sprite's original shading,
+  // markings and highlights. This is shared by every snake in every mode.
+  ColorFilter _skinColorFilter(Color color) {
+    return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
+      const sourceDetail = 0.42;
       const tintStrength = 1.0 - sourceDetail;
       final red = color.r;
       final green = color.g;
@@ -3605,37 +3619,6 @@ class GamePainter extends CustomPainter {
         0.2126 * blue * tintStrength,
         0.7152 * blue * tintStrength,
         sourceDetail + 0.0722 * blue * tintStrength,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-      ]);
-    });
-  }
-
-  ColorFilter _skinColorFilter(Color color) {
-    return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
-      final red = color.r;
-      final green = color.g;
-      final blue = color.b;
-
-      return ColorFilter.matrix([
-        0.2126 * red,
-        0.7152 * red,
-        0.0722 * red,
-        0,
-        0,
-        0.2126 * green,
-        0.7152 * green,
-        0.0722 * green,
-        0,
-        0,
-        0.2126 * blue,
-        0.7152 * blue,
-        0.0722 * blue,
         0,
         0,
         0,
@@ -3727,10 +3710,7 @@ class GamePainter extends CustomPainter {
         image,
         sourceRect,
         destinationRect,
-        spritePaint
-          ..colorFilter = stageBiome >= 0
-              ? _stageSkinColorFilter(snake.color)
-              : _skinColorFilter(snake.color),
+        spritePaint..colorFilter = _skinColorFilter(snake.color),
       );
       canvas.restore();
       return;
