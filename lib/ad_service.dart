@@ -190,6 +190,9 @@ class AdService {
     if (provider == 'yandex') {
       // Direct Yandex Mobile Ads is not gated by Google's UMP flow.
       _adService = YandexAdService();
+      // Apply the current gameplay gate before SDK initialization starts
+      // loading App Open ads; otherwise a fast load can race this await.
+      _adService.setGameplayActive(_gameplayActive);
       await _adService.initialize();
     } else if (provider == 'admob') {
       // UMP controls Google requests only. If Google consent is unavailable
@@ -201,6 +204,9 @@ class AdService {
       } else {
         try {
           _adService = AdMobAdService();
+          // Gate fullscreen ads before initialization can complete an
+          // App Open load while the player is entering a match.
+          _adService.setGameplayActive(_gameplayActive);
           await _adService.initialize();
         } catch (error, stackTrace) {
           debugPrint('[Ads] AdMob initialization failed; activating Yandex provider: $error\\n$stackTrace');
