@@ -2660,11 +2660,21 @@ func _show_game_over() -> void:
     get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
 
 func _finish_godot_activity_for_flutter() -> void:
-    # Exit through Godot's own lifecycle instead of calling Activity.finish()
-    # from the AndroidRuntime bridge. Finishing the Activity directly can
-    # destroy the native Godot renderer while its main loop is still active,
-    # briefly reveal Flutter, then crash during surface/engine teardown.
-    # Godot's orderly quit closes GodotApp and returns control to MainActivity.
+    # Only a confirmed defeat may return RESULT_OK to Flutter.
+    # GodotApp defaults to RESULT_CANCELED for every other exit.
+    if OS.get_name() == "Android":
+        var android_runtime = Engine.get_singleton("AndroidRuntime")
+        if android_runtime != null:
+            var activity = android_runtime.getActivity()
+            if activity != null:
+                activity.setResult(-1) # Activity.RESULT_OK
+                var preferences = activity.getSharedPreferences("FlutterSharedPreferences", 0)
+                preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).apply()
+            else:
+                push_warning("Battle game-over result could not reach the Android Activity.")
+        else:
+            push_warning("AndroidRuntime is unavailable; Battle result remains canceled.")
+    # Quit through Godot's orderly lifecycle to protect renderer teardown.
     get_tree().quit()
 
 func _update_camera(delta: float) -> void:
