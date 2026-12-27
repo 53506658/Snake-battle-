@@ -98,7 +98,7 @@ class GodotApp : GodotActivity() {
             } ?: return
             val overlay = ImageView(this).apply {
                 setImageBitmap(bitmap)
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
                 contentDescription = null
                 isClickable = false
