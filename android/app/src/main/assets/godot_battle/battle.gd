@@ -3,6 +3,8 @@ extends Node3D
 const WORLD_SIZE := 420.0
 const FOOD_LIMIT := 90
 const BOT_COUNT := 7
+# Start among the enemy size range so growth and the stronger-eats-weaker rule matter from the first encounter.
+const PLAYER_START_SIZE := 7
 const SEGMENT_SPACING := 0.72
 const PLAYER_SPEED := 14.0
 const FLAME_RANGE := 12.0
@@ -39,9 +41,12 @@ var flight_state: DragonFlightState = DragonFlightState.FLYING
 var player_ground_height := 0.0
 var flame_aim_direction := Vector3.FORWARD
 var player_leg_bones: Array[Dictionary] = []
+var player_turn_bones: Array[Dictionary] = []
+var player_body_turn_angle := 0.0
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
 var player_ground_clip := ""
+var player_idle_clip := ""
 var player_ground_phase := 0.0
 var flame_cooldown := 0.0
 var roasted_count := 0
@@ -116,14 +121,17 @@ func _show_loading_screen() -> CanvasLayer:
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    # Show the complete selected arena artwork; never crop the edges to fill
+    # the phone's aspect ratio. The 3D world takes over once loading completes.
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
+    background.modulate = Color(1.0, 1.0, 1.0, 1.0)
     layer.add_child(background)
 
-    # Keep this lightweight overlay visible until all gameplay systems are ready.
+    # Keep the artwork bright enough to recognize during the transition.
     var shade := ColorRect.new()
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    shade.color = Color(0.015, 0.025, 0.035, 0.48)
+    shade.color = Color(0.015, 0.025, 0.035, 0.20)
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(shade)
 
@@ -278,29 +286,10 @@ func _build_world() -> void:
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-58.0, -28.0, 0.0)
-    sun.light_energy = 1.05
-    match selected_world_id:
-        "tropical_forest":
-            sun.light_color = Color(1.0, 0.94, 0.82)
-            sun.light_energy = 1.02
-        "farm_village":
-            sun.light_color = Color(1.0, 0.86, 0.68)
-            sun.light_energy = 1.08
-        "snowy_mountains":
-            sun.light_color = Color(0.78, 0.87, 1.0)
-            sun.light_energy = 1.32
-        "river_waterfall":
-            sun.light_color = Color(0.78, 0.91, 1.0)
-            sun.light_energy = 1.05
-        "bridges_dam":
-            sun.light_color = Color(0.91, 0.94, 0.96)
-            sun.light_energy = 0.98
-        "railway_tunnel":
-            sun.light_color = Color(0.78, 0.80, 0.84)
-            sun.light_energy = 0.78
-        "brazilian_wetlands":
-            sun.light_color = Color(1.0, 0.91, 0.72)
-            sun.light_energy = 1.04
+    # Neutral daylight preserves the authored colors of every arena asset.
+    # Biome identity comes from the scenery and sky, not a full-scene color cast.
+    sun.light_color = Color(1.0, 1.0, 1.0)
+    sun.light_energy = 1.15
     sun.shadow_enabled = true
     add_child(sun)
 
@@ -369,28 +358,21 @@ func _build_world() -> void:
             environment.fog_light_color = Color(0.63, 0.74, 0.76)
     sky.sky_material = sky_material
     environment.sky = sky
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_energy = 0.72
+    # Use the sky as a neutral, broad light source instead of tinting every
+    # model with one biome color. This restores the different colors/materials
+    # in trees, rocks, buildings, water and terrain.
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    environment.ambient_light_energy = 0.78
     environment.fog_enabled = true
-    # Atmospheric depth is biome-specific; keep nearby dragons and scenery clear.
+    # Very light neutral atmospheric depth; colored fog was washing out each
+    # arena and making the whole background look like one flat color.
+    environment.fog_light_color = Color(0.72, 0.76, 0.79)
     match selected_world_id:
-        "tropical_forest":
-            environment.fog_density = 0.000075
-        "farm_village":
-            environment.fog_density = 0.000035
-        "snowy_mountains":
-            environment.fog_density = 0.000065
-        "river_waterfall":
-            environment.fog_density = 0.000095
-        "bridges_dam":
-            environment.fog_density = 0.000045
         "railway_tunnel":
-            environment.fog_density = 0.00012
-        "brazilian_wetlands":
-            environment.fog_density = 0.00011
+            environment.fog_density = 0.00004
         _:
-            environment.fog_density = 0.000075
-    environment.fog_sky_affect = 0.035
+            environment.fog_density = 0.000025
+    environment.fog_sky_affect = 0.01
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     world_env.environment = environment
     add_child(world_env)
@@ -403,8 +385,9 @@ func _build_world() -> void:
     add_child(camera)
 
 func _terrain_height(x: float, z: float) -> float:
-    # Periodic, low rolling terrain keeps the wrap seam visually continuous.
-    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 0.20
+    # A gentle but visible rolling profile keeps the wrap seam continuous
+    # without creating steep slopes for grounded dragons or scattered props.
+    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 1.10
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -758,20 +741,37 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3(0.0, _flight_height_at(0.0, 0.0), 0.0)
-    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 0.90)
+    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 1.50)
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
+        if is_instance_valid(player_animation_player):
+            # Let authored animation evaluate first; procedural spine/leg poses
+            # are applied afterward by this controller in the same frame.
+            player_animation_player.process_priority = -10
         _cache_player_motion_clips()
         _collect_player_leg_bones()
     if player_dragon_visual != null:
         # Preserve authored textures; only color untextured white surfaces by dragon species.
-        _repair_untextured_dragon_materials(player_dragon_visual, _player_dragon_model_for_id(selected_dragon_id))
+        var player_model_path := _player_dragon_model_for_id(selected_dragon_id)
+        _repair_untextured_dragon_materials(player_dragon_visual, player_model_path)
+        # When a model contains separate decorative body spheres, replace them
+        # with one continuous path-following body that grows with collected food.
+        var body_color := _get_dragon_body_color(player_dragon_visual, _dragon_palette_color(player_model_path))
+        var hidden_body_parts := _hide_embedded_dragon_body(player_dragon_visual)
+        if hidden_body_parts > 0:
+            player_body_mesh = _create_dragon_body_mesh(body_color)
+            print("[DRAGON_BODY] continuous body enabled; replaced_parts=", hidden_body_parts)
+        else:
+            print("[DRAGON_BODY] model has no replaceable body segments; keeping authored body.")
+        # Imported dragon pivots differ between species. Align the visible
+        # mesh bounds to the player root after hidden body pieces are removed.
+        _settle_dragon_visual_on_root(player_dragon_visual, player)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
         player.add_child(fallback)
-    for i in range(12):
+    for i in range(PLAYER_START_SIZE):
         _add_player_segment()
     player_path.clear()
     for i in range(180):
@@ -795,6 +795,36 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     visual.rotation.y = PI
     parent.add_child(visual)
     return visual
+
+func _settle_dragon_visual_on_root(visual: Node3D, root: Node3D) -> void:
+    if not is_instance_valid(visual) or not is_instance_valid(root):
+        return
+    visual.force_update_transform()
+    var lowest_y := INF
+    var stack: Array[Node] = [visual]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if mesh_instance.visible and mesh_instance.mesh != null:
+                mesh_instance.force_update_transform()
+                var bounds := mesh_instance.get_aabb()
+                for corner_index in range(8):
+                    var corner := Vector3(
+                        bounds.position.x + (bounds.size.x if (corner_index & 1) != 0 else 0.0),
+                        bounds.position.y + (bounds.size.y if (corner_index & 2) != 0 else 0.0),
+                        bounds.position.z + (bounds.size.z if (corner_index & 4) != 0 else 0.0)
+                    )
+                    var world_corner := mesh_instance.global_transform * corner
+                    lowest_y = minf(lowest_y, world_corner.y)
+        for child in current.get_children():
+            stack.append(child)
+    if is_finite(lowest_y):
+        # The dragon root represents its ground/flight reference height.
+        # Correct the imported model pivot once at spawn, not every frame.
+        var correction := root.global_position.y - lowest_y
+        visual.position.y += correction
+        print("[DRAGON_GROUND] visual aligned to root; offset=", correction)
 
 func _dragon_palette_color(model_path: String) -> Color:
     var key := model_path.to_lower()
@@ -852,23 +882,32 @@ func _repair_untextured_dragon_materials(node: Node, model_path: String) -> void
     if node is MeshInstance3D:
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh != null:
+            # A GLB can arrive with a white scene-wide override or with a
+            # white albedo texture. Convert the override to per-surface
+            # materials, then apply the species palette without discarding
+            # authored textures (their scale/detail remains visible).
+            var global_material := mesh_instance.material_override
+            mesh_instance.material_override = null
+            var palette := _dragon_palette_color(model_path)
             for surface_index in range(mesh_instance.mesh.get_surface_count()):
-                var source := mesh_instance.get_active_material(surface_index)
-                var standard := source as StandardMaterial3D
-                var needs_palette := source == null
-                if standard != null:
-                    var color := standard.albedo_color
-                    needs_palette = standard.albedo_texture == null and color.r > 0.88 and color.g > 0.88 and color.b > 0.88
-                if needs_palette:
-                    var material := StandardMaterial3D.new()
-                    if standard != null:
-                        material = standard.duplicate() as StandardMaterial3D
-                    material.albedo_color = _dragon_palette_color(model_path)
+                var source: Material = global_material
+                if source == null:
+                    source = mesh_instance.get_active_material(surface_index)
+                var material := StandardMaterial3D.new()
+                if source is BaseMaterial3D:
+                    var duplicated := (source as BaseMaterial3D).duplicate() as BaseMaterial3D
+                    if duplicated != null:
+                        material = duplicated as StandardMaterial3D
+                        if material == null:
+                            material = StandardMaterial3D.new()
+                var original_color := material.albedo_color
+                material.albedo_color = original_color.lerp(palette, 0.78)
+                if material.albedo_texture == null:
                     material.albedo_texture = _create_dragon_detail_texture()
                     material.uv1_scale = Vector3(3.0, 3.0, 1.0)
-                    material.roughness = 0.86
-                    material.metallic = 0.0
-                    mesh_instance.set_surface_override_material(surface_index, material)
+                material.roughness = maxf(material.roughness, 0.72)
+                material.metallic = minf(material.metallic, 0.08)
+                mesh_instance.set_surface_override_material(surface_index, material)
     for child in node.get_children():
         _repair_untextured_dragon_materials(child, model_path)
 
@@ -1428,7 +1467,7 @@ func _make_flame_button(parent: Control) -> void:
     parent.add_child(button)
     button.pressed.connect(_fire_flame)
 
-func _get_dragon_body_color(node: Node) -> Color:
+func _get_dragon_body_color(node: Node, fallback_color: Color) -> Color:
     var stack: Array[Node] = [node]
     while not stack.is_empty():
         var current: Node = stack.pop_back()
@@ -1440,17 +1479,19 @@ func _get_dragon_body_color(node: Node) -> Color:
                     return material.albedo_color
         for child in current.get_children():
             stack.append(child)
-    return selected_skin_color
+    return fallback_color
 
-func _hide_embedded_dragon_body(node: Node) -> void:
-    # The source GLB contains decorative spherical body pieces. Hide them:
-    # the runtime replaces them with a single smooth, connected tube mesh.
+func _hide_embedded_dragon_body(node: Node) -> int:
+    # Replace only models that actually contain the source pack's segmented body.
+    var hidden_count := 0
     for child in node.get_children():
         if child is GeometryInstance3D:
             var part_name := String(child.name)
             if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":
                 child.visible = false
-        _hide_embedded_dragon_body(child)
+                hidden_count += 1
+        hidden_count += _hide_embedded_dragon_body(child)
+    return hidden_count
 
 func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
     var body := MeshInstance3D.new()
@@ -1577,9 +1618,13 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     return particles
 
 func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3) -> Vector3:
-    # Dragon GLBs use different skeleton naming. Prefer an authored snout/mouth
-    # node, then the head node, instead of emitting from the body/root origin.
+    # Imported dragon skeleton pivots are not always located at the visible
+    # mouth; some GLBs place the head/jaw pivot near the belly. Use the named
+    # node when available, but enforce a head-height muzzle point above the body.
+    var origin := root.global_position
+    var visual_scale := 1.0
     if is_instance_valid(visual):
+        visual_scale = maxf(visual.scale.y, 0.7)
         var candidates: Array[Node] = []
         _collect_dragon_mouth_candidates(visual, candidates)
         var best: Node3D = null
@@ -1597,9 +1642,11 @@ func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3
                 best = candidate as Node3D
                 best_score = score
         if best != null:
-            return best.global_position + forward * 0.28
-    # Fallback for dragon models without named head/snout nodes.
-    return root.global_position + Vector3.UP * 1.45 + forward * 0.72
+            origin = best.global_position
+    # Keep breath clearly above the torso even when an imported bone pivot is
+    # misplaced. The forward offset moves the emitter beyond the snout.
+    origin.y = maxf(origin.y, root.global_position.y + 1.75 * visual_scale)
+    return origin + Vector3.UP * (0.18 * visual_scale) + forward * 0.62
 
 func _collect_dragon_mouth_candidates(node: Node, output: Array[Node]) -> void:
     output.append(node)
@@ -2040,6 +2087,10 @@ func _refresh_combined_joystick_direction() -> void:
         selected_direction = turbo_joystick_direction
     if selected_direction.length_squared() > 0.001:
         desired_direction = selected_direction.normalized()
+    else:
+        # Releasing the active joystick must clear movement intent immediately.
+        # Keep "direction" unchanged so the dragon continues facing its last heading.
+        desired_direction = Vector3.ZERO
 
 func _has_forward_joystick_input() -> bool:
     var forward_axis := Vector3(0.0, 0.0, -1.0)
@@ -2052,10 +2103,19 @@ func _cache_player_motion_clips() -> void:
     if not is_instance_valid(player_animation_player):
         return
     var best_ground_score := -1
+    var best_idle_score := -1
     for clip in player_animation_player.get_animation_list():
         var clip_name := String(clip).to_lower()
         if player_flight_clip.is_empty() and (clip_name.contains("fly") or clip_name.contains("flight")):
             player_flight_clip = String(clip)
+        var idle_score := 0
+        if clip_name.contains("idle"):
+            idle_score = 3
+        elif clip_name.contains("breath") or clip_name.contains("stand"):
+            idle_score = 2
+        if idle_score > best_idle_score:
+            best_idle_score = idle_score
+            player_idle_clip = String(clip) if idle_score > 0 else ""
         # Never treat an idle/breath clip as a walking cycle. Prefer authored
         # walk/run locomotion and use the procedural gait when the model lacks it.
         var ground_score := 0
@@ -2071,6 +2131,7 @@ func _cache_player_motion_clips() -> void:
     _play_player_motion_clip(player_flight_clip)
     print("[DRAGON_GROUND] flight_clip=", player_flight_clip,
         " walk_clip=", player_ground_clip,
+        " idle_clip=", player_idle_clip,
         " procedural_gait=", player_ground_clip.is_empty())
 
 func _play_player_motion_clip(clip_name: String) -> void:
@@ -2101,6 +2162,47 @@ func _collect_player_leg_bones() -> void:
             player_leg_bones.append({"skeleton": skeleton, "index": bone_index, "base": skeleton.get_bone_pose_rotation(bone_index), "side": side})
     print("[DRAGON_LANDING] Leg pose bones detected: ", player_leg_bones.size())
 
+    player_turn_bones.clear()
+    for bone_index in range(skeleton.get_bone_count()):
+        var bone_name := skeleton.get_bone_name(bone_index).to_lower()
+        var weight := 0.0
+        if bone_name.contains("tail"):
+            weight = 1.0
+        elif bone_name.contains("spine") or bone_name.contains("body"):
+            weight = 0.62
+        elif bone_name.contains("neck"):
+            weight = 0.24
+        if weight > 0.0:
+            player_turn_bones.append({
+                "skeleton": skeleton,
+                "index": bone_index,
+                "base": skeleton.get_bone_pose_rotation(bone_index),
+                "weight": weight
+            })
+    print("[DRAGON_TURN] Flexible body bones detected: ", player_turn_bones.size())
+
+func _update_player_body_turn(delta: float, turn_amount: float) -> void:
+    if player_turn_bones.is_empty():
+        return
+    # Counter the rigid-root feeling by twisting the neck, spine and tail
+    # progressively. The tail follows the turn more strongly than the neck.
+    var target_angle := clampf(turn_amount * 0.52, -0.42, 0.42)
+    player_body_turn_angle = lerpf(player_body_turn_angle, target_angle, 1.0 - exp(-7.0 * delta))
+    for bone in player_turn_bones:
+        var skeleton := bone["skeleton"] as Skeleton3D
+        if not is_instance_valid(skeleton):
+            continue
+        var index := int(bone["index"])
+        var base: Quaternion = bone["base"]
+        var current_pose := skeleton.get_bone_pose_rotation(index)
+        # When an AnimationPlayer is present, start from this frame's authored
+        # pose; without one, return to the cached rest pose without accumulating.
+        if is_instance_valid(player_animation_player):
+            base = current_pose
+        var weight := float(bone["weight"])
+        var target := base * Quaternion(Vector3.UP, player_body_turn_angle * weight)
+        skeleton.set_bone_pose_rotation(index, current_pose.slerp(target, 1.0 - exp(-11.0 * delta)))
+
 func _update_landing_pose(delta: float) -> void:
     if player_leg_bones.is_empty():
         return
@@ -2112,12 +2214,15 @@ func _update_landing_pose(delta: float) -> void:
     elif flight_state == DragonFlightState.GROUNDED:
         extend = 1.0
 
-    # An authored walk clip owns the skeleton while grounded. Otherwise animate
-    # each detected leg in alternating diagonal pairs, driven by actual travel.
-    var procedural_walk := flight_state == DragonFlightState.GROUNDED and player_ground_clip.is_empty()
+    # Only animate a walking gait while the ground steering control is held.
+    # When released, settle the legs instead of continuing a walk cycle in place.
+    var grounded_moving := flight_state == DragonFlightState.GROUNDED and movement_joystick_active
+    var procedural_walk := grounded_moving and player_ground_clip.is_empty()
     if procedural_walk:
         var gait_rate := clampf(GROUND_DRAGON_SPEED / 7.2, 0.65, 1.8)
         player_ground_phase = fposmod(player_ground_phase + delta * GROUND_DRAGON_SPEED * 1.35 * gait_rate, TAU)
+    if flight_state == DragonFlightState.GROUNDED and not grounded_moving and not player_idle_clip.is_empty():
+        return
     for leg in player_leg_bones:
         var skeleton := leg["skeleton"] as Skeleton3D
         if not is_instance_valid(skeleton):
@@ -2177,26 +2282,36 @@ func _update_player(delta: float) -> void:
         flight_state = DragonFlightState.TAKING_OFF
     _refresh_combined_joystick_direction()
 
+    var speed_multiplier := 2.2 if turbo_active else 1.0
+    var has_horizontal_input := (
+        (flight_state == DragonFlightState.GROUNDED and movement_joystick_active)
+        or (flight_state != DragonFlightState.GROUNDED and turbo_joystick_active)
+    )
     if is_instance_valid(player_animation_player):
         if flight_state == DragonFlightState.GROUNDED:
-            if not player_ground_clip.is_empty():
+            if has_horizontal_input and not player_ground_clip.is_empty():
                 _play_player_motion_clip(player_ground_clip)
                 player_animation_player.speed_scale = 1.0
-            elif not player_flight_clip.is_empty():
-                # Do not leave a flight cycle running against the procedural gait.
+            elif not has_horizontal_input and not player_idle_clip.is_empty():
+                _play_player_motion_clip(player_idle_clip)
+                player_animation_player.speed_scale = 1.0
+            else:
+                # No authored idle/walk clip: procedural leg poses handle gait
+                # and the animation player must not keep a stale walk cycle.
                 player_animation_player.stop()
         elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
             player_animation_player.speed_scale = 1.75
         else:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
-    var steering_blend := 1.0 - exp(-12.0 * delta)
-    direction = direction.slerp(desired_direction, steering_blend).normalized()
-    var speed_multiplier := 2.2 if turbo_active else 1.0
-    var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
-    if flight_state == DragonFlightState.GROUNDED:
-        speed_multiplier = 1.0
-    player.position += direction * speed * speed_multiplier * delta
+    if has_horizontal_input and desired_direction.length_squared() > 0.001:
+        var steering_blend := 1.0 - exp(-12.0 * delta)
+        direction = direction.slerp(desired_direction, steering_blend).normalized()
+        speed_multiplier = 2.2 if turbo_active else 1.0
+        var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
+        if flight_state == DragonFlightState.GROUNDED:
+            speed_multiplier = 1.0
+        player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED, DragonFlightState.DESCENDING:
@@ -2240,11 +2355,15 @@ func _update_player(delta: float) -> void:
 
     var yaw := atan2(-direction.x, -direction.z)
     player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
-    player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
+    if flight_state != DragonFlightState.GROUNDED or has_horizontal_input:
+        player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
     var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
+    # Convert per-frame heading delta into angular turn intensity. The old
+    # value was almost zero at normal frame rates, so the body never articulated.
+    var turn_rate := clampf(previous_direction.cross(direction).y / maxf(delta, 0.001) * 0.75, -1.0, 1.0)
+    _update_player_body_turn(delta, turn_rate)
     previous_direction = direction
     if player_dragon_visual:
-        player_dragon_visual.scale = Vector3.ONE * 1.50
         var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
@@ -2263,7 +2382,8 @@ func _update_player(delta: float) -> void:
             bob = sin(player_motion_time * 8.0) * 0.04
         player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank, 1.0 - exp(-8.0 * delta))
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch, 1.0 - exp(-5.0 * delta))
-        player_dragon_visual.position.y = 0.14 + bob
+        var visual_lift := 0.035 if flight_state == DragonFlightState.GROUNDED else 0.14
+        player_dragon_visual.position.y = visual_lift + bob
 
     _update_landing_pose(delta)
     player_path.push_front(Vector3(player.position.x, player.position.y + 0.48, player.position.z))
@@ -2271,7 +2391,8 @@ func _update_player(delta: float) -> void:
     var needed := maxi(180, int(ceil((body_length + 2.0) / 0.12)))
     while player_path.size() > needed:
         player_path.pop_back()
-    # The imported dragon body follows its animated model; no detached trail mesh is drawn.
+    if is_instance_valid(player_body_mesh):
+        _update_dragon_body(player_body_mesh, player_path, body_length, 0.52)
 
 func _set_enemy_motion(enemy: Dictionary, flying: bool) -> void:
     var animation_player := enemy.get("animation_player") as AnimationPlayer
@@ -2439,6 +2560,16 @@ func _check_enemy_combat() -> void:
                 _add_player_segment()
             enemies.remove_at(i)
             _spawn_enemy()
+        elif player_segments.size() == enemy_size:
+            # Equal-sized dragons cannot eat one another. Separate them without
+            # taking a life so only the stronger dragon wins a collision.
+            var separation := player.global_position - root.global_position
+            separation.y = 0.0
+            if separation.length_squared() < 0.001:
+                separation = direction
+            separation = separation.normalized()
+            player.position += separation * 1.2
+            root.position -= separation * 1.2
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
             lives -= 1
@@ -2466,6 +2597,7 @@ func _spawn_enemy() -> void:
     var visual := _create_dragon_visual(root, model_path, 0.76)
     if visual != null:
         _repair_untextured_dragon_materials(visual, model_path)
+        _settle_dragon_visual_on_root(visual, root)
     var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
@@ -2569,7 +2701,8 @@ func _restore_battle_snapshot() -> void:
         player_ground_height = _terrain_height(player.position.x, player.position.z)
         flight_state = DragonFlightState.GROUNDED if player.position.y <= player_ground_height + 0.6 else DragonFlightState.FLYING
     player_segments.clear()
-    var segment_count := maxi(10, int(snapshot.get("segments", 10)))
+    # Restore the actual saved size; do not silently inflate a small dragon after a rewarded revive.
+    var segment_count := maxi(1, int(snapshot.get("segments", PLAYER_START_SIZE)))
     for i in range(segment_count):
         player_segments.append(i)
     score = int(snapshot.get("score", 0))
