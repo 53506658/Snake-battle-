@@ -2291,13 +2291,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                   _startGameLoop();
                 },
                 style: TextButton.styleFrom(backgroundColor: Colors.green),
-                child: const Text('RESTART', style: TextStyle(color: Colors.white)),
+                child: const Text('RETRY', style: TextStyle(color: Colors.white)),
               ),
               TextButton(
                 onPressed: _rewardRequestInProgress
                     ? null
                     : () => Navigator.of(dialogContext).popUntil((route) => route.isFirst),
-                child: const Text('MAIN MENU'),
+                child: const Text('HOME'),
               ),
             ],
           ),
