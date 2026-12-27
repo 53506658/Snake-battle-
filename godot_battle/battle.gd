@@ -1563,9 +1563,13 @@ func _create_fire_particles(parent: Node3D, local_position: Vector3, particle_sc
     return particles
 
 func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3) -> Vector3:
-    # Dragon GLBs use different skeleton naming. Prefer an authored snout/mouth
-    # node, then the head node, instead of emitting from the body/root origin.
+    # Imported dragon skeleton pivots are not always located at the visible
+    # mouth; some GLBs place the head/jaw pivot near the belly. Use the named
+    # node when available, but enforce a head-height muzzle point above the body.
+    var origin := root.global_position
+    var visual_scale := 1.0
     if is_instance_valid(visual):
+        visual_scale = maxf(visual.scale.y, 0.7)
         var candidates: Array[Node] = []
         _collect_dragon_mouth_candidates(visual, candidates)
         var best: Node3D = null
@@ -1583,9 +1587,11 @@ func _dragon_mouth_world_position(root: Node3D, visual: Node3D, forward: Vector3
                 best = candidate as Node3D
                 best_score = score
         if best != null:
-            return best.global_position + forward * 0.28
-    # Fallback for dragon models without named head/snout nodes.
-    return root.global_position + Vector3.UP * 1.45 + forward * 0.72
+            origin = best.global_position
+    # Keep breath clearly above the torso even when an imported bone pivot is
+    # misplaced. The forward offset moves the emitter beyond the snout.
+    origin.y = maxf(origin.y, root.global_position.y + 1.75 * visual_scale)
+    return origin + Vector3.UP * (0.18 * visual_scale) + forward * 0.62
 
 func _collect_dragon_mouth_candidates(node: Node, output: Array[Node]) -> void:
     output.append(node)
