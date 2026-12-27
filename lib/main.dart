@@ -2683,13 +2683,13 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                     ),
                     const SizedBox(height: 10),
                     if (isLandscape) ...[
-                      pair(
-                        extraLifeButton(),
-                        if (_activeStageNumber != null)
-                          skipStageButton()
-                        else
-                          const SizedBox.shrink(),
-                      ),
+                      if (_activeStageNumber != null)
+                        pair(extraLifeButton(), skipStageButton())
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          child: extraLifeButton(),
+                        ),
                       const SizedBox(height: 8),
                       pair(retryButton(), homeButton()),
                     ] else ...[
