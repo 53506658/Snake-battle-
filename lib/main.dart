@@ -4314,8 +4314,9 @@ class _StoreScreenState extends State<StoreScreen> {
       Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(fit: StackFit.expand, children: [
         ColoredBox(color: world.color),
         Image.asset(world.preview, fit: BoxFit.contain, errorBuilder: (_, __, ___) => ColoredBox(color: world.color)),
-        const ColoredBox(color: Color(0x55000000)),
-        Center(child: Icon(world.icon, size: 58, color: Colors.white.withValues(alpha: 0.94))),
+        // Keep the arena artwork unobscured; the label and selection state
+        // below the image already identify the world.
+        const SizedBox.shrink(),
       ]))),
       const SizedBox(height: 9),
       Text(world.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
