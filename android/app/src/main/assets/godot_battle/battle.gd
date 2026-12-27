@@ -1344,8 +1344,10 @@ func _build_minimap(parent: Control) -> void:
     minimap_panel.anchor_bottom = 0.0
     minimap_panel.offset_left = -164.0
     minimap_panel.offset_right = -16.0
-    minimap_panel.offset_top = 18.0
-    minimap_panel.offset_bottom = 166.0
+    # GodotApp places a 40dp gameplay banner at the top edge. Keep the
+    # complete radar below it instead of letting the banner cover its upper row.
+    minimap_panel.offset_top = 54.0
+    minimap_panel.offset_bottom = 202.0
     minimap_panel.custom_minimum_size = Vector2(148.0, 148.0)
     minimap_panel.clip_contents = true
     minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
