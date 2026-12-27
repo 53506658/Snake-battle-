@@ -1659,7 +1659,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       var attempts = 0;
       while (stageObstacles.length < profile.obstacleCount && attempts < profile.obstacleCount * 30) {
         attempts++;
-        final index = stageObstacles.length;
+        final index = attempts - 1;
         final Offset candidate;
         switch (profile.mapStyle) {
           case 1: // Parallel barrier rows with deliberate openings.
@@ -1687,10 +1687,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             candidate = Offset(x % 2780, y);
             break;
           case 5: // Maze-like alternating corridors.
-            final row = index ~/ 5;
-            final column = index % 5;
-            final gapColumn = (row + profile.seed % 5) % 5;
-            candidate = Offset(300 + column * 600.0, 360 + row * 570.0 + (column == gapColumn ? 210 : 0));
+            final row = index ~/ 4;
+            final column = index % 4;
+            final gapColumn = (row + profile.seed % 4) % 4;
+            candidate = Offset(200 + column * 800.0, 160 + row * 280.0 + (column == gapColumn ? 100 : 0));
             break;
           case 6: // Diagonal staggered lanes.
             candidate = Offset(220 + (index * 187.0) % 2560,
@@ -1728,8 +1728,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
             final row = index ~/ 6;
             final column = index % 6;
             final gap = (row * 3 + profile.seed % 6) % 6;
-            candidate = Offset(260 + column * 495.0,
-              300 + row * 490.0 + (column == gap ? 170 : 0));
+            candidate = Offset(220 + column * 480.0,
+              180 + row * 380.0 + (column == gap ? 120 : 0));
             break;
           case 11: // Uneven island groups.
             final island = index % 5;
