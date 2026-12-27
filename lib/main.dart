@@ -1520,7 +1520,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       case 1: return 'Enemies defeated: $_defeatedEnemies / ${profile.targetKills}';
       case 2: return 'Time: ${gameStartTime == null ? 0 : DateTime.now().difference(gameStartTime!).inSeconds} / ${profile.surviveSeconds}s';
       case 3: return 'Food collected: $_foodsCollected / ${profile.targetFood}';
-      case 4: return 'Snake length: ${snakes.where((snake) => snake.isPlayer).firstOrNull?.length ?? 0} / ${profile.targetLength}';
+      case 4: return 'Snake length: ${snakes.firstWhere((snake) => snake.isPlayer).length} / ${profile.targetLength}';
       case 5: return 'Enemies: $_defeatedEnemies / ${profile.targetKills}  •  Food: $_foodsCollected / ${profile.targetFood}';
       case 6: return 'Lives left: $_playerHealth / $_maxPlayerHealth';
       default: return 'Rivals eliminated: $_defeatedEnemies / ${profile.enemyCount}';
