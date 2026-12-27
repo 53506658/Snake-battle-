@@ -1703,22 +1703,26 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _eatSnake(SnakeEntity winner, SnakeEntity loser) {
-    if (!loser.alive) return;
+    if (!winner.alive || !loser.alive) return;
 
-    if (loser.isPlayer) {
-      _applyDamage();
-      return;
-    }
-
-    loser.alive = false;
-    final growAmount = math.min(8, loser.body.length ~/ 2);
+    // The larger snake grows regardless of whether the winner is the player
+    // or an AI enemy. A player that is eaten loses a life through the
+    // existing health system; an AI snake is removed from the arena.
+    final loserLength = loser.body.length;
+    final growAmount = math.min(8, loserLength ~/ 2);
     for (int i = 0; i < growAmount; i++) {
       winner.body.insert(0, winner.body.first);
     }
 
-    if (winner.isPlayer) {
-      GameSettings.totalPoints += loser.body.length * 10;
-      GameSettings.addCoins(loser.body.length * 3);
+    if (loser.isPlayer) {
+      _applyDamage();
+    } else {
+      loser.alive = false;
+    }
+
+    if (winner.isPlayer && !loser.isPlayer) {
+      GameSettings.totalPoints += loserLength * 10;
+      GameSettings.addCoins(loserLength * 3);
 
       if (GameSettings.soundEnabled) {
         unawaited(_playSound('audio/eat.mp3'));
