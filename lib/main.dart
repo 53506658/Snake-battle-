@@ -2857,7 +2857,9 @@ class GamePainter extends CustomPainter {
           canvas.restore();
           canvas.drawPath(
             bodyPath,
-            bodyPaint..shader = _bodyShader(snake.color, bodyPath.getBounds()),
+            bodyPaint
+              ..shader = null
+              ..color = snake.color,
           );
           points.clear();
         }
@@ -2931,25 +2933,6 @@ class GamePainter extends CustomPainter {
 
   static final Map<int, ColorFilter> _skinColorFilters = {};
 
-  Shader _bodyShader(Color color, Rect bounds) {
-    final shaderBounds = Rect.fromLTWH(
-      bounds.left,
-      bounds.top,
-      math.max(bounds.width, 1.0).toDouble(),
-      math.max(bounds.height, 1.0).toDouble(),
-    );
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.lerp(color, Colors.white, 0.58)!,
-        Color.lerp(color, Colors.white, 0.22)!,
-        color,
-        Color.lerp(color, Colors.black, 0.24)!,
-      ],
-      stops: const [0.0, 0.28, 0.68, 1.0],
-    ).createShader(shaderBounds);
-  }
 
   ColorFilter _skinColorFilter(Color color) {
     return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
