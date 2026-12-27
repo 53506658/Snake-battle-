@@ -3,7 +3,7 @@ package com.karim971210.snake_battle
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.PixelCopy
+import android.view.PixelCopy
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -60,9 +60,13 @@ class GodotApp : GodotActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A normal Godot exit means the match ended. A physical Back press
-        // explicitly changes the result to CANCELED in onBackPressed().
-        setResult(Activity.RESULT_OK)
+        // Only an explicit game-over signal from Battle may return RESULT_OK.
+        // Back, renderer failures, and unexpected closes remain canceled.
+        setResult(Activity.RESULT_CANCELED)
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .edit()
+            .putBoolean("flutter.sb_battle_game_over_confirmed", false)
+            .apply()
         // Godot's Battle scene draws the correct selected-world artwork in its
         // own loading CanvasLayer. A second native overlay here used the old
         // Snake cosmetics and covered that image with an unrelated background.
@@ -144,7 +148,7 @@ class GodotApp : GodotActivity() {
         val sample = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
         try {
             PixelCopy.request(surface, sample, { result ->
-                if (result == PixelCopy.SUCCESS && containsRenderedScene(sample)) {
+                if (result == 0 && containsRenderedScene(sample)) {
                     removeBattleTransitionBackground()
                 } else {
                     transitionHandler.postDelayed(transitionCheck, 180L)
@@ -334,6 +338,7 @@ class GodotApp : GodotActivity() {
         getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
             .edit()
             .putBoolean("flutter.sb_resume_battle_arena", false)
+            .putBoolean("flutter.sb_battle_game_over_confirmed", false)
             .apply()
         setResult(Activity.RESULT_CANCELED)
         super.onBackPressed()
