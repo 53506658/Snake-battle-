@@ -116,14 +116,17 @@ func _show_loading_screen() -> CanvasLayer:
     var background := TextureRect.new()
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    # Show the complete selected arena artwork; never crop the edges to fill
+    # the phone's aspect ratio. The 3D world takes over once loading completes.
+    background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     background.texture = load(_background_file_for_id(selected_world_id)) as Texture2D
+    background.modulate = Color(1.0, 1.0, 1.0, 1.0)
     layer.add_child(background)
 
-    # Keep this lightweight overlay visible until all gameplay systems are ready.
+    # Keep the artwork bright enough to recognize during the transition.
     var shade := ColorRect.new()
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    shade.color = Color(0.015, 0.025, 0.035, 0.48)
+    shade.color = Color(0.015, 0.025, 0.035, 0.20)
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(shade)
 
