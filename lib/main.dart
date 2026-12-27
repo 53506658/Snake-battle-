@@ -149,21 +149,12 @@ class _SplashScreenState extends State<SplashScreen>
       setState(() => _assetsLoaded = true);
       await Future.delayed(const Duration(seconds: 1));
       if (mounted) {
-        final restoreBattleArena = GameSettings.resumeBattleArena;
-        if (restoreBattleArena) {
-          // Restore a defeat dialog only after Godot explicitly persisted it.
-          // An active-session marker alone must not create a false YOU LOST.
-          GameSettings.showRecoveredBattleGameOver =
-              GameSettings.battleGameOverConfirmed;
-        }
+        // Always enter through the original main menu on a fresh app
+        // launch. Battle recovery markers are session hints, not launch routes.
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (context) => restoreBattleArena
-                ? const BattleScreen()
-                : const StartScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const StartScreen()),
         );
       }
     }
@@ -380,9 +371,14 @@ class GameSettings {
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      resumeBattleArena = p.getBool('sb_resume_battle_arena') ?? false;
-      battleGameOverConfirmed =
-          p.getBool('sb_battle_game_over_confirmed') ?? false;
+      // A persisted Battle marker is not proof that a Godot session is
+      // still alive. Treat every fresh Flutter process launch as a clean
+      // app entry so a stale marker can never bypass the main menu.
+      resumeBattleArena = false;
+      battleGameOverConfirmed = false;
+      showRecoveredBattleGameOver = false;
+      await p.setBool('sb_resume_battle_arena', false);
+      await p.setBool('sb_battle_game_over_confirmed', false);
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
       maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 5000).toInt();
@@ -4861,7 +4857,21 @@ class _BattleScreenState extends State<BattleScreen>
                 Row(
                   children: [
                     IconButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () {
+                        final navigator = Navigator.of(context);
+                        if (navigator.canPop()) {
+                          navigator.pop();
+                        } else {
+                          // Battle can be the root route after Android
+                          // recreation. Never pop the root into a blank screen.
+                          navigator.pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (_) => const StartScreen(),
+                            ),
+                            (route) => false,
+                          );
+                        }
+                      },
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
                     ),
                     const Expanded(
