@@ -208,6 +208,57 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Dense campaign maps place the requested obstacle count', (
+    WidgetTester tester,
+  ) async {
+    final soundWasEnabled = GameSettings.soundEnabled;
+    final vibrationWasEnabled = GameSettings.vibrationEnabled;
+    GameSettings.soundEnabled = false;
+    GameSettings.vibrationEnabled = false;
+    addTearDown(() {
+      GameSettings.soundEnabled = soundWasEnabled;
+      GameSettings.vibrationEnabled = vibrationWasEnabled;
+    });
+
+    final gameCanvas = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is GamePainter,
+    );
+    for (final mapStyle in [5, 10]) {
+      final stage = List<int>.generate(StageCampaign.count, (index) => index + 1)
+          .firstWhere((number) {
+        final profile = StageCampaign.profile(number);
+        return profile.mapStyle == mapStyle && profile.obstacleCount >= 30;
+      });
+      final profile = StageCampaign.profile(stage);
+
+      await tester.pumpWidget(
+        MaterialApp(home: GamePlayScreen(stageNumber: stage)),
+      );
+      await tester.pump();
+
+      final painter =
+          tester.widget<CustomPaint>(gameCanvas).painter as GamePainter;
+      expect(
+        painter.stageObstacles.length,
+        profile.obstacleCount,
+        reason: 'Map style $mapStyle on stage $stage',
+      );
+      expect(
+        painter.stageObstacles.every(
+          (point) =>
+              point.dx >= 100 &&
+              point.dx <= 2900 &&
+              point.dy >= 100 &&
+              point.dy <= 2900,
+        ),
+        isTrue,
+        reason: 'Map style $mapStyle must keep obstacles inside the arena',
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('Right HUD and joystick respect the system navigation inset', (
     WidgetTester tester,
   ) async {
