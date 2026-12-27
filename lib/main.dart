@@ -3459,20 +3459,16 @@ class GamePainter extends CustomPainter {
 
       canvas.save();
       if (snake.body.length > 1) {
+        // Fill the body with a tapered ribbon sampled along its smooth path.
+        // The tail and neck stay narrow instead of inheriting the body's full width.
         final bodyPaint = Paint()
           ..isAntiAlias = true
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = cellSize * 0.82
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
+          ..style = PaintingStyle.fill;
         final shadowPaint = Paint()
           ..isAntiAlias = true
           ..color = Colors.black.withValues(alpha: 0.24)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, cellSize * 0.09)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = cellSize * 0.9
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round;
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, cellSize * 0.07)
+          ..style = PaintingStyle.fill;
 
         final points = <Offset>[];
         void drawSmoothChunk() {
@@ -3497,10 +3493,6 @@ class GamePainter extends CustomPainter {
           }
           bodyPath.lineTo(points.last.dx, points.last.dy);
 
-          canvas.save();
-          canvas.translate(0, cellSize * 0.07);
-          canvas.drawPath(bodyPath, shadowPaint);
-          canvas.restore();
           final bodyBounds = bodyPath.getBounds();
           final baseColor = snake.color;
           final bodyGradient = ui.Gradient.linear(
@@ -3514,12 +3506,40 @@ class GamePainter extends CustomPainter {
             ],
             const [0.0, 0.32, 0.62, 1.0],
           );
-          canvas.drawPath(
-            bodyPath,
-            bodyPaint
-              ..shader = bodyGradient
-              ..color = Colors.white,
-          );
+          bodyPaint
+            ..shader = bodyGradient
+            ..color = Colors.white;
+
+          // Draw overlapping circles along the path. Their radius tapers
+          // toward both ends: a thin tail and a narrower neck near the head.
+          for (final metric in bodyPath.computeMetrics()) {
+            if (metric.length <= 0) continue;
+            final sampleSpacing = math.max(1.0, cellSize * 0.10);
+            final steps = math.max(2, (metric.length / sampleSpacing).ceil()).toInt();
+            for (var step = 0; step <= steps; step++) {
+              final progress = step / steps;
+              final distance = metric.length * progress;
+              final tangent = metric.getTangentForOffset(distance);
+              if (tangent == null) continue;
+
+              final tailTaper =
+                  (0.18 + progress / 0.18 * 0.82).clamp(0.18, 1.0).toDouble();
+              final neckTaper =
+                  (0.62 + (1.0 - progress) / 0.16 * 0.38)
+                      .clamp(0.62, 1.0)
+                      .toDouble();
+              final taper = math.min(tailTaper, neckTaper).toDouble();
+              final radius = cellSize * 0.41 * taper;
+              final position = tangent.position;
+
+              canvas.drawCircle(
+                position + Offset(0, cellSize * 0.07),
+                radius * 1.08,
+                shadowPaint,
+              );
+              canvas.drawCircle(position, radius, bodyPaint);
+            }
+          }
           points.clear();
         }
 
@@ -3589,9 +3609,6 @@ class GamePainter extends CustomPainter {
           _wrappedPathDelta(current, snake.body[index + 1]) * movementFraction,
     );
   }
-
-  static final Map<int, ColorFilter> _skinColorFilters = {};
-  static final Map<int, ColorFilter> _stageSkinColorFilters = {};
 
   static final Map<int, ColorFilter> _skinColorFilters = {};
 
