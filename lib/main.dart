@@ -3759,7 +3759,9 @@ class GamePainter extends CustomPainter {
   // markings and highlights. This is shared by every snake in every mode.
   ColorFilter _skinColorFilter(Color color) {
     return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
-      const sourceDetail = 0.42;
+      // Keep enough source detail for markings, but let the selected skin hue
+      // dominate even on source textures whose original color is very strong.
+      const sourceDetail = 0.20;
       const tintStrength = 1.0 - sourceDetail;
       final red = color.r;
       final green = color.g;
