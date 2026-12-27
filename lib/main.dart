@@ -1028,6 +1028,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   late List<FoodItem> foods;
   bool _gameInitialized = false;
   bool _gameOverInProgress = false;
+  int? _activeStageNumber;
   bool _stageCompletionInProgress = false;
   bool _rewardRequestInProgress = false;
   double angle = 0;
@@ -1073,6 +1074,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lastSoundEnabled = GameSettings.soundEnabled;
+    _activeStageNumber = widget.stageNumber;
     AdService.instance.setAdAudioCallbacks(
       onAdOpened: _onGameApiPause,
       onAdClosed: _onGameApiResume,
@@ -1466,6 +1468,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   void _resetGame() {
     _gameOverInProgress = false;
+    _stageCompletionInProgress = false;
     _invincibilityTimer?.cancel();
     gameStartTime = DateTime.now();
     GameSettings.totalPoints = 0;
@@ -1712,7 +1715,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
     if (moved) {
       _checkCollisionsByLength();
-      final stage = widget.stageNumber;
+      final stage = _activeStageNumber;
       if (stage != null && !_gameOverInProgress && !_stageCompletionInProgress &&
           _playerHealth > 0 && GameSettings.totalPoints >= StageCampaign.goalFor(stage)) {
         unawaited(_completeStage());
@@ -2071,14 +2074,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   Future<void> _completeStage() async {
-    final stage = widget.stageNumber;
+    final stage = _activeStageNumber;
     if (stage == null || _stageCompletionInProgress || !mounted) return;
     _stageCompletionInProgress = true;
     gameTimer?.cancel();
     _movementTicker?.stop();
     _invincibilityTimer?.cancel();
     if (stage < StageCampaign.count) {
-      GameSettings.maxUnlockedStage = math.max(GameSettings.maxUnlockedStage, stage + 1);
+      GameSettings.maxUnlockedStage = math.max(GameSettings.maxUnlockedStage, stage + 1).toInt();
     }
     await GameSettings.save();
     if (!mounted) return;
@@ -2101,12 +2104,15 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           }, child: const Text('STAGE LIST')),
           TextButton(onPressed: () {
             Navigator.of(dialogContext).pop();
-            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: stage)));
+            _resetGame();
+            _startGameLoop();
           }, child: const Text('REPLAY')),
           if (stage < StageCampaign.count)
             ElevatedButton(onPressed: () {
               Navigator.of(dialogContext).pop();
-              Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: nextStage)));
+              _activeStageNumber = nextStage;
+              _resetGame();
+              _startGameLoop();
             }, child: const Text('NEXT STAGE')),
         ],
       ),
@@ -2397,9 +2403,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                             fontSize: 14,
                                                           ),
                                                         ),
-                                                        if (widget.stageNumber != null) ...[
+                                                        if (_activeStageNumber != null) ...[
                                                           Text(
-                                                            'STAGE ${widget.stageNumber}',
+                                                            'STAGE ${_activeStageNumber}',
                                                             style: const TextStyle(
                                                               color: Colors.lightGreenAccent,
                                                               fontSize: 14,
@@ -2407,7 +2413,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                             ),
                                                           ),
                                                           Text(
-                                                            'GOAL: ${StageCampaign.goalFor(widget.stageNumber!)}',
+                                                            'GOAL: ${StageCampaign.goalFor(_activeStageNumber!)}',
                                                             style: const TextStyle(
                                                               color: Colors.amberAccent,
                                                               fontSize: 12,
