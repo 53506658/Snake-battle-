@@ -362,6 +362,7 @@ class GameSettings {
   static int coins = 0;
   static int highScore = 0;
   static int level = 1;
+  static int maxUnlockedStage = 1;
   static bool soundEnabled = true;
   static bool vibrationEnabled = true;
   static String currentBackground = 'forest';
@@ -381,6 +382,7 @@ class GameSettings {
       resumeBattleArena = p.getBool('sb_resume_battle_arena') ?? false;
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
+      maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 20).toInt();
       soundEnabled = p.getBool('sb_sound') ?? soundEnabled;
       vibrationEnabled = p.getBool('sb_vibration') ?? vibrationEnabled;
       currentBackground = p.getString('sb_background') ?? currentBackground;
@@ -449,6 +451,7 @@ class GameSettings {
       final p = await SharedPreferences.getInstance();
       await p.setInt('sb_coins', coins);
       await p.setInt('sb_high_score', highScore);
+      await p.setInt('sb_max_unlocked_stage', maxUnlockedStage);
       await p.setBool('sb_sound', soundEnabled);
       await p.setBool('sb_vibration', vibrationEnabled);
       await p.setString('sb_background', currentBackground);
@@ -634,25 +637,12 @@ class _StartScreenState extends State<StartScreen> {
 
   Future<void> _startGame() async {
     if (_startingGame) return;
-
-    // Play must never wait for ad SDK initialization, consent dialogs, or
-    // fullscreen ad callbacks. Late App Open handling is managed separately.
     setState(() => _startingGame = true);
     try {
-      if (!mounted) return;
-      // Unmount the menu AdWidget before moving the same banner into gameplay.
-      // The menu route stays alive underneath the pushed game route.
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      // Tell both ad providers that gameplay is active. Any App Open ad that
-      // finishes loading late must be discarded instead of appearing in-game.
-      AdService.instance.setGameplayActive(true);
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const GamePlayScreen()),
-      );
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const GameModeScreen()));
     } finally {
-      AdService.instance.setGameplayActive(false);
       if (mounted) setState(() => _startingGame = false);
     }
   }
@@ -858,6 +848,131 @@ class _StartScreenState extends State<StartScreen> {
       );
 }
 
+class StageCampaign {
+  static const int count = 20;
+  static int goalFor(int stage) => stage * 100;
+}
+
+class GameModeScreen extends StatelessWidget {
+  const GameModeScreen({super.key});
+
+  Future<void> _launchOpenBattle(BuildContext context) async {
+    AdService.instance.setGameplayActive(true);
+    try {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const GamePlayScreen()));
+    } finally {
+      AdService.instance.setGameplayActive(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('CHOOSE GAME MODE'), backgroundColor: Colors.green.shade900),
+    body: Container(
+      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.sports_esports, color: Colors.white, size: 72),
+            const SizedBox(height: 28),
+            SizedBox(width: 280, height: 64, child: ElevatedButton.icon(
+              onPressed: () => _launchOpenBattle(context),
+              icon: const Icon(Icons.local_fire_department),
+              label: const Text('BATTLE', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white),
+            )),
+            const SizedBox(height: 18),
+            SizedBox(width: 280, height: 64, child: ElevatedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StageSelectScreen())),
+              icon: const Icon(Icons.flag),
+              label: const Text('STAGES', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
+            )),
+            const SizedBox(height: 18),
+            Text('BATTLE keeps the original open arena. STAGES starts the mission campaign.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
+          ]),
+        ),
+      ),
+    ),
+  );
+}
+
+class StageSelectScreen extends StatefulWidget {
+  const StageSelectScreen({super.key});
+  @override
+  State<StageSelectScreen> createState() => _StageSelectScreenState();
+}
+
+class _StageSelectScreenState extends State<StageSelectScreen> {
+  int _selectedStage = 1;
+  bool _starting = false;
+
+  Future<void> _startSelectedStage() async {
+    if (_starting || _selectedStage > GameSettings.maxUnlockedStage) return;
+    setState(() => _starting = true);
+    AdService.instance.setGameplayActive(true);
+    try {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: _selectedStage)));
+    } finally {
+      AdService.instance.setGameplayActive(false);
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unlocked = GameSettings.maxUnlockedStage;
+    return Scaffold(
+      appBar: AppBar(title: const Text('STAGE SELECT'), backgroundColor: Colors.green.shade900),
+      body: Container(
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
+        child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 8), child: Text('UNLOCKED: $unlocked / 20', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17))),
+          Expanded(child: GridView.builder(
+            padding: const EdgeInsets.all(14),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.15),
+            itemCount: StageCampaign.count,
+            itemBuilder: (context, index) {
+              final stage = index + 1;
+              final isUnlocked = stage <= unlocked;
+              final isSelected = stage == _selectedStage;
+              final isCompleted = stage < unlocked;
+              return InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: isUnlocked ? () => setState(() => _selectedStage = stage) : null,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isSelected ? Colors.amber.shade700 : Colors.black.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: isSelected ? Colors.white : (isUnlocked ? Colors.white30 : Colors.white12), width: isSelected ? 2.5 : 1),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(!isUnlocked ? Icons.lock : (isCompleted ? Icons.check_circle : Icons.flag), color: !isUnlocked ? Colors.white38 : Colors.white, size: 25),
+                    const SizedBox(height: 5),
+                    Text('STAGE $stage', style: TextStyle(color: isUnlocked ? Colors.white : Colors.white38, fontWeight: FontWeight.bold)),
+                    Text(isUnlocked ? '${StageCampaign.goalFor(stage)} PTS' : 'LOCKED', style: TextStyle(color: isUnlocked ? Colors.white70 : Colors.white30, fontSize: 11)),
+                  ]),
+                ),
+              );
+            },
+          )),
+          Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 18), child: Column(children: [
+            Text('STAGE $_selectedStage GOAL: ${StageCampaign.goalFor(_selectedStage)} POINTS', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            SizedBox(width: double.infinity, height: 54, child: ElevatedButton.icon(
+              onPressed: _starting ? null : _startSelectedStage,
+              icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.play_arrow),
+              label: Text(_starting ? 'LOADING...' : 'START STAGE $_selectedStage'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+            )),
+          ])),
+        ]),
+      ),
+    );
+  }
+}
+
 class SnakeEntity {
   final List<Offset> body;
   final Color color;
@@ -900,8 +1015,8 @@ const List<Color> _fruitColors = [
 ];
 
 class GamePlayScreen extends StatefulWidget {
-  const GamePlayScreen({super.key});
-
+  const GamePlayScreen({super.key, this.stageNumber});
+  final int? stageNumber;
   @override
   State<GamePlayScreen> createState() => _GamePlayScreenState();
 }
@@ -913,6 +1028,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   late List<FoodItem> foods;
   bool _gameInitialized = false;
   bool _gameOverInProgress = false;
+  bool _stageCompletionInProgress = false;
   bool _rewardRequestInProgress = false;
   double angle = 0;
   bool isTurbo = false;
@@ -1596,12 +1712,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
     if (moved) {
       _checkCollisionsByLength();
-
-      if (_playerLost(playerSnake)) {
-        unawaited(_gameOver());
+      final stage = widget.stageNumber;
+      if (stage != null && !_gameOverInProgress && !_stageCompletionInProgress &&
+          _playerHealth > 0 && GameSettings.totalPoints >= StageCampaign.goalFor(stage)) {
+        unawaited(_completeStage());
+        return;
       }
+      if (_playerLost(playerSnake)) unawaited(_gameOver());
     }
-
     setState(() {});
   }
 
@@ -1952,8 +2070,51 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+  Future<void> _completeStage() async {
+    final stage = widget.stageNumber;
+    if (stage == null || _stageCompletionInProgress || !mounted) return;
+    _stageCompletionInProgress = true;
+    gameTimer?.cancel();
+    _movementTicker?.stop();
+    _invincibilityTimer?.cancel();
+    if (stage < StageCampaign.count) {
+      GameSettings.maxUnlockedStage = math.max(GameSettings.maxUnlockedStage, stage + 1);
+    }
+    await GameSettings.save();
+    if (!mounted) return;
+    final nextStage = stage + 1;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('STAGE COMPLETE!', style: TextStyle(color: Colors.green)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Stage $stage completed', style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text('Points: ${GameSettings.totalPoints} / ${StageCampaign.goalFor(stage)}'),
+          Text(stage < StageCampaign.count ? 'Stage $nextStage is now unlocked.' : 'You completed the entire campaign!', textAlign: TextAlign.center),
+        ]),
+        actions: [
+          TextButton(onPressed: () {
+            Navigator.of(dialogContext).pop();
+            Navigator.of(context).pop();
+          }, child: const Text('STAGE LIST')),
+          TextButton(onPressed: () {
+            Navigator.of(dialogContext).pop();
+            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: stage)));
+          }, child: const Text('REPLAY')),
+          if (stage < StageCampaign.count)
+            ElevatedButton(onPressed: () {
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GamePlayScreen(stageNumber: nextStage)));
+            }, child: const Text('NEXT STAGE')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _gameOver() async {
-    if (_gameOverInProgress) return;
+    if (_gameOverInProgress || _stageCompletionInProgress) return;
     _gameOverInProgress = true;
     gameTimer?.cancel();
     _movementTicker?.stop();
