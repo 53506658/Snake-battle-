@@ -2032,6 +2032,10 @@ func _refresh_combined_joystick_direction() -> void:
         selected_direction = turbo_joystick_direction
     if selected_direction.length_squared() > 0.001:
         desired_direction = selected_direction.normalized()
+    else:
+        # Releasing the active joystick must clear movement intent immediately.
+        # Keep "direction" unchanged so the dragon continues facing its last heading.
+        desired_direction = Vector3.ZERO
 
 func _has_forward_joystick_input() -> bool:
     var forward_axis := Vector3(0.0, 0.0, -1.0)
@@ -2182,13 +2186,18 @@ func _update_player(delta: float) -> void:
         else:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
-    var steering_blend := 1.0 - exp(-12.0 * delta)
-    direction = direction.slerp(desired_direction, steering_blend).normalized()
-    var speed_multiplier := 2.2 if turbo_active else 1.0
-    var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
-    if flight_state == DragonFlightState.GROUNDED:
-        speed_multiplier = 1.0
-    player.position += direction * speed * speed_multiplier * delta
+    var has_horizontal_input := (
+        (flight_state == DragonFlightState.GROUNDED and movement_joystick_active)
+        or (flight_state != DragonFlightState.GROUNDED and turbo_joystick_active)
+    )
+    if has_horizontal_input and desired_direction.length_squared() > 0.001:
+        var steering_blend := 1.0 - exp(-12.0 * delta)
+        direction = direction.slerp(desired_direction, steering_blend).normalized()
+        var speed_multiplier := 2.2 if turbo_active else 1.0
+        var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
+        if flight_state == DragonFlightState.GROUNDED:
+            speed_multiplier = 1.0
+        player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED, DragonFlightState.DESCENDING:
