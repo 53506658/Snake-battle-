@@ -1924,7 +1924,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _updateGame() {
-    if (!mounted) return;
+    // A queued timer tick must not mutate the arena after a terminal dialog
+    // or stage-complete transition has already stopped the game loop.
+    if (!mounted || !_gameInitialized || _gameOverInProgress || _stageCompletionInProgress) return;
 
     final profile = _stageProfile;
     _currentSpeed = (_baseSpeed + (GameSettings.totalPoints / 150) * 0.4) * (profile?.playerSpeed ?? 1.0);
@@ -1980,7 +1982,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   }
 
   void _updateMovement(double elapsedFrames) {
-    if (!mounted || !_gameInitialized) return;
+    // Ticker callbacks already queued for this frame may arrive after the
+    // game-over dialog starts; keep the terminal board completely frozen.
+    if (!mounted || !_gameInitialized || _gameOverInProgress || _stageCompletionInProgress) return;
     _syncMusicPreference();
 
     if (snakes.isEmpty) return;
@@ -2013,8 +2017,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           ),
         );
         if (_activeStageNumber != null && stageObstacles.any((obstacle) => _wrappedDistance(nextHead, obstacle) < 34)) {
-          if (snake.isPlayer) { _applyDamage(); angle += math.pi / 2; snake.angle = angle; }
-          else { snake.angle += (snake.body.length.isEven ? 1 : -1) * math.pi / 2; }
+          if (snake.isPlayer) {
+            _applyDamage();
+            if (_gameOverInProgress) return;
+            angle += math.pi / 2;
+            snake.angle = angle;
+          } else {
+            snake.angle += (snake.body.length.isEven ? 1 : -1) * math.pi / 2;
+          }
           continue;
         }
         snake.body.add(nextHead);
@@ -2065,15 +2075,19 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
     if (moved) {
       _checkCollisionsByLength();
+      if (_gameOverInProgress) return;
       final stage = _activeStageNumber;
       if (stage != null && !_gameOverInProgress && !_stageCompletionInProgress &&
           _playerHealth > 0 && _isStageObjectiveComplete()) {
         unawaited(_completeStage());
         return;
       }
-      if (_playerLost(playerSnake)) unawaited(_gameOver());
+      if (_playerLost(playerSnake)) {
+        unawaited(_gameOver());
+        return;
+      }
     }
-    setState(() {});
+    if (!_gameOverInProgress && !_stageCompletionInProgress) setState(() {});
   }
 
 
@@ -2216,7 +2230,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     for (int i = 0; i < player.body.length - 5; i++) {
       if (_wrappedDistance(head, player.body[i]) < 15) {
         _applyDamage();
-        return false;
+        return !player.alive || _gameOverInProgress;
       }
     }
 
