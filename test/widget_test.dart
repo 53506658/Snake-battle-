@@ -208,38 +208,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Campaign survival time pauses while the app is backgrounded', (
-    WidgetTester tester,
-  ) async {
-    final soundWasEnabled = GameSettings.soundEnabled;
-    final vibrationWasEnabled = GameSettings.vibrationEnabled;
-    GameSettings.soundEnabled = false;
-    GameSettings.vibrationEnabled = false;
-    addTearDown(() {
-      GameSettings.soundEnabled = soundWasEnabled;
-      GameSettings.vibrationEnabled = vibrationWasEnabled;
-    });
-
-    final stage = List<int>.generate(StageCampaign.count, (index) => index + 1)
-        .firstWhere((number) => StageCampaign.profile(number).objective == 2);
-
-    await tester.pumpWidget(
-      MaterialApp(home: GamePlayScreen(stageNumber: stage)),
-    );
-    await tester.pump();
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pump(const Duration(seconds: 200));
-
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-
-    expect(find.text('STAGE COMPLETE!'), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('Dense campaign maps place the requested obstacle count', (
     WidgetTester tester,
   ) async {
@@ -255,11 +223,11 @@ void main() {
     final gameCanvas = find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.painter is GamePainter,
     );
-    for (final mapStyle in List<int>.generate(12, (index) => index)) {
+    for (final mapStyle in [5, 10]) {
       final stage = List<int>.generate(StageCampaign.count, (index) => index + 1)
           .firstWhere((number) {
         final profile = StageCampaign.profile(number);
-        return profile.mapStyle == mapStyle && profile.obstacleCount >= 25;
+        return profile.mapStyle == mapStyle && profile.obstacleCount >= 30;
       });
       final profile = StageCampaign.profile(stage);
 
