@@ -1179,6 +1179,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   Timer? gameTimer;
   Ticker? _movementTicker;
   Timer? _invincibilityTimer;
+  DateTime? _invincibilityDeadline;
+  Duration? _pausedInvincibilityRemaining;
+  DateTime? _gamePausedAt;
   Duration _lastMovementElapsed = Duration.zero;
 
   static const Size _worldSize = Size(3000, 3000);
@@ -1234,12 +1237,64 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final pausedAt = _gamePausedAt;
+      if (pausedAt != null) {
+        final pauseDuration = DateTime.now().difference(pausedAt);
+        if (gameStartTime != null) {
+          gameStartTime = gameStartTime!.add(pauseDuration);
+        }
+        _gamePausedAt = null;
+      }
+      _resumeInvincibility();
       _resumeBackgroundMusic('lifecycle');
+      if (_gameInitialized &&
+          !_gameOverInProgress &&
+          !_stageCompletionInProgress) {
+        _startGameLoop();
+      }
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _gamePausedAt ??= DateTime.now();
+      gameTimer?.cancel();
+      _movementTicker?.stop();
+      _pauseInvincibility();
       _pauseBackgroundMusic('lifecycle');
     }
+  }
+
+  void _scheduleInvincibility(Duration duration) {
+    _invincibilityTimer?.cancel();
+    _isInvincible = true;
+    _pausedInvincibilityRemaining = null;
+    _invincibilityDeadline = DateTime.now().add(duration);
+    _invincibilityTimer = Timer(duration, () {
+      _invincibilityDeadline = null;
+      _pausedInvincibilityRemaining = null;
+      if (mounted) setState(() => _isInvincible = false);
+    });
+  }
+
+  void _pauseInvincibility() {
+    final deadline = _invincibilityDeadline;
+    if (deadline == null || _invincibilityTimer?.isActive != true) return;
+    final remaining = deadline.difference(DateTime.now());
+    _pausedInvincibilityRemaining =
+        remaining.isNegative ? Duration.zero : remaining;
+    _invincibilityTimer?.cancel();
+    _invincibilityTimer = null;
+    _invincibilityDeadline = null;
+  }
+
+  void _resumeInvincibility() {
+    final remaining = _pausedInvincibilityRemaining;
+    if (remaining == null) return;
+    _pausedInvincibilityRemaining = null;
+    if (remaining == Duration.zero) {
+      _isInvincible = false;
+      return;
+    }
+    _scheduleInvincibility(remaining);
   }
 
   void _onGameApiPause() => _pauseBackgroundMusic('ad');
@@ -1643,6 +1698,9 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _gameOverInProgress = false;
     _stageCompletionInProgress = false;
     _invincibilityTimer?.cancel();
+    _invincibilityDeadline = null;
+    _pausedInvincibilityRemaining = null;
+    _gamePausedAt = null;
     gameStartTime = DateTime.now();
     GameSettings.totalPoints = 0;
     GameSettings.level = 1;
@@ -1848,9 +1906,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _gameInitialized = true;
 
     // ✅ Extend invincibility period to 3 seconds
-    _invincibilityTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _isInvincible = false);
-    });
+    _scheduleInvincibility(const Duration(seconds: 3));
   }
 
   FoodItem _randomFood() {
@@ -2207,10 +2263,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       }
       playerSnake.movementProgress = 0;
 
-      setState(() => _isInvincible = true);
-      Future.delayed(const Duration(seconds: 1), () {
-        if (mounted) setState(() => _isInvincible = false);
-      });
+      _scheduleInvincibility(const Duration(seconds: 1));
+      setState(() {});
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -2340,11 +2394,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     player.alive = true;
     _playerHealth = 1;
     _lastDamageTime = DateTime.now();
-    _isInvincible = true;
-    _invincibilityTimer?.cancel();
-    _invincibilityTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _isInvincible = false);
-    });
+    _scheduleInvincibility(const Duration(seconds: 3));
     final retreat = Offset(
       -math.cos(player.angle) * 100,
       -math.sin(player.angle) * 100,
