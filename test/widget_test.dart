@@ -223,11 +223,11 @@ void main() {
     final gameCanvas = find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.painter is GamePainter,
     );
-    for (final mapStyle in [5, 10]) {
+    for (final mapStyle in List<int>.generate(12, (index) => index)) {
       final stage = List<int>.generate(StageCampaign.count, (index) => index + 1)
           .firstWhere((number) {
         final profile = StageCampaign.profile(number);
-        return profile.mapStyle == mapStyle && profile.obstacleCount >= 30;
+        return profile.mapStyle == mapStyle && profile.obstacleCount >= 25;
       });
       final profile = StageCampaign.profile(stage);
 
