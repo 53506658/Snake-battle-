@@ -497,7 +497,8 @@ func _build_3d_environment_props() -> void:
     var forest_theme := selected_world_id in ["tropical_forest", "brazilian_wetlands"]
     var crystal_theme := selected_world_id == "snowy_mountains"
     var prop_count := 64
-    for i in range(prop_count):        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)        var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+    for i in range(prop_count):        var x := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
+        var z := rng.randf_range(-WORLD_SIZE * 0.36, WORLD_SIZE * 0.36)
         if Vector2(x, z).length() < 14.0:
             x += 21.0 if x >= 0.0 else -21.0
             z += 21.0 if z >= 0.0 else -21.0
@@ -996,7 +997,8 @@ func _play_dragon_animation(visual: Node3D, allow_flight: bool = true) -> bool:
             if not animation_player.is_playing():
                 for clip in clips:
                     var lower_name := String(clip).to_lower()                    if lower_name.contains("idle") or lower_name.contains("breath"):
-                        var idle_animation := animation_player.get_animation(clip)                        if idle_animation != null:
+                        var idle_animation := animation_player.get_animation(clip)
+                        if idle_animation != null:
                             idle_animation.loop_mode = Animation.LOOP_LINEAR
                         animation_player.play(clip)
                         break
@@ -1495,7 +1497,8 @@ func _hide_embedded_dragon_body(node: Node) -> int:
             var part_name := String(child.name)
             if part_name.begins_with("Body_Segment_") or part_name.begins_with("Tail_Segment_") or part_name == "Tail_Tip":                child.visible = false
                 hidden_count += 1
-        hidden_count += _hide_embedded_dragon_body(child)    return hidden_count
+        hidden_count += _hide_embedded_dragon_body(child)
+    return hidden_count
 
 func _create_dragon_body_mesh(color: Color) -> MeshInstance3D:
     var body := MeshInstance3D.new()
@@ -1994,7 +1997,8 @@ func _make_joystick(parent: Control, turbo_pad: bool) -> void:
     knob.position = knob_home
     knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
     knob.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    knob.stretch_mode = TextureRect.STRETCH_SCALE    pad.add_child(knob)
+    knob.stretch_mode = TextureRect.STRETCH_SCALE
+    pad.add_child(knob)
 
     var knob_border := Panel.new()
     knob_border.position = knob_home
@@ -2493,7 +2497,8 @@ func _update_enemies(delta: float) -> void:
         var bot_direction: Vector3 = enemy["direction"]
         var flight_mode := String(enemy.get("flight_mode", "flying" if bool(enemy.get("airborne", false)) else "grounded"))
         if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
-            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()        elif rng.randf() < 0.018:
+            bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()
+        elif rng.randf() < 0.018:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
         bot_direction.y = 0.0
         bot_direction = bot_direction.normalized()
