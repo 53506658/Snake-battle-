@@ -2818,7 +2818,10 @@ class GamePainter extends CustomPainter {
           canvas.translate(0, cellSize * 0.08);
           canvas.drawPath(bodyPath, shadowPaint);
           canvas.restore();
-          canvas.drawPath(bodyPath, bodyPaint);
+          canvas.drawPath(
+            bodyPath,
+            bodyPaint..shader = _bodyShader(snake.color, bodyPath.getBounds()),
+          );
         }
       }
 
