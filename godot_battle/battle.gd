@@ -18,6 +18,7 @@ var player: Node3D
 var player_segments: Array[int] = []
 var player_body_mesh: MeshInstance3D
 var player_dragon_visual: Node3D
+var player_visual_ground_offset := 0.0
 var wing_skeleton: Skeleton3D
 var wing_bones: Array[Dictionary] = []
 var wing_phase := 0.0
@@ -766,7 +767,7 @@ func _build_player() -> void:
             print("[DRAGON_BODY] model has no replaceable body segments; keeping authored body.")
         # Imported dragon pivots differ between species. Align the visible
         # mesh bounds to the player root after hidden body pieces are removed.
-        _settle_dragon_visual_on_root(player_dragon_visual, player)
+        player_visual_ground_offset = _settle_dragon_visual_on_root(player_dragon_visual, player)
     if player_dragon_visual == null:
         var fallback := _make_sphere(0.72, selected_skin_color)
         fallback.position.y = 0.7
@@ -796,9 +797,9 @@ func _create_dragon_visual(parent: Node3D, model_path: String, model_scale: floa
     parent.add_child(visual)
     return visual
 
-func _settle_dragon_visual_on_root(visual: Node3D, root: Node3D) -> void:
+func _settle_dragon_visual_on_root(visual: Node3D, root: Node3D) -> float:
     if not is_instance_valid(visual) or not is_instance_valid(root):
-        return
+        return 0.0
     visual.force_update_transform()
     var lowest_y := INF
     var stack: Array[Node] = [visual]
@@ -823,8 +824,10 @@ func _settle_dragon_visual_on_root(visual: Node3D, root: Node3D) -> void:
         # The dragon root represents its ground/flight reference height.
         # Correct the imported model pivot once at spawn, not every frame.
         var correction := root.global_position.y - lowest_y
-        visual.position.y += correction
+        visual.position.y = correction
         print("[DRAGON_GROUND] visual aligned to root; offset=", correction)
+        return correction
+    return 0.0
 
 func _dragon_palette_color(model_path: String) -> Color:
     var key := model_path.to_lower()
@@ -2383,7 +2386,7 @@ func _update_player(delta: float) -> void:
         player_dragon_visual.rotation.z = lerpf(player_dragon_visual.rotation.z, bank, 1.0 - exp(-8.0 * delta))
         player_dragon_visual.rotation.x = lerpf(player_dragon_visual.rotation.x, pitch, 1.0 - exp(-5.0 * delta))
         var visual_lift := 0.035 if flight_state == DragonFlightState.GROUNDED else 0.14
-        player_dragon_visual.position.y = visual_lift + bob
+        player_dragon_visual.position.y = player_visual_ground_offset + visual_lift + bob
 
     _update_landing_pose(delta)
     player_path.push_front(Vector3(player.position.x, player.position.y + 0.48, player.position.z))
@@ -2519,7 +2522,9 @@ func _update_enemies(delta: float) -> void:
         if is_instance_valid(visual):
             var count := int(enemy["size"])
             visual.scale = Vector3(0.76, 0.76, 0.76 + maxf(0.0, float(count - 5)) * 0.024)
-            visual.position.y = 0.035 + sin(float(enemy.get("ground_phase", 0.0)) * 2.0) * 0.018 if flight_mode == "grounded" else 0.0
+            var visual_ground_offset := float(enemy.get("visual_ground_offset", 0.0))
+            var grounded_bob := 0.035 + sin(float(enemy.get("ground_phase", 0.0)) * 2.0) * 0.018 if flight_mode == "grounded" else 0.0
+            visual.position.y = visual_ground_offset + grounded_bob
         enemy["fire_cooldown"] = maxf(0.0, float(enemy.get("fire_cooldown", 0.0)) - delta)
         var attack_direction := to_target.normalized() if to_target.length_squared() > 0.001 else Vector3.ZERO
         var facing_direction := -root.global_transform.basis.z.normalized()
@@ -2595,9 +2600,10 @@ func _spawn_enemy() -> void:
     root.position = _random_enemy_spawn_position(airborne)
     var model_path: String = ENEMY_DRAGON_MODELS[rng.randi_range(0, ENEMY_DRAGON_MODELS.size() - 1)]
     var visual := _create_dragon_visual(root, model_path, 0.76)
+    var visual_ground_offset := 0.0
     if visual != null:
         _repair_untextured_dragon_materials(visual, model_path)
-        _settle_dragon_visual_on_root(visual, root)
+        visual_ground_offset = _settle_dragon_visual_on_root(visual, root)
     var has_flight_clip := visual != null and _play_dragon_animation(visual, airborne)
     var wing_data := _collect_procedural_wings(visual) if visual != null and not has_flight_clip else {"skeleton": null, "bones": []}
     var enemy_animation_player := visual.find_child("AnimationPlayer", true, false) as AnimationPlayer if visual != null else null
@@ -2617,6 +2623,7 @@ func _spawn_enemy() -> void:
     enemies.append({
         "root": root,
         "visual": visual,
+        "visual_ground_offset": visual_ground_offset,
         "airborne": airborne,
         "flight_mode": "flying" if airborne else "grounded",
         "animation_player": enemy_animation_player,
