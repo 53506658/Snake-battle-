@@ -4662,11 +4662,12 @@ class _BattleScreenState extends State<BattleScreen>
                 if (!mounted || !dialogContext.mounted) return;
                 final navigator = Navigator.of(context);
                 Navigator.of(dialogContext).pop();
-                // Recreate the Battle mode menu as the destination instead
-                // of popping an uncertain/stale route left by the native
-                // Godot Activity. This prevents a blank screen after HOME.
+                // HOME must return to the original app home screen, not
+                // the intermediate game-mode selector. Rebuild the route
+                // stack so a stale native Activity route cannot leave a
+                // blank screen behind.
                 navigator.pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const GameModeScreen()),
+                  MaterialPageRoute(builder: (_) => const StartScreen()),
                   (route) => false,
                 );
               },
