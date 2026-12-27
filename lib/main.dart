@@ -2594,6 +2594,10 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   @override
   Widget build(BuildContext context) {
     final playerSnake = snakes.firstWhere((s) => s.isPlayer);
+    final displayedHealth = _playerHealth.clamp(0, _maxPlayerHealth).toInt();
+    final missingHealth = (_maxPlayerHealth - displayedHealth)
+        .clamp(0, _maxPlayerHealth)
+        .toInt();
     final viewPadding = MediaQuery.viewPaddingOf(context);
     final rightSafeInset = viewPadding.right;
     final topSafeInset = viewPadding.top;
@@ -2682,7 +2686,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                   child: Row(
                                                     children: [
                                                       ...List.generate(
-                                                        _playerHealth,
+                                                        displayedHealth,
                                                         (index) => Padding(
                                                           padding:
                                                               const EdgeInsets
@@ -2698,7 +2702,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                         ),
                                                       ),
                                                       ...List.generate(
-                                                        3 - _playerHealth,
+                                                        missingHealth,
                                                         (index) => Padding(
                                                           padding:
                                                               const EdgeInsets
@@ -3879,6 +3883,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       GameSettings.highScore = 0;
       GameSettings.coins = 0;
+      GameSettings.totalPoints = 0;
+      GameSettings.level = 1;
+      GameSettings.maxUnlockedStage = 1;
       GameSettings.currentSkinId = 'default';
       GameSettings.currentBackground = 'forest';
       GameSettings.unlockedSkins
