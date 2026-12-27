@@ -44,6 +44,7 @@ var player_body_turn_angle := 0.0
 var player_animation_player: AnimationPlayer
 var player_flight_clip := ""
 var player_ground_clip := ""
+var player_idle_clip := ""
 var player_ground_phase := 0.0
 var flame_cooldown := 0.0
 var roasted_count := 0
@@ -2054,10 +2055,19 @@ func _cache_player_motion_clips() -> void:
     if not is_instance_valid(player_animation_player):
         return
     var best_ground_score := -1
+    var best_idle_score := -1
     for clip in player_animation_player.get_animation_list():
         var clip_name := String(clip).to_lower()
         if player_flight_clip.is_empty() and (clip_name.contains("fly") or clip_name.contains("flight")):
             player_flight_clip = String(clip)
+        var idle_score := 0
+        if clip_name.contains("idle"):
+            idle_score = 3
+        elif clip_name.contains("breath") or clip_name.contains("stand"):
+            idle_score = 2
+        if idle_score > best_idle_score:
+            best_idle_score = idle_score
+            player_idle_clip = String(clip) if idle_score > 0 else ""
         # Never treat an idle/breath clip as a walking cycle. Prefer authored
         # walk/run locomotion and use the procedural gait when the model lacks it.
         var ground_score := 0
@@ -2073,6 +2083,7 @@ func _cache_player_motion_clips() -> void:
     _play_player_motion_clip(player_flight_clip)
     print("[DRAGON_GROUND] flight_clip=", player_flight_clip,
         " walk_clip=", player_ground_clip,
+        " idle_clip=", player_idle_clip,
         " procedural_gait=", player_ground_clip.is_empty())
 
 func _play_player_motion_clip(clip_name: String) -> void:
@@ -2155,12 +2166,15 @@ func _update_landing_pose(delta: float) -> void:
     elif flight_state == DragonFlightState.GROUNDED:
         extend = 1.0
 
-    # An authored walk clip owns the skeleton while grounded. Otherwise animate
-    # each detected leg in alternating diagonal pairs, driven by actual travel.
-    var procedural_walk := flight_state == DragonFlightState.GROUNDED and player_ground_clip.is_empty()
+    # Only animate a walking gait while the ground steering control is held.
+    # When released, settle the legs instead of continuing a walk cycle in place.
+    var grounded_moving := flight_state == DragonFlightState.GROUNDED and movement_joystick_active
+    var procedural_walk := grounded_moving and player_ground_clip.is_empty()
     if procedural_walk:
         var gait_rate := clampf(GROUND_DRAGON_SPEED / 7.2, 0.65, 1.8)
         player_ground_phase = fposmod(player_ground_phase + delta * GROUND_DRAGON_SPEED * 1.35 * gait_rate, TAU)
+    if flight_state == DragonFlightState.GROUNDED and not grounded_moving and not player_idle_clip.is_empty():
+        return
     for leg in player_leg_bones:
         var skeleton := leg["skeleton"] as Skeleton3D
         if not is_instance_valid(skeleton):
@@ -2220,24 +2234,28 @@ func _update_player(delta: float) -> void:
         flight_state = DragonFlightState.TAKING_OFF
     _refresh_combined_joystick_direction()
 
+    var speed_multiplier := 2.2 if turbo_active else 1.0
+    var has_horizontal_input := (
+        (flight_state == DragonFlightState.GROUNDED and movement_joystick_active)
+        or (flight_state != DragonFlightState.GROUNDED and turbo_joystick_active)
+    )
     if is_instance_valid(player_animation_player):
         if flight_state == DragonFlightState.GROUNDED:
-            if not player_ground_clip.is_empty():
+            if has_horizontal_input and not player_ground_clip.is_empty():
                 _play_player_motion_clip(player_ground_clip)
                 player_animation_player.speed_scale = 1.0
-            elif not player_flight_clip.is_empty():
-                # Do not leave a flight cycle running against the procedural gait.
+            elif not has_horizontal_input and not player_idle_clip.is_empty():
+                _play_player_motion_clip(player_idle_clip)
+                player_animation_player.speed_scale = 1.0
+            else:
+                # No authored idle/walk clip: procedural leg poses handle gait
+                # and the animation player must not keep a stale walk cycle.
                 player_animation_player.stop()
         elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
             player_animation_player.speed_scale = 1.75
         else:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
-    var speed_multiplier := 2.2 if turbo_active else 1.0
-    var has_horizontal_input := (
-        (flight_state == DragonFlightState.GROUNDED and movement_joystick_active)
-        or (flight_state != DragonFlightState.GROUNDED and turbo_joystick_active)
-    )
     if has_horizontal_input and desired_direction.length_squared() > 0.001:
         var steering_blend := 1.0 - exp(-12.0 * delta)
         direction = direction.slerp(desired_direction, steering_blend).normalized()
@@ -2289,7 +2307,8 @@ func _update_player(delta: float) -> void:
 
     var yaw := atan2(-direction.x, -direction.z)
     player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
-    player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
+    if flight_state != DragonFlightState.GROUNDED or has_horizontal_input:
+        player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
     var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
     # Convert per-frame heading delta into angular turn intensity. The old
     # value was almost zero at normal frame rates, so the body never articulated.
