@@ -383,6 +383,40 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Stage obstacles respect the initial invulnerability window', (
+    WidgetTester tester,
+  ) async {
+    final soundWasEnabled = GameSettings.soundEnabled;
+    final vibrationWasEnabled = GameSettings.vibrationEnabled;
+    GameSettings.soundEnabled = false;
+    GameSettings.vibrationEnabled = false;
+    addTearDown(() {
+      GameSettings.soundEnabled = soundWasEnabled;
+      GameSettings.vibrationEnabled = vibrationWasEnabled;
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: GamePlayScreen(stageNumber: 1)),
+    );
+    final gameCanvas = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is GamePainter,
+    );
+    final painter =
+        tester.widget<CustomPaint>(gameCanvas).painter as GamePainter;
+    final player = painter.snakes.firstWhere((snake) => snake.isPlayer);
+
+    // Put an obstacle directly in the player's first movement cell while the
+    // three-second spawn protection is active.
+    painter.stageObstacles
+      ..clear()
+      ..add(player.head + const Offset(20, 0));
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(find.textContaining('Health:'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Player collision reduces health after invincibility ends', (
     WidgetTester tester,
   ) async {
