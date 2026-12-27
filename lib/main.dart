@@ -3578,7 +3578,43 @@ class GamePainter extends CustomPainter {
   }
 
   static final Map<int, ColorFilter> _skinColorFilters = {};
+  static final Map<int, ColorFilter> _stageSkinColorFilters = {};
 
+  // Stage snakes retain the source sprite's natural markings and surface
+  // contrast while receiving the selected skin hue. The classic game keeps
+  // its original color filter unchanged.
+  ColorFilter _stageSkinColorFilter(Color color) {
+    return _stageSkinColorFilters.putIfAbsent(color.toARGB32(), () {
+      const sourceDetail = 0.28;
+      const tintStrength = 1.0 - sourceDetail;
+      final red = color.r;
+      final green = color.g;
+      final blue = color.b;
+
+      return ColorFilter.matrix([
+        sourceDetail + 0.2126 * red * tintStrength,
+        0.7152 * red * tintStrength,
+        0.0722 * red * tintStrength,
+        0,
+        0,
+        0.2126 * green * tintStrength,
+        sourceDetail + 0.7152 * green * tintStrength,
+        0.0722 * green * tintStrength,
+        0,
+        0,
+        0.2126 * blue * tintStrength,
+        0.7152 * blue * tintStrength,
+        sourceDetail + 0.0722 * blue * tintStrength,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]);
+    });
+  }
 
   ColorFilter _skinColorFilter(Color color) {
     return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
@@ -3692,7 +3728,9 @@ class GamePainter extends CustomPainter {
         sourceRect,
         destinationRect,
         spritePaint
-          ..colorFilter = _skinColorFilter(snake.color),
+          ..colorFilter = stageBiome >= 0
+              ? _stageSkinColorFilter(snake.color)
+              : _skinColorFilter(snake.color),
       );
       canvas.restore();
       return;
