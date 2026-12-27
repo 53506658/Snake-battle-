@@ -2829,45 +2829,25 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           ),
                                                         ),
                                                         Text(
-                                                          'Level ${GameSettings.level}',
+                                                          _activeStageNumber == null
+                                                              ? 'Level ${GameSettings.level}'
+                                                              : 'Level ${GameSettings.level} • STAGE $_activeStageNumber',
                                                           style:
                                                               const TextStyle(
-                                                            color:
-                                                                Colors.yellow,
+                                                            color: Colors.yellow,
                                                             fontSize: 14,
+                                                            fontWeight: FontWeight.bold,
                                                           ),
                                                         ),
-                                                        if (_activeStageNumber != null) ...[
-                                                          Text(
-                                                            'STAGE ${_activeStageNumber}',
-                                                            style: const TextStyle(
-                                                              color: Colors.lightGreenAccent,
-                                                              fontSize: 14,
-                                                              fontWeight: FontWeight.bold,
-                                                            ),
-                                                          ),
-                                                          Text(
-                                                            StageCampaign.objectiveFor(_activeStageNumber!),
-                                                            style: const TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                                                          ),
-                                                          Text(
-                                                            '${_stageProfile!.challengeLabel} • ${_stageProfile!.difficultyLabel}',
-                                                            style: const TextStyle(color: Colors.amberAccent, fontSize: 10, fontWeight: FontWeight.bold),
-                                                          ),
-                                                          Text(
-                                                            _stageProgressLabel,
-                                                            style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
-                                                          ),
-                                                        ],
                                                         Text(
-                                                          'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}',
+                                                          _activeStageNumber == null
+                                                              ? 'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}'
+                                                              : 'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length} • $_stageProgressLabel',
                                                           style:
                                                               const TextStyle(
-                                                            color:
-                                                                Colors.orange,
+                                                            color: Colors.orange,
                                                             fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.bold,
+                                                            fontWeight: FontWeight.bold,
                                                           ),
                                                         ),
                                                         Text(
