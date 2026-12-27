@@ -3421,27 +3421,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _activeStageNumber == null ? GameSettings.currentBackground : StageCampaign.backgroundId(_activeStageNumber!));
 }
 
-class SnakeBodyGeometry {
-  const SnakeBodyGeometry._();
-
-  // Body index 0 is the tail; the final point joins the head.
-  static double taper(SnakeEntity snake, int index) {
-    final lastIndex = snake.body.length - 1;
-    if (lastIndex <= 0) return 1.0;
-
-    final tailTaper = (0.18 + index * 0.23).clamp(0.18, 1.0).toDouble();
-    final segmentsFromHead = lastIndex - index;
-    final neckTaper =
-        (0.62 + segmentsFromHead * 0.19).clamp(0.62, 1.0).toDouble();
-    return math.min(tailTaper, neckTaper).toDouble();
-  }
-
-  // The smooth ribbon radius is 0.41 cells, so the sprite's full
-  // cross-section must not exceed its 0.82-cell diameter.
-  static double spriteCrossSection(double cellSize, double taper) =>
-      cellSize * 0.82 * taper;
-}
-
 class GamePainter extends CustomPainter {
   final List<SnakeEntity> snakes;
   final List<FoodItem> foods;
@@ -3814,9 +3793,6 @@ class GamePainter extends CustomPainter {
     });
   }
 
-  double _segmentTaper(SnakeEntity snake, int index) =>
-      SnakeBodyGeometry.taper(snake, index);
-
   void _drawSegment(
     Canvas canvas,
     SnakeEntity snake,
@@ -3842,7 +3818,7 @@ class GamePainter extends CustomPainter {
                 ? (body2Image ?? body1Image)
                 : (body1Image ?? body2Image);
     if (image != null) {
-      final taper = isHead ? 1.0 : _segmentTaper(snake, index);
+      final spriteSize = cellSize * 1.12;
       final sourceSize = math.min(image.width, image.height).toDouble();
       final sourceRect = isHead || isTail
           ? Rect.fromLTWH(
@@ -3857,20 +3833,16 @@ class GamePainter extends CustomPainter {
               sourceSize,
               sourceSize,
             );
-
-      // Keep each sprite's length along the snake's direction, but scale
-      // only its cross-section. Scaling both axes made short tapered sprites
-      // look like detached beads and let the tail artwork remain too broad.
       final spriteWidth = isHead
-          ? cellSize * 1.12 * image.width / image.height
+          ? spriteSize * image.width / image.height
           : isTail
-              ? cellSize * 1.25
-              : cellSize * 1.12;
-      // Match the ribbon's 0.82-cell maximum diameter. The previous 1.12
-      // cell sprite remained wider than the ribbon and concealed its taper.
+              ? spriteSize * 1.7
+              : spriteSize;
       final spriteHeight = isHead
-          ? cellSize * 1.12
-          : SnakeBodyGeometry.spriteCrossSection(cellSize, taper);
+          ? spriteSize
+          : isTail
+              ? spriteWidth * image.height / image.width
+              : spriteSize;
       final destinationRect = Rect.fromCenter(
         center: pos,
         width: spriteWidth,
@@ -3884,18 +3856,15 @@ class GamePainter extends CustomPainter {
               ? angle + math.pi
               : angle;
       canvas.rotate(spriteAngle);
-      if (!isHead) {
-        // The clip follows the narrowed cross-section while retaining the
-        // segment's longitudinal footprint, preventing overlap from hiding
-        // the tapered ribbon underneath.
+      if (!isHead && !isTail) {
         canvas.clipRRect(
           RRect.fromRectAndRadius(
             Rect.fromCenter(
               center: Offset.zero,
-              width: spriteWidth,
-              height: spriteHeight,
+              width: spriteSize,
+              height: spriteSize,
             ),
-            Radius.circular(math.min(spriteWidth, spriteHeight) * 0.42),
+            Radius.circular(spriteSize / 2),
           ),
         );
       }
