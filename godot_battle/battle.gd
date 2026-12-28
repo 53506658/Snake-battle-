@@ -120,7 +120,7 @@ func _ready() -> void:
     rng.randomize()
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
-    lives = (maxi(3, dragon_stage_player_lives) if dragon_stage_mode else 3) + extra_lives
+    lives = (clampi(dragon_stage_player_lives, 1, 5) if dragon_stage_mode else 3) + extra_lives
     # Give the player time to orient and reach food before enemy fire can hurt.
     if dragon_stage_mode and extra_lives == 0:
         revive_invulnerability = 5.0
@@ -2532,8 +2532,6 @@ func _update_player(delta: float) -> void:
         direction = Vector3(-sin(next_yaw), 0.0, -cos(next_yaw)).normalized()
         speed_multiplier = 2.2 if turbo_active else 1.0
         var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
-        if flight_state == DragonFlightState.GROUNDED:
-            speed_multiplier = 1.0
         player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
