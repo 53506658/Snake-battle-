@@ -120,7 +120,10 @@ func _ready() -> void:
     rng.randomize()
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
-    lives = (dragon_stage_player_lives if dragon_stage_mode else 3) + extra_lives
+    lives = (maxi(3, dragon_stage_player_lives) if dragon_stage_mode else 3) + extra_lives
+    # Give the player time to orient and reach food before enemy fire can hurt.
+    if dragon_stage_mode and extra_lives == 0:
+        revive_invulnerability = 5.0
     if extra_lives == 0 and FileAccess.file_exists("user://battle_revive.json"):
         DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
     var loading_layer := _show_loading_screen()
@@ -1259,7 +1262,9 @@ func _build_enemies() -> void:
             var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(maxi(1, dragon_enemy_count)), 0.78, 0.95))
             fallback.position.y = 0.65
             root.add_child(fallback)
-        var count := dragon_enemy_start_size + i % 4
+        # Campaign enemies must not spawn larger than the player's initial body.
+        # Difficulty scales pursuit pressure and objectives, not an unavoidable first collision.
+        var count := mini(dragon_enemy_start_size + i % 4, PLAYER_START_SIZE - 1) if dragon_stage_mode else dragon_enemy_start_size + i % 4
         enemies.append({
             "root": root,
             "visual": visual,
