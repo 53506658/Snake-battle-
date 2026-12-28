@@ -5414,6 +5414,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'dragonPlayerSpeed': profile.playerSpeed,
         'dragonAggression': profile.aggression,
         'dragonEnemyCount': enemyCount,
+        'dragonObstacleCount': profile.obstacleCount,
         'dragonEnemySize': enemyStartSize,
         'dragonFoodCount': profile.foodCount,
         'dragonObjective': profile.objective,
