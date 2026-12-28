@@ -592,6 +592,21 @@ const NATURE_WORLD_SCENES := {
     "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
 }
 
+const NATURE_WORLD_GLTF_PATHS := {
+    "kay_tree_1": "res://downloads/battle-nature/kaykit/Tree_1_A_Color1.gltf",
+    "kay_tree_2": "res://downloads/battle-nature/kaykit/Tree_2_A_Color1.gltf",
+    "kay_tree_3": "res://downloads/battle-nature/kaykit/Tree_3_A_Color1.gltf",
+    "kay_tree_4": "res://downloads/battle-nature/kaykit/Tree_4_A_Color1.gltf",
+    "kay_bush_1": "res://downloads/battle-nature/kaykit/Bush_1_A_Color1.gltf",
+    "kay_bush_2": "res://downloads/battle-nature/kaykit/Bush_2_A_Color1.gltf",
+    "kay_bush_3": "res://downloads/battle-nature/kaykit/Bush_3_A_Color1.gltf",
+    "kay_grass_1": "res://downloads/battle-nature/kaykit/Grass_1_A_Color1.gltf",
+    "kay_grass_2": "res://downloads/battle-nature/kaykit/Grass_2_A_Color1.gltf",
+    "kay_rock_1": "res://downloads/battle-nature/kaykit/Rock_1_A_Color1.gltf",
+    "kay_rock_2": "res://downloads/battle-nature/kaykit/Rock_2_A_Color1.gltf",
+    "kay_rock_3": "res://downloads/battle-nature/kaykit/Rock_3_A_Color1.gltf",
+}
+
 func _disable_decorative_collisions(node: Node) -> void:
     if node is CollisionObject3D:
         var collision_object := node as CollisionObject3D
@@ -631,8 +646,32 @@ func _settle_nature_model_on_ground(model: Node3D, x: float, z: float) -> void:
 func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
     var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
     if packed == null:
-        push_warning("[BATTLE_WORLD] Model missing from preload catalog: " + model_name)
-        return
+        packed = nature_scenes.get(model_name) as PackedScene
+    if packed == null:
+        var gltf_path := String(NATURE_WORLD_GLTF_PATHS.get(model_name, ""))
+        if gltf_path.is_empty():
+            push_warning("[BATTLE_WORLD] Model missing from catalog: " + model_name)
+            return
+        # Load the supplied KayKit glTF source at runtime. This avoids relying
+        # on editor-only FBX conversion and keeps its shared texture + BIN data.
+        var document := GLTFDocument.new()
+        var state := GLTFState.new()
+        var import_error := document.append_from_file(gltf_path, state)
+        if import_error != OK:
+            push_warning("[BATTLE_WORLD] glTF import failed for %s: %s" % [model_name, error_string(import_error)])
+            return
+        var generated := document.generate_scene(state)
+        if generated == null:
+            push_warning("[BATTLE_WORLD] glTF scene generation failed: " + model_name)
+            return
+        var generated_pack := PackedScene.new()
+        var pack_error := generated_pack.pack(generated)
+        generated.free()
+        if pack_error != OK:
+            push_warning("[BATTLE_WORLD] Could not cache glTF model %s: %s" % [model_name, error_string(pack_error)])
+            return
+        nature_scenes[model_name] = generated_pack
+        packed = generated_pack
     var instance := packed.instantiate()
     if not instance is Node3D:
         instance.queue_free()
@@ -663,14 +702,26 @@ func _build_nature_world() -> void:
         "tropical_forest":
             # Layered canopy, understory, ground cover and rock clusters make
             # the full play area read as a forest instead of isolated props.
-            _scatter_nature_model("tropical_tree", 38, 0.82, 1.18)
-            _scatter_nature_model("palm_tree", 16, 0.88, 1.16)
-            _scatter_nature_model("banana_plant", 20, 0.90, 1.20)
-            _scatter_nature_model("cecropia_tree", 16, 0.90, 1.18)
-            _scatter_nature_model("bush_green", 36, 0.85, 1.25)
-            _scatter_nature_model("grass_tuft_green", 64, 0.85, 1.30)
-            _scatter_nature_model("rock_large", 16, 0.72, 1.08)
-            _scatter_nature_model("reeds", 22, 0.90, 1.20)
+            _scatter_nature_model("tropical_tree", 34, 0.82, 1.18)
+            _scatter_nature_model("palm_tree", 14, 0.88, 1.16)
+            _scatter_nature_model("banana_plant", 16, 0.90, 1.20)
+            _scatter_nature_model("cecropia_tree", 14, 0.90, 1.18)
+            _scatter_nature_model("bush_green", 28, 0.85, 1.25)
+            _scatter_nature_model("grass_tuft_green", 44, 0.85, 1.30)
+            _scatter_nature_model("rock_large", 12, 0.72, 1.08)
+            _scatter_nature_model("reeds", 18, 0.90, 1.20)
+            _scatter_nature_model("kay_tree_1", 9, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_2", 9, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_3", 8, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_4", 8, 0.78, 1.08)
+            _scatter_nature_model("kay_bush_1", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_bush_2", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_bush_3", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_grass_1", 16, 0.78, 1.18)
+            _scatter_nature_model("kay_grass_2", 16, 0.78, 1.18)
+            _scatter_nature_model("kay_rock_1", 4, 0.72, 1.08)
+            _scatter_nature_model("kay_rock_2", 4, 0.72, 1.08)
+            _scatter_nature_model("kay_rock_3", 4, 0.72, 1.08)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
