@@ -104,6 +104,8 @@ var dragon_stage_enemy_speed := 0.55
 var dragon_stage_player_speed := 1.0
 var dragon_stage_aggression := 1.0
 var dragon_enemy_count := BOT_COUNT
+var dragon_stage_obstacle_count := 0
+var stage_obstacles: Array[Dictionary] = []
 var dragon_stage_food_limit := FOOD_LIMIT
 var dragon_enemy_start_size := 7
 var dragon_stage_objective := 1
@@ -316,6 +318,7 @@ func _build_world() -> void:
     floor.position.y = 0.0
     add_child(floor)
     _build_nature_world()
+    _build_stage_obstacles()
     # Each world now uses only its own authored GLB scenery. Do not overlay
     # the old generic tree/rock/crystal field: it flattened every biome into
     # the same repetitive color and silhouette.
@@ -825,6 +828,26 @@ func _build_nature_world() -> void:
         _:
             selected_world_id = "tropical_forest"
             _build_nature_world()
+
+func _build_stage_obstacles() -> void:
+    stage_obstacles.clear()
+    if not dragon_stage_mode or dragon_stage_obstacle_count <= 0:
+        return
+    for i in range(dragon_stage_obstacle_count):
+        var position := Vector3.ZERO
+        var attempts := 0
+        while attempts < 30:
+            position = Vector3(rng.randf_range(-150.0, 150.0), 0.0, rng.randf_range(-150.0, 150.0))
+            if Vector2(position.x, position.z).length() > 32.0:
+                break
+            attempts += 1
+        var radius := rng.randf_range(1.8, 3.2)
+        var rock := _make_sphere(radius, Color(0.34, 0.31, 0.27).lerp(Color(0.52, 0.47, 0.39), rng.randf()))
+        rock.name = "StageObstacle_%02d" % i
+        rock.position = Vector3(position.x, _terrain_height(position.x, position.z) + radius * 0.48, position.z)
+        rock.scale = Vector3(rng.randf_range(1.0, 1.45), rng.randf_range(0.72, 1.05), rng.randf_range(0.95, 1.4))
+        add_child(rock)
+        stage_obstacles.append({"position": position, "radius": radius * 1.15})
 
 func _make_sphere(radius: float, color: Color) -> MeshInstance3D:
     var mesh_instance := MeshInstance3D.new()
@@ -2538,7 +2561,15 @@ func _update_player(delta: float) -> void:
         speed_multiplier = 2.2 if turbo_active else 1.0
         var stage_speed := dragon_stage_player_speed if dragon_stage_mode else 1.0
         var speed := (GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED) * stage_speed
-        player.position += direction * speed * speed_multiplier * delta
+        var next_position := player.position + direction * speed * speed_multiplier * delta
+        if flight_state == DragonFlightState.GROUNDED:
+            for obstacle in stage_obstacles:
+                var obstacle_position: Vector3 = obstacle["position"]
+                var collision_radius := float(obstacle["radius"]) + 1.8
+                if Vector2(next_position.x - obstacle_position.x, next_position.z - obstacle_position.z).length() < collision_radius:
+                    next_position = player.position
+                    break
+        player.position = next_position
 
     match flight_state:
         DragonFlightState.FLYING, DragonFlightState.LANDING_ARMED, DragonFlightState.DESCENDING:
@@ -3231,6 +3262,8 @@ func _read_launch_options() -> void:
             dragon_stage_player_speed = clampf(float(argument.trim_prefix("dragon_player_speed=")), 0.82, 1.24)
         elif argument.begins_with("dragon_aggression="):
             dragon_stage_aggression = clampf(float(argument.trim_prefix("dragon_aggression=")), 0.55, 1.6)
+        elif argument.begins_with("dragon_obstacle_count="):
+            dragon_stage_obstacle_count = clampi(int(argument.trim_prefix("dragon_obstacle_count=")), 0, 40)
         elif argument.begins_with("dragon_enemy_count="):
             dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 2, 12)
         elif argument.begins_with("dragon_enemy_size="):
