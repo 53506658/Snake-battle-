@@ -2693,7 +2693,7 @@ func _update_enemies(delta: float) -> void:
         var flight_target := float(enemy.get("flight_target_altitude", enemy_ground))
         if flight_mode == "taking_off":
             var takeoff_target := maxf(flight_target, enemy_ground + 7.0)
-            if nearest_distance < 32.0:
+            if nearest_distance < pursuit_range:
                 takeoff_target = maxf(enemy_ground + 4.0, target_root.global_position.y + float(enemy.get("pursuit_altitude_offset", 0.0)))
             root.position.y = move_toward(root.position.y, takeoff_target, delta * 5.0)
             if root.position.y >= takeoff_target - 0.15:
