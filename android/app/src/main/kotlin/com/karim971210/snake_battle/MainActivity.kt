@@ -72,6 +72,7 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_dragon_target_length", call.argument<Int>("dragonTargetLength") ?: 12)
                             putExtra("battle_dragon_player_lives", call.argument<Int>("dragonPlayerLives") ?: 3)
                             putExtra("battle_dragon_seed", call.argument<Int>("dragonSeed") ?: 104729)
+                            putExtra("battle_dragon_stage_mode", call.argument<Boolean>("dragonStageMode") ?: false)
 
                         }
                         if (pendingGodotResult != null) {
