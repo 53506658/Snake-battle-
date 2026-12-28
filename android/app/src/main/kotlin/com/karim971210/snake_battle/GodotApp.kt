@@ -59,6 +59,7 @@ class GodotApp : GodotActivity() {
         args.add("dragon_challenge=" + intent.getIntExtra("battle_dragon_challenge", 1))
         args.add("dragon_difficulty=" + intent.getIntExtra("battle_dragon_difficulty", 1))
         args.add("dragon_enemy_count=" + intent.getIntExtra("battle_dragon_enemy_count", 7))
+        args.add("dragon_food_count=" + intent.getIntExtra("battle_dragon_food_count", 90))
         args.add("dragon_enemy_size=" + intent.getIntExtra("battle_dragon_enemy_size", 7))
         args.add("dragon_objective=" + intent.getIntExtra("battle_dragon_objective", 1))
         args.add("dragon_target_points=" + intent.getIntExtra("battle_dragon_target_points", 500))
