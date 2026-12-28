@@ -3611,6 +3611,10 @@ class GamePainter extends CustomPainter {
           ..style = PaintingStyle.fill;
 
         final points = <Offset>[];
+        // Keep the sprite clipping width equal to the existing 1.12-cell
+        // body sprites. This prevents color/texture bleed without narrowing
+        // the snake or changing its original body proportions.
+        final snakeSpriteClip = Path();
         var isFirstChunk = true;
         void drawSmoothChunk({
           bool taperTail = false,
@@ -3679,6 +3683,9 @@ class GamePainter extends CustomPainter {
               final position = tangent.position;
 
               bodyMask.addOval(Rect.fromCircle(center: position, radius: radius));
+              snakeSpriteClip.addOval(
+                Rect.fromCircle(center: position, radius: cellSize * 0.56),
+              );
               canvas.drawCircle(
                 position + Offset(0, cellSize * 0.07),
                 radius * 1.08,
@@ -3711,7 +3718,16 @@ class GamePainter extends CustomPainter {
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
-        _drawSegment(canvas, snake, i, false, cellSize, toCanvas, spritePaint);
+        _drawSegment(
+          canvas,
+          snake,
+          i,
+          false,
+          cellSize,
+          toCanvas,
+          spritePaint,
+          snakeSpriteClip,
+        );
       }
       if (snake.body.isNotEmpty) {
         _drawSegment(
@@ -3722,6 +3738,7 @@ class GamePainter extends CustomPainter {
           cellSize,
           toCanvas,
           spritePaint,
+          null,
         );
       }
       canvas.restore();
@@ -3811,6 +3828,7 @@ class GamePainter extends CustomPainter {
     double cellSize,
     Offset Function(Offset) toCanvas,
     Paint spritePaint,
+    Path? bodyClip,
   ) {
     final isTail = !isHead && index == 0;
     final worldPos = isHead
@@ -3859,6 +3877,11 @@ class GamePainter extends CustomPainter {
         height: spriteHeight,
       );
       canvas.save();
+      // Clip body sprites to the continuous path mask at their existing
+      // diameter. The source image alpha is preserved by the color filter.
+      if (!isHead && !isTail && bodyClip != null) {
+        canvas.clipPath(bodyClip);
+      }
       canvas.translate(pos.dx, pos.dy);
       final spriteAngle = isHead
           ? angle + math.pi
@@ -3866,18 +3889,6 @@ class GamePainter extends CustomPainter {
               ? angle + math.pi
               : angle;
       canvas.rotate(spriteAngle);
-      if (!isHead && !isTail) {
-        canvas.clipRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset.zero,
-              width: spriteSize,
-              height: spriteSize,
-            ),
-            Radius.circular(spriteSize / 2),
-          ),
-        );
-      }
       canvas.translate(-pos.dx, -pos.dy);
       canvas.drawImageRect(
         image,
