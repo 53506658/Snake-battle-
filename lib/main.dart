@@ -5212,7 +5212,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
     await preferences.setBool('sb_dragon_stage_completed', false);
     AdService.instance.setGameplayActive(true);
     try {
-      await _godotChannel.invokeMethod<bool>('launchBattle', {
+      final gameOver = await _godotChannel.invokeMethod<bool>('launchBattle', {
         'backgroundId': GameSettings.currentBackground,
         'dragonId': GameSettings.selectedBattleDragonId,
         'musicId': GameSettings.selectedBattleMusicId,
@@ -5249,6 +5249,10 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
             SnackBar(content: Text('STAGE $stage COMPLETE • NEXT STAGE UNLOCKED')),
           );
         }
+      } else if (gameOver == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('STAGE $stage FAILED • TRY AGAIN OR SELECT ANOTHER STAGE')),
+        );
       }
     } on PlatformException catch (error) {
       if (mounted) {
