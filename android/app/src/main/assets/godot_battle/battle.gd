@@ -10,7 +10,7 @@ const PLAYER_SPEED := 14.0
 const FLAME_RANGE := 12.0
 const FLAME_COOLDOWN := 1.4
 const FLIGHT_ALTITUDE := 7.0
-const GROUND_DRAGON_SPEED := 7.2
+const GROUND_DRAGON_SPEED := 11.0
 enum DragonFlightState { FLYING, LANDING_ARMED, DESCENDING, GROUNDED, TAKING_OFF }
 
 var rng := RandomNumberGenerator.new()
