@@ -5235,11 +5235,13 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'dragonPlayerLives': _profile.playerLives,
         'dragonSeed': _profile.seed,
       });
+      await preferences.reload();
       final completed = preferences.getBool('sb_dragon_stage_completed') ?? false;
       final completedStage = preferences.getInt('sb_dragon_completed_stage') ?? 0;
       if (completed && completedStage == stage) {
         final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
-        await preferences.setInt('sb_dragon_max_unlocked_stage', math.max(unlocked, math.min(_stageCount, stage + 1)));
+        final nextUnlocked = math.max(unlocked, math.min(_stageCount, stage + 1)).toInt();
+        await preferences.setInt('sb_dragon_max_unlocked_stage', nextUnlocked);
         await preferences.setBool('sb_dragon_stage_completed', false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
