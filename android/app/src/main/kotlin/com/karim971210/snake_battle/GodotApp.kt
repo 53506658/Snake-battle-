@@ -55,6 +55,11 @@ class GodotApp : GodotActivity() {
         args.add("sound_enabled=" + if (soundEnabled) "1" else "0")
         val extraLives = intent.getIntExtra("battle_extra_lives", 0)
         args.add("extra_lives=$extraLives")
+        args.add("dragon_stage=" + intent.getIntExtra("battle_dragon_stage", 1))
+        args.add("dragon_challenge=" + intent.getIntExtra("battle_dragon_challenge", 1))
+        args.add("dragon_difficulty=" + intent.getIntExtra("battle_dragon_difficulty", 1))
+        args.add("dragon_enemy_count=" + intent.getIntExtra("battle_dragon_enemy_count", 7))
+        args.add("dragon_enemy_size=" + intent.getIntExtra("battle_dragon_enemy_size", 7))
         return args
     }
 
