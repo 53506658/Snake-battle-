@@ -5197,7 +5197,9 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
   int get _challengeId => _profile.challengeId;
   int get _difficulty => _profile.difficulty + 1;
   int get _enemyCount => _profile.enemyCount.clamp(2, 12).toInt();
-  int get _enemyStartSize => 4 + (_difficulty * 2) + (_challengeId % 4);
+  // Keep the first encounters survivable; challenge difficulty is expressed
+  // through enemy count/speed and objectives, not oversized enemies at spawn.
+  int get _enemyStartSize => 6;
 
   @override
   void initState() {
@@ -5422,6 +5424,8 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
       await preferences.reload();
       final completed = preferences.getBool('sb_dragon_stage_completed') ?? false;
       final completedStage = preferences.getInt('sb_dragon_completed_stage') ?? 0;
+      final defeatConfirmed = gameOver == true ||
+          (preferences.getBool('sb_battle_game_over_confirmed') ?? false);
       if (completed && completedStage == stage) {
         final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
         final nextUnlocked =
@@ -5440,7 +5444,10 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                 : 'DRAGON CAMPAIGN COMPLETED')),
           );
         }
-      } else if (gameOver == true && mounted) {
+      } else if (defeatConfirmed && mounted) {
+        // Android's Activity result can be lost during Godot teardown on some
+        // devices. The committed native defeat marker is the fallback signal.
+        await preferences.setBool('sb_battle_game_over_confirmed', false);
         postGameAction = await _showDragonStageGameOverDialog(stage);
       }
     } on PlatformException catch (error) {
