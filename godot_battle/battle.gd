@@ -2521,8 +2521,13 @@ func _update_player(delta: float) -> void:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
     if has_horizontal_input and desired_direction.length_squared() > 0.001:
+        # Interpolate heading angles instead of Vector3.slerp: slerp is
+        # unstable for exactly opposite directions (a 180-degree joystick turn).
+        var current_yaw := atan2(-direction.x, -direction.z)
+        var target_yaw := atan2(-desired_direction.x, -desired_direction.z)
         var steering_blend := 1.0 - exp(-4.8 * delta)
-        direction = direction.slerp(desired_direction, steering_blend).normalized()
+        var next_yaw := lerp_angle(current_yaw, target_yaw, steering_blend)
+        direction = Vector3(-sin(next_yaw), 0.0, -cos(next_yaw)).normalized()
         speed_multiplier = 2.2 if turbo_active else 1.0
         var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
         if flight_state == DragonFlightState.GROUNDED:
