@@ -5207,33 +5207,32 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
       barrierDismissible: false,
       builder: (dialogContext) {
         var rewardInProgress = false;
-
-        Future<void> claimReward(String action) async {
-          if (rewardInProgress) return;
-          setDialogState(() => rewardInProgress = true);
-          var rewarded = false;
-          try {
-            rewarded = await AdService.instance.showRewardedAd();
-          } catch (error, stackTrace) {
-            debugPrint('Dragon stage $action reward failed: $error\\n$stackTrace');
-          }
-          if (!dialogContext.mounted) return;
-          if (rewarded) {
-            Navigator.of(dialogContext).pop(action);
-          } else {
-            setDialogState(() => rewardInProgress = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(action == 'life'
-                    ? 'Reward unavailable. No extra life was added.'
-                    : 'Reward unavailable. The stage was not skipped.'),
-              ),
-            );
-          }
-        }
-
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
+            Future<void> claimReward(String action) async {
+              if (rewardInProgress) return;
+              setDialogState(() => rewardInProgress = true);
+              var rewarded = false;
+              try {
+                rewarded = await AdService.instance.showRewardedAd();
+              } catch (error, stackTrace) {
+                debugPrint('Dragon stage $action reward failed: $error\\n$stackTrace');
+              }
+              if (!dialogContext.mounted) return;
+              if (rewarded) {
+                Navigator.of(dialogContext).pop(action);
+              } else {
+                setDialogState(() => rewardInProgress = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(action == 'life'
+                        ? 'Reward unavailable. No extra life was added.'
+                        : 'Reward unavailable. The stage was not skipped.'),
+                  ),
+                );
+              }
+            }
+
             final landscape =
                 MediaQuery.orientationOf(dialogContext) == Orientation.landscape;
             Widget actionButton({
