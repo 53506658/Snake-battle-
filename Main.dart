@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
@@ -881,8 +881,8 @@ class _GamePlayScreenState extends State<GamePlayScreen> with TickerProviderStat
                     radius: 1.5,
                     colors: [
                       _getBackgroundColor(),
-                      _getBackgroundColor().withOpacity(0.95),
-                      _getBackgroundColor().withOpacity(0.85),
+                      _getBackgroundColor().withValues(alpha: 0.95),
+                      _getBackgroundColor().withValues(alpha: 0.85),
                     ],
                   ),
                 ),
@@ -1154,8 +1154,8 @@ class GamePainter extends CustomPainter {
         end: Alignment.bottomRight,
         colors: [
           _backgroundColorForId(GameSettings.currentBackground),
-          _backgroundColorForId(GameSettings.currentBackground).withOpacity(0.9),
-          _backgroundColorForId(GameSettings.currentBackground).withOpacity(0.8),
+          _backgroundColorForId(GameSettings.currentBackground).withValues(alpha: 0.9),
+          _backgroundColorForId(GameSettings.currentBackground).withValues(alpha: 0.8),
         ],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, backgroundPaint);
@@ -1372,7 +1372,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: const Text('Enable or disable the music track', style: TextStyle(color: Colors.white70)),
                 value: GameSettings.musicEnabled,
                 onChanged: (value) => setState(() => GameSettings.musicEnabled = value),
-                activeColor: Colors.green,
+                activeThumbColor: Colors.green,
               ),
             ),
             _buildCard(
@@ -1381,7 +1381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: const Text('Enable or disable sound effects', style: TextStyle(color: Colors.white70)),
                 value: GameSettings.soundEnabled,
                 onChanged: (value) => setState(() => GameSettings.soundEnabled = value),
-                activeColor: Colors.green,
+                activeThumbColor: Colors.green,
               ),
             ),
             _buildCard(
@@ -1390,7 +1390,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: const Text('Enable visible wall boundaries in the arena', style: TextStyle(color: Colors.white70)),
                 value: GameSettings.fakeWallEnabled,
                 onChanged: (value) => setState(() => GameSettings.fakeWallEnabled = value),
-                activeColor: Colors.green,
+                activeThumbColor: Colors.green,
               ),
             ),
             _buildCard(
@@ -1417,7 +1417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: const Text('Enable/disable haptic feedback', style: TextStyle(color: Colors.white70)),
                 value: GameSettings.vibrationEnabled,
                 onChanged: (value) => setState(() => GameSettings.vibrationEnabled = value),
-                activeColor: Colors.green,
+                activeThumbColor: Colors.green,
               ),
             ),
             _buildCard(
