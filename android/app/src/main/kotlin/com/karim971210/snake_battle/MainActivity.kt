@@ -64,6 +64,15 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_dragon_difficulty", call.argument<Int>("dragonDifficulty") ?: 1)
                             putExtra("battle_dragon_enemy_count", call.argument<Int>("dragonEnemyCount") ?: 7)
                             putExtra("battle_dragon_enemy_size", call.argument<Int>("dragonEnemySize") ?: 7)
+                            putExtra("battle_dragon_objective", call.argument<Int>("dragonObjective") ?: 1)
+                            putExtra("battle_dragon_target_points", call.argument<Int>("dragonTargetPoints") ?: 500)
+                            putExtra("battle_dragon_target_kills", call.argument<Int>("dragonTargetKills") ?: 3)
+                            putExtra("battle_dragon_target_food", call.argument<Int>("dragonTargetFood") ?: 5)
+                            putExtra("battle_dragon_survive_seconds", call.argument<Int>("dragonSurviveSeconds") ?: 45)
+                            putExtra("battle_dragon_target_length", call.argument<Int>("dragonTargetLength") ?: 12)
+                            putExtra("battle_dragon_player_lives", call.argument<Int>("dragonPlayerLives") ?: 3)
+                            putExtra("battle_dragon_seed", call.argument<Int>("dragonSeed") ?: 104729)
+
                         }
                         if (pendingGodotResult != null) {
                             result.error("GODOT_ALREADY_RUNNING", "A Battle session is already active.", null)
