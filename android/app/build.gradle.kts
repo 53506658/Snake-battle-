@@ -182,6 +182,20 @@ tasks.register<Sync>("syncGodotBattleAssets") {
                     missingBattleBackgrounds.joinToString()
             )
         }
+
+        val requiredNatureModels = listOf(
+            "downloads/battle-nature/kaykit/Tree_1_A_Color1.gltf",
+            "downloads/battle-nature/megakit/CommonTree_1.gltf"
+        )
+        val missingNatureModels = requiredNatureModels.filter { path ->
+            !layout.projectDirectory.file("src/main/assets/$path").asFile.isFile
+        }
+        if (missingNatureModels.isNotEmpty()) {
+            throw GradleException(
+                "Battle nature models were not copied into Android assets: " +
+                    missingNatureModels.joinToString()
+            )
+        }
     }
 }
 
