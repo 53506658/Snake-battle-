@@ -741,24 +741,26 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
     _settle_nature_model_on_ground(model, x, z)
 
 func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 14.0) -> void:
+    # Fill the complete playable landscape, including the outer skyline ring.
+    # A small inner share preserves room around the dragon; most scenery sits
+    # in the middle and far rings so the camera never looks over an empty plain.
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
-        # Distribute scenery across the actual 420-unit arena. The previous
-        # 82% inner-ring bias left the distant world almost completely empty.
         var distribution := rng.randf()
         var radius := 0.0
-        if distribution < 0.34:
-            radius = rng.randf_range(maxf(min_radius, 18.0), 82.0)
-        elif distribution < 0.76:
-            radius = rng.randf_range(82.0, 205.0)
+        if distribution < 0.18:
+            radius = rng.randf_range(maxf(min_radius, 22.0), 88.0)
+        elif distribution < 0.52:
+            radius = rng.randf_range(88.0, 205.0)
+        elif distribution < 0.84:
+            radius = rng.randf_range(205.0, 315.0)
         else:
-            radius = rng.randf_range(205.0, 326.0)
+            radius = rng.randf_range(315.0, 392.0)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         var distance_scale := 1.0
         if radius > 205.0:
-            # Distant silhouettes stay readable without dominating the arena.
-            distance_scale = rng.randf_range(0.82, 1.02)
+            distance_scale = rng.randf_range(0.78, 0.98)
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale) * distance_scale, rng.randf_range(0.0, TAU))
 
 func _build_nature_world() -> void:
@@ -792,7 +794,12 @@ func _build_nature_world() -> void:
             _scatter_nature_model("mega_grass_tall", 6, 0.85, 1.20)
             _scatter_nature_model("mega_flower_group", 6, 0.85, 1.15)
             _scatter_nature_model("mega_rock_1", 4, 0.75, 1.10)
-            _scatter_nature_model("mega_mushroom", 5, 0.90, 1.25)
+            _scatter_nature_model("mega_mushroom", 8, 0.90, 1.25)
+            _scatter_nature_model("mega_tree_1", 10, 1.45, 1.85)
+            _scatter_nature_model("kay_tree_1", 8, 1.55, 1.95)
+            _scatter_nature_model("kay_tree_2", 8, 1.55, 1.95)
+            _scatter_nature_model("kay_tree_3", 8, 1.55, 1.95)
+            _scatter_nature_model("kay_tree_4", 8, 1.55, 1.95)
             _place_nature_model("pond_with_pier", -30.0, -42.0, 1.25, 0.25)
             _place_nature_model("waterfall", 34.0, -50.0, 1.35, PI)
             _place_nature_model("wooden_bridge", 0.0, -72.0, 1.15, 0.0)
@@ -808,6 +815,19 @@ func _build_nature_world() -> void:
             _scatter_nature_model("bush_green", 20, 0.90, 1.20)
             _scatter_nature_model("grass_tuft_green", 28, 0.90, 1.20)
             _scatter_nature_model("wire_fence", 16, 0.85, 1.05)
+            # Newly supplied KayKit + MegaKit models are used in the village
+            # tree lines, hedges, grass margins and rocky field edges.
+            _scatter_nature_model("kay_tree_1", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_2", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_3", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_4", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_bush_1", 8, 0.80, 1.05)
+            _scatter_nature_model("kay_bush_2", 8, 0.80, 1.05)
+            _scatter_nature_model("mega_tree_1", 12, 1.40, 1.75)
+            _scatter_nature_model("mega_bush_flowers", 10, 0.80, 1.10)
+            _scatter_nature_model("mega_grass_tall", 14, 0.80, 1.10)
+            _scatter_nature_model("mega_flower_group", 10, 0.80, 1.10)
+            _scatter_nature_model("mega_rock_1", 8, 0.75, 1.05)
         "snowy_mountains":
             _scatter_nature_model("pine_tree_snowy", 30, 0.88, 1.18)
             _scatter_nature_model("rock_snowy", 18, 0.85, 1.25)
@@ -823,6 +843,14 @@ func _build_nature_world() -> void:
             _scatter_nature_model("rock_large", 15, 0.80, 1.20)
             _scatter_nature_model("broadleaf_tree", 18, 0.90, 1.15)
             _scatter_nature_model("bush_green", 20, 0.90, 1.20)
+            _scatter_nature_model("kay_tree_1", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_2", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_3", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_4", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_bush_1", 8, 0.78, 1.05)
+            _scatter_nature_model("mega_tree_1", 10, 1.35, 1.70)
+            _scatter_nature_model("mega_rock_1", 10, 0.80, 1.10)
+            _scatter_nature_model("mega_grass_tall", 12, 0.78, 1.05)
         "bridges_dam":
             _place_nature_model("concrete_dam", 0.0, -105.0, 1.15)
             _place_nature_model("concrete_bridge", -62.0, 54.0, 1.15, PI * 0.5)
@@ -832,6 +860,15 @@ func _build_nature_world() -> void:
             _scatter_nature_model("rock_large", 22, 0.85, 1.25)
             _scatter_nature_model("pine_tree", 16, 0.90, 1.10)
             _scatter_nature_model("grass_tuft_green", 24, 0.90, 1.20)
+            _scatter_nature_model("kay_tree_1", 8, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_2", 8, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_3", 8, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_4", 8, 1.30, 1.65)
+            _scatter_nature_model("kay_rock_1", 6, 0.78, 1.12)
+            _scatter_nature_model("kay_rock_2", 6, 0.78, 1.12)
+            _scatter_nature_model("mega_tree_1", 10, 1.35, 1.70)
+            _scatter_nature_model("mega_rock_1", 8, 0.78, 1.10)
+            _scatter_nature_model("mega_grass_tall", 12, 0.78, 1.05)
         "railway_tunnel":
             _place_nature_model("tunnel_portal", 0.0, -112.0, 1.15)
             _place_nature_model("railway_track_wooden_sleepers", 0.0, -58.0, 1.0)
@@ -842,6 +879,15 @@ func _build_nature_world() -> void:
             _scatter_nature_model("pine_tree", 20, 0.85, 1.15)
             _scatter_nature_model("bush_green", 18, 0.90, 1.15)
             _scatter_nature_model("rock", 18, 0.90, 1.25)
+            _scatter_nature_model("kay_tree_1", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_2", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_3", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_tree_4", 7, 1.30, 1.65)
+            _scatter_nature_model("kay_bush_1", 8, 0.78, 1.05)
+            _scatter_nature_model("mega_tree_1", 10, 1.35, 1.70)
+            _scatter_nature_model("mega_bush_flowers", 8, 0.78, 1.05)
+            _scatter_nature_model("mega_grass_tall", 12, 0.78, 1.05)
+            _scatter_nature_model("mega_rock_1", 7, 0.78, 1.08)
         "brazilian_wetlands":
             _scatter_nature_model("buriti_palm", 20, 0.85, 1.15)
             _scatter_nature_model("cecropia_tree", 15, 0.90, 1.15)
@@ -849,6 +895,15 @@ func _build_nature_world() -> void:
             _scatter_nature_model("bush_dark", 20, 0.90, 1.20)
             _scatter_nature_model("reeds", 22, 0.90, 1.20)
             _scatter_nature_model("rock", 16, 0.85, 1.20)
+            _scatter_nature_model("kay_tree_1", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_2", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_3", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_tree_4", 8, 1.35, 1.70)
+            _scatter_nature_model("kay_bush_1", 8, 0.80, 1.08)
+            _scatter_nature_model("mega_tree_1", 12, 1.35, 1.70)
+            _scatter_nature_model("mega_bush_flowers", 10, 0.80, 1.08)
+            _scatter_nature_model("mega_grass_tall", 12, 0.80, 1.08)
+            _scatter_nature_model("mega_rock_1", 8, 0.78, 1.10)
             _place_nature_model("thatched_hut", -56.0, -72.0, 1.15)
             _place_nature_model("pond_with_pier", 54.0, -84.0, 1.0, PI)
             _place_nature_model("termite_mound", 74.0, 56.0, 1.1)
