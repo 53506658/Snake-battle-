@@ -58,6 +58,11 @@ var minimap_player_marker: Panel
 var minimap_enemy_markers: Array[Panel] = []
 var minimap_food_markers: Array[Panel] = []
 var camera: Camera3D
+# Dragging the open arena rotates the chase camera without changing dragon steering.
+var camera_drag_touch := -1
+var camera_orbit_yaw := 0.0
+var camera_pitch_offset := 0.0
+const CAMERA_DRAG_SENSITIVITY := 0.006
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
 var dragon_detail_texture: Texture2D
@@ -2144,6 +2149,34 @@ func _input(event: InputEvent) -> void:
             _refresh_combined_joystick_direction()
         joystick_controls[control_index] = control
 
+    # A swipe on the free arena surface orbits the camera. Joystick pads and
+    # interactive HUD controls keep their existing touch behavior.
+    if not joystick_consumed_event:
+        if pressed:
+            var hovered_control := get_viewport().gui_get_hovered_control()
+            if camera_drag_touch == -1 and hovered_control == null:
+                camera_drag_touch = touch_index
+        elif moved and camera_drag_touch == touch_index:
+            var drag_delta := Vector2.ZERO
+            if event is InputEventScreenDrag:
+                drag_delta = event.relative
+            elif event is InputEventMouseMotion:
+                drag_delta = event.relative
+            camera_orbit_yaw = wrapf(
+                camera_orbit_yaw - drag_delta.x * CAMERA_DRAG_SENSITIVITY,
+                -PI,
+                PI
+            )
+            camera_pitch_offset = clampf(
+                camera_pitch_offset - drag_delta.y * CAMERA_DRAG_SENSITIVITY,
+                -0.42,
+                0.48
+            )
+            get_viewport().set_input_as_handled()
+        elif released and camera_drag_touch == touch_index:
+            camera_drag_touch = -1
+            get_viewport().set_input_as_handled()
+
     if joystick_consumed_event:
         get_viewport().set_input_as_handled()
 
@@ -2942,7 +2975,16 @@ func _update_camera(delta: float) -> void:
         camera_height = 13.0
     elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
         camera_height = lerpf(10.5, 13.0, altitude_progress)
-    var follow_offset := Vector3(0.0, camera_height, 15.0)
+    # Keep the existing chase distance and flight-height behavior, while
+    # allowing horizontal orbit and vertical tilt from direct screen swipes.
+    var base_pitch := atan2(camera_height, 15.0)
+    var camera_pitch := clampf(base_pitch + camera_pitch_offset, 0.18, 1.18)
+    var horizontal_distance := 15.0 * cos(camera_pitch)
+    var follow_offset := Vector3(
+        sin(camera_orbit_yaw) * horizontal_distance,
+        sin(camera_pitch) * 15.0,
+        cos(camera_orbit_yaw) * horizontal_distance
+    )
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
     var look_target := player.position + Vector3(0, 0.75, 0)
