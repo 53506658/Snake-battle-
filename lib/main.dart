@@ -1132,6 +1132,28 @@ class _StageSelectScreenState extends State<StageSelectScreen> {
   }
 }
 
+class SnakeBodyGeometry {
+  const SnakeBodyGeometry._();
+
+  static double tailTaper(double progress) =>
+      (0.18 + progress / 0.18 * 0.82).clamp(0.18, 1.0).toDouble();
+
+  static double neckTaper(double progress) =>
+      (0.62 + (1.0 - progress) / 0.16 * 0.38)
+          .clamp(0.62, 1.0)
+          .toDouble();
+
+  static double taper(SnakeEntity snake, int index) {
+    if (snake.body.length < 2) return 1.0;
+    final progress =
+        (index / (snake.body.length - 1)).clamp(0.0, 1.0).toDouble();
+    return math.min(tailTaper(progress), neckTaper(progress)).toDouble();
+  }
+
+  static double spriteCrossSection(double baseSize, double taper) =>
+      baseSize * 0.82 * taper;
+}
+
 class SnakeEntity {
   final List<Offset> body;
   final Color color;
@@ -3664,18 +3686,13 @@ class GamePainter extends CustomPainter {
               final tangent = metric.getTangentForOffset(distance);
               if (tangent == null) continue;
 
-              final tailTaper = taperTail
-                  ? (0.18 + progress / 0.18 * 0.82)
-                      .clamp(0.18, 1.0)
-                      .toDouble()
-                  : 1.0;
-              final neckTaper = taperNeck
-                  ? (0.62 + (1.0 - progress) / 0.16 * 0.38)
-                      .clamp(0.62, 1.0)
-                      .toDouble()
-                  : 1.0;
-              final taper = math.min(tailTaper, neckTaper).toDouble();
-              final radius = cellSize * 0.41 * taper;
+              final tailScale =
+                  taperTail ? SnakeBodyGeometry.tailTaper(progress) : 1.0;
+              final neckScale =
+                  taperNeck ? SnakeBodyGeometry.neckTaper(progress) : 1.0;
+              final taper = math.min(tailScale, neckScale).toDouble();
+              final radius =
+                  SnakeBodyGeometry.spriteCrossSection(cellSize, taper) * 0.5;
               final position = tangent.position;
 
               bodyMask.addOval(Rect.fromCircle(center: position, radius: radius));
