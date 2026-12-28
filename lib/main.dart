@@ -5164,7 +5164,7 @@ class _BattleScreenState extends State<BattleScreen>
 }
 
 
-/// Playable open Dragon Battle campaign. Every stage is selectable;
+/// Sequential Dragon Battle campaign. Only the next unlocked stage is playable;
 /// the 1,000 deterministic challenge archetypes repeat across five cycles.
 class DragonStageSelectScreen extends StatefulWidget {
   const DragonStageSelectScreen({super.key});
@@ -5177,6 +5177,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
   static const int _stageCount = 5000;
   static const MethodChannel _godotChannel = MethodChannel('snake_battle/godot');
   int _selectedStage = 1;
+  int _maxUnlockedStage = 1;
   bool _starting = false;
 
   StageProfile get _profile => StageCampaign.profile(_selectedStage);
@@ -5193,11 +5194,21 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
 
   Future<void> _restoreLastStage() async {
     final preferences = await SharedPreferences.getInstance();
+    // One-time migration from Open Mode to sequential progression.
+    final progressionV2 = preferences.getBool('sb_dragon_progression_v2') ?? false;
+    if (!progressionV2) {
+      await preferences.setInt('sb_dragon_max_unlocked_stage', 1);
+      await preferences.setInt('sb_dragon_last_stage', 1);
+      await preferences.setBool('sb_dragon_progression_v2', true);
+    }
+    final unlocked = (preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1)
+        .clamp(1, _stageCount).toInt();
+    final lastStage = (preferences.getInt('sb_dragon_last_stage') ?? 1)
+        .clamp(1, unlocked).toInt();
     if (!mounted) return;
     setState(() {
-      _selectedStage = (preferences.getInt('sb_dragon_last_stage') ?? 1)
-          .clamp(1, _stageCount)
-          .toInt();
+      _maxUnlockedStage = unlocked;
+      _selectedStage = lastStage;
     });
   }
 
@@ -5354,6 +5365,12 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
     if (_starting) return;
     setState(() => _starting = true);
     final stage = _selectedStage;
+    if (stage > _maxUnlockedStage) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Complete the previous stage to unlock this one.')),
+      );
+      return;
+    }
     final profile = StageCampaign.profile(stage);
     final challenge = profile.challengeId;
     final difficulty = profile.difficulty + 1;
@@ -5399,8 +5416,14 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         await preferences.setInt('sb_dragon_max_unlocked_stage', nextUnlocked);
         await preferences.setBool('sb_dragon_stage_completed', false);
         if (mounted) {
+          setState(() {
+            _maxUnlockedStage = nextUnlocked;
+            _selectedStage = nextUnlocked;
+          });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('STAGE $stage COMPLETE • NEXT STAGE UNLOCKED')),
+            SnackBar(content: Text(stage < _stageCount
+                ? 'STAGE $stage COMPLETE • STAGE $nextUnlocked UNLOCKED'
+                : 'DRAGON CAMPAIGN COMPLETED')),
           );
         }
       } else if (gameOver == true && mounted) {
@@ -5436,15 +5459,16 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
       case 'skip':
         final nextStage = math.min(_stageCount, stage + 1).toInt();
         final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
-        await preferences.setInt(
-          'sb_dragon_max_unlocked_stage',
-          math.max(unlocked, nextStage).toInt(),
-        );
+        final newlyUnlocked = math.max(unlocked, nextStage).toInt();
+        await preferences.setInt('sb_dragon_max_unlocked_stage', newlyUnlocked);
         await preferences.setBool('sb_dragon_stage_completed', false);
         if (stage < _stageCount) {
           await preferences.setInt('sb_dragon_last_stage', nextStage);
           if (mounted) {
-            setState(() => _selectedStage = nextStage);
+            setState(() {
+              _maxUnlockedStage = newlyUnlocked;
+              _selectedStage = nextStage;
+            });
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('STAGE $stage SKIPPED • STAGE $nextStage UNLOCKED')),
             );
@@ -5460,7 +5484,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         break;
       case 'list':
       case null:
-        // Keep the stage selector open; the player can choose any stage.
+        // Keep the stage selector open; only unlocked stages are selectable.
         break;
     }
   }
@@ -5492,7 +5516,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'DRAGON CAMPAIGN • OPEN MODE',
+                      'DRAGON CAMPAIGN • SEQUENTIAL PROGRESSION',
                       style: TextStyle(
                         color: Colors.amberAccent,
                         fontSize: 17,
@@ -5502,7 +5526,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      'STAGE $_selectedStage OF $_stageCount',
+                      'UNLOCKED: $_maxUnlockedStage / $_stageCount  •  SELECTED: $_selectedStage',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 7),
@@ -5543,29 +5567,38 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                   itemBuilder: (context, index) {
                     final stage = index + 1;
                     final selected = stage == _selectedStage;
+                    final unlocked = stage <= _maxUnlockedStage;
                     return InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: _starting ? null : () => setState(() => _selectedStage = stage),
+                      onTap: (_starting || !unlocked)
+                          ? null
+                          : () => setState(() => _selectedStage = stage),
                       child: Container(
                         decoration: BoxDecoration(
                           color: selected
                               ? Colors.deepOrange
-                              : Colors.white.withValues(alpha: 0.09),
+                              : unlocked
+                                  ? Colors.white.withValues(alpha: 0.09)
+                                  : Colors.black26,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: selected ? Colors.amberAccent : Colors.white24,
+                            color: selected
+                                ? Colors.amberAccent
+                                : unlocked ? Colors.white24 : Colors.white10,
                             width: selected ? 2 : 1,
                           ),
                         ),
                         child: Center(
-                          child: Text(
-                            '$stage',
-                            style: TextStyle(
-                              color: selected ? Colors.white : Colors.white70,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                          child: unlocked
+                              ? Text(
+                                  '$stage',
+                                  style: TextStyle(
+                                    color: selected ? Colors.white : Colors.white70,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                )
+                              : const Icon(Icons.lock, color: Colors.white30, size: 19),
                         ),
                       ),
                     );
@@ -5578,7 +5611,9 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                   width: double.infinity,
                   height: 54,
                   child: ElevatedButton.icon(
-                    onPressed: _starting ? null : _startSelectedStage,
+                    onPressed: (_starting || _selectedStage > _maxUnlockedStage)
+                        ? null
+                        : _startSelectedStage,
                     icon: _starting
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.play_arrow),
