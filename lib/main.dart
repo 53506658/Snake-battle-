@@ -15,8 +15,6 @@ import 'ad_service.dart';
 import 'ad_consent_manager.dart';
 import 'gamedistribution_ads.dart' as game_distribution_ads;
 
-Future<void> _gameDistributionAdsInitialization = Future<void>.value();
-
 class GameAssets {
   static const loading = 'assets/images/loading.png';
   static const snakeHead = 'assets/images/head.png';
@@ -32,7 +30,7 @@ Future<void> main() async {
   await GameSettings.load();
   unawaited(_initializeAdService());
   if (kIsWeb) {
-    _gameDistributionAdsInitialization = _initializeGameDistributionAds();
+    unawaited(_initializeGameDistributionAds());
   }
   runApp(const SnakeProGame());
 }
@@ -1680,21 +1678,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final stage = _activeStageNumber;
     return stage == null ? null : StageCampaign.profile(stage);
   }
-  String get _stageProgressLabel {
-    final profile = _stageProfile;
-    if (profile == null) return '';
-    switch (profile.objective) {
-      case 0: return 'Progress: ${GameSettings.totalPoints} / ${profile.targetPoints} points';
-      case 1: return 'Enemies defeated: $_defeatedEnemies / ${profile.targetKills}';
-      case 2: return 'Time: ${gameStartTime == null ? 0 : DateTime.now().difference(gameStartTime!).inSeconds} / ${profile.surviveSeconds}s';
-      case 3: return 'Food collected: $_foodsCollected / ${profile.targetFood}';
-      case 4: return 'Snake length: ${snakes.firstWhere((snake) => snake.isPlayer).length} / ${profile.targetLength}';
-      case 5: return 'Enemies: $_defeatedEnemies / ${profile.targetKills}  •  Food: $_foodsCollected / ${profile.targetFood}';
-      case 6: return 'Lives left: $_playerHealth / $_maxPlayerHealth';
-      default: return 'Rivals eliminated: $_defeatedEnemies / ${profile.enemyCount}';
-    }
-  }
-
   bool _isStageObjectiveComplete() {
     final profile = _stageProfile;
     if (profile == null) return false;
