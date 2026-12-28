@@ -88,6 +88,11 @@ const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extra
 const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
+var dragon_stage_number := 1
+var dragon_challenge_id := 1
+var dragon_difficulty := 1
+var dragon_enemy_count := BOT_COUNT
+var dragon_enemy_start_size := 7
 var lives := 3
 var revive_invulnerability := 0.0
 var game_over := false
@@ -390,7 +395,9 @@ func _build_world() -> void:
 func _terrain_height(x: float, z: float) -> float:
     # A gentle but visible rolling profile keeps the wrap seam continuous
     # without creating steep slopes for grounded dragons or scattered props.
-    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 1.10
+    var broad_hills := sin(x * PI / (WORLD_SIZE * 0.72)) * cos(z * PI / (WORLD_SIZE * 0.82)) * 4.8
+    var rolling_ridges := sin((x + z * 0.38) * 0.026) * cos((z - x * 0.22) * 0.021) * 2.1
+    return broad_hills + rolling_ridges
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -654,14 +661,16 @@ func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
     match selected_world_id:
         "tropical_forest":
-            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
-            _scatter_nature_model("reeds", 12, 0.90, 1.15)
+            # Layered canopy, understory, ground cover and rock clusters make
+            # the full play area read as a forest instead of isolated props.
+            _scatter_nature_model("tropical_tree", 38, 0.82, 1.18)
+            _scatter_nature_model("palm_tree", 16, 0.88, 1.16)
+            _scatter_nature_model("banana_plant", 20, 0.90, 1.20)
+            _scatter_nature_model("cecropia_tree", 16, 0.90, 1.18)
+            _scatter_nature_model("bush_green", 36, 0.85, 1.25)
+            _scatter_nature_model("grass_tuft_green", 64, 0.85, 1.30)
+            _scatter_nature_model("rock_large", 16, 0.72, 1.08)
+            _scatter_nature_model("reeds", 22, 0.90, 1.20)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
@@ -1140,7 +1149,7 @@ func _add_player_segment() -> void:
     player_segments.append(player_segments.size())
 
 func _build_enemies() -> void:
-    for i in range(BOT_COUNT):
+    for i in range(dragon_enemy_count):
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
@@ -1164,10 +1173,10 @@ func _build_enemies() -> void:
                     enemy_walk_clip = String(clip)
                     break
         if visual == null:
-            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
+            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(maxi(1, dragon_enemy_count)), 0.78, 0.95))
             fallback.position.y = 0.65
             root.add_child(fallback)
-        var count := 5 + i % 4
+        var count := dragon_enemy_start_size + i % 4
         enemies.append({
             "root": root,
             "visual": visual,
@@ -2965,6 +2974,16 @@ func _read_launch_options() -> void:
             battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
         elif argument.begins_with("extra_lives="):
             extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
+        elif argument.begins_with("dragon_stage="):
+            dragon_stage_number = clampi(int(argument.trim_prefix("dragon_stage=")), 1, 5000)
+        elif argument.begins_with("dragon_challenge="):
+            dragon_challenge_id = clampi(int(argument.trim_prefix("dragon_challenge=")), 1, 1000)
+        elif argument.begins_with("dragon_difficulty="):
+            dragon_difficulty = clampi(int(argument.trim_prefix("dragon_difficulty=")), 1, 5)
+        elif argument.begins_with("dragon_enemy_count="):
+            dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 3, 8)
+        elif argument.begins_with("dragon_enemy_size="):
+            dragon_enemy_start_size = clampi(int(argument.trim_prefix("dragon_enemy_size=")), 6, 20)
 
 func _background_file_for_id(world_id: String) -> String:
     # The Battle loading artwork must match the selected Battle biome, not
