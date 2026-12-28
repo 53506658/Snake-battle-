@@ -3158,7 +3158,7 @@ func _read_launch_options() -> void:
         elif argument.begins_with("dragon_survive_seconds="):
             dragon_stage_survive_seconds = maxi(1, int(argument.trim_prefix("dragon_survive_seconds=")))
         elif argument.begins_with("dragon_target_length="):
-            dragon_stage_target_length = maxi(7, int(argument.trim_prefix("dragon_target_length=")))
+            dragon_stage_target_length = clampi(int(argument.trim_prefix("dragon_target_length=")), 10, 30)
         elif argument.begins_with("dragon_player_lives="):
             dragon_stage_player_lives = clampi(int(argument.trim_prefix("dragon_player_lives=")), 1, 5)
         elif argument.begins_with("dragon_seed="):
