@@ -217,17 +217,17 @@ func _create_terrain_texture() -> Texture2D:
         _:
             palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
 
-    var terrain_image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-    for y in range(256):
-        for x in range(256):
+    var terrain_image := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+    for y in range(512):
+        for x in range(512):
             var patch := broad.get_noise_2d(float(x), float(y))
             var mid := medium.get_noise_2d(float(x), float(y))
             var fine := detail.get_noise_2d(float(x), float(y))
-            var blend := clampf((patch * 0.72 + mid * 0.28 + 1.0) * 0.5, 0.0, 0.999)
+            var blend := clampf((patch * 0.56 + mid * 0.44 + 1.0) * 0.5, 0.0, 0.999)
             var scaled := blend * float(palette.size() - 1)
             var palette_index := mini(int(scaled), palette.size() - 2)
             var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
-            color *= clampf(0.97 + mid * 0.055 + fine * 0.075, 0.84, 1.08)
+            color *= clampf(0.91 + mid * 0.10 + fine * 0.16, 0.76, 1.14)
             terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
     return ImageTexture.create_from_image(terrain_image)
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
@@ -277,7 +277,7 @@ func _build_world() -> void:
     # Keep the material neutral so it cannot add a green cast.
     arena_material.albedo_color = Color.WHITE
     arena_material.albedo_texture = _create_terrain_texture()
-    arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
+    arena_material.uv1_scale = Vector3(36.0, 36.0, 1.0)
     arena_material.roughness = 0.98
     floor.material_override = arena_material
     floor.position.y = 0.0
@@ -390,7 +390,7 @@ func _build_world() -> void:
 func _terrain_height(x: float, z: float) -> float:
     # A gentle but visible rolling profile keeps the wrap seam continuous
     # without creating steep slopes for grounded dragons or scattered props.
-    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 1.10
+    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 4.2 + sin(x * TAU / WORLD_SIZE) * sin(z * TAU / WORLD_SIZE) * 1.35
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -645,7 +645,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 78.0) if rng.randf() < 0.86 else rng.randf_range(78.0, WORLD_SIZE * 0.60)
+        var radius := rng.randf_range(min_radius, 104.0) if rng.randf() < 0.82 else rng.randf_range(104.0, WORLD_SIZE * 0.62)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -654,14 +654,14 @@ func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
     match selected_world_id:
         "tropical_forest":
-            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
-            _scatter_nature_model("reeds", 12, 0.90, 1.15)
+            _scatter_nature_model("tropical_tree", 28, 1.45, 1.95)
+            _scatter_nature_model("palm_tree", 14, 1.45, 1.90)
+            _scatter_nature_model("banana_plant", 16, 1.25, 1.65)
+            _scatter_nature_model("cecropia_tree", 13, 1.40, 1.85)
+            _scatter_nature_model("bush_green", 26, 1.20, 1.65)
+            _scatter_nature_model("grass_tuft_green", 42, 1.10, 1.65)
+            _scatter_nature_model("rock_large", 14, 1.45, 2.15)
+            _scatter_nature_model("reeds", 18, 1.15, 1.55)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
