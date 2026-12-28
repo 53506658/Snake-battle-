@@ -5091,6 +5091,42 @@ class _BattleScreenState extends State<BattleScreen>
                   style: TextStyle(color: world.color, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 14),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: 280,
+                  height: 64,
+                  child: ElevatedButton.icon(
+                    onPressed: _launching ? null : _launchBattle,
+                    icon: _launching
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.local_fire_department),
+                    label: const Text('BATTLE', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: 280,
+                  height: 64,
+                  child: ElevatedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DragonStageSelectScreen())),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('START', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: 280,
+                  height: 64,
+                  child: ElevatedButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DragonStageSelectScreen())),
+                    icon: const Icon(Icons.flag),
+                    label: const Text('STAGES', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blue, foregroundColor: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 20),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(children: [
@@ -5107,35 +5143,9 @@ class _BattleScreenState extends State<BattleScreen>
                     )),
                   ]),
                 ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 58,
-                    child: ElevatedButton.icon(
-                      onPressed: _launching ? null : _launchBattle,
-                      icon: _launching
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.play_arrow),
-                      label: const Text(
-                        'ENTER 3D BATTLE',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepOrange,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
                 const SizedBox(height: 18),
                 const Text(
-                  'Eat food • Grow • Roast smaller dragons • Survive',
+                  'Fly • Fight • Breathe fire • Become the strongest dragon',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white70),
                 ),
@@ -5147,6 +5157,171 @@ class _BattleScreenState extends State<BattleScreen>
             ),
           ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Visual-only stage selector for the Dragon Battle campaign.
+/// Stage combat and progression persistence will be connected separately.
+class DragonStageSelectScreen extends StatefulWidget {
+  const DragonStageSelectScreen({super.key});
+
+  @override
+  State<DragonStageSelectScreen> createState() => _DragonStageSelectScreenState();
+}
+
+class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
+  static const int _stageCount = 5000;
+  int _selectedStage = 1;
+
+  void _startSelectedStage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Dragon stage gameplay will be connected in the next step.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF07111F),
+      appBar: AppBar(
+        title: const Text('DRAGON STAGES'),
+        backgroundColor: Colors.deepOrange.shade900,
+        foregroundColor: Colors.white,
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF172B43), Color(0xFF07111F), Color(0xFF321B18)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'DRAGON CAMPAIGN',
+                      style: TextStyle(
+                        color: Colors.amberAccent,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'STAGE $_selectedStage OF $_stageCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(
+                      value: 1 / _stageCount,
+                      minHeight: 6,
+                      backgroundColor: Colors.white24,
+                      color: Colors.deepOrangeAccent,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '1 / 5000 stages available in this interface preview',
+                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                  itemCount: _stageCount,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 88,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1,
+                  ),
+                  itemBuilder: (context, index) {
+                    final stage = index + 1;
+                    final unlocked = stage == 1;
+                    final selected = stage == _selectedStage;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: unlocked
+                          ? () => setState(() => _selectedStage = stage)
+                          : null,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? Colors.deepOrange
+                              : unlocked
+                                  ? Colors.green.shade700
+                                  : Colors.white.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: selected
+                                ? Colors.amberAccent
+                                : Colors.white24,
+                            width: selected ? 2 : 1,
+                          ),
+                        ),
+                        child: Center(
+                          child: unlocked
+                              ? Text(
+                                  '$stage',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.lock,
+                                  color: Colors.white38,
+                                  size: 20,
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton.icon(
+                      onPressed: _startSelectedStage,
+                      icon: const Icon(Icons.play_arrow),
+                      label: Text('START STAGE $_selectedStage'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.deepOrange,
+                        foregroundColor: Colors.white,
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
