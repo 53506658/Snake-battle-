@@ -5164,8 +5164,8 @@ class _BattleScreenState extends State<BattleScreen>
 }
 
 
-/// Visual-only stage selector for the Dragon Battle campaign.
-/// Stage combat and progression persistence will be connected separately.
+/// Playable open Dragon Battle campaign. Every stage is selectable;
+/// the 1,000 deterministic challenge archetypes repeat across five cycles.
 class DragonStageSelectScreen extends StatefulWidget {
   const DragonStageSelectScreen({super.key});
 
@@ -5175,18 +5175,76 @@ class DragonStageSelectScreen extends StatefulWidget {
 
 class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
   static const int _stageCount = 5000;
+  static const MethodChannel _godotChannel = MethodChannel('snake_battle/godot');
   int _selectedStage = 1;
+  bool _starting = false;
 
-  void _startSelectedStage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Dragon stage gameplay will be connected in the next step.'),
-      ),
-    );
+  int get _challengeId => ((_selectedStage - 1) % 1000) + 1;
+  int get _difficulty => ((_selectedStage - 1) % 5) + 1;
+  int get _enemyCount => 3 + ((_challengeId * 7) % 6);
+  int get _enemyStartSize => 4 + (_difficulty * 2) + (_challengeId % 4);
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreLastStage();
+  }
+
+  Future<void> _restoreLastStage() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _selectedStage = (preferences.getInt('sb_dragon_last_stage') ?? 1)
+          .clamp(1, _stageCount)
+          .toInt();
+    });
+  }
+
+  Future<void> _startSelectedStage() async {
+    if (_starting) return;
+    setState(() => _starting = true);
+    final stage = _selectedStage;
+    final challenge = _challengeId;
+    final difficulty = _difficulty;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('sb_dragon_last_stage', stage);
+    AdService.instance.setGameplayActive(true);
+    try {
+      await _godotChannel.invokeMethod<bool>('launchBattle', {
+        'backgroundId': GameSettings.currentBackground,
+        'dragonId': GameSettings.selectedBattleDragonId,
+        'musicId': GameSettings.selectedBattleMusicId,
+        'worldId': GameSettings.selectedBattleWorldId,
+        'soundEnabled': GameSettings.soundEnabled,
+        'adAllowed': AdService.instance.canRequestAds,
+        'extraLives': 0,
+        'dragonStage': stage,
+        'dragonChallenge': challenge,
+        'dragonDifficulty': difficulty,
+        'dragonEnemyCount': _enemyCount,
+        'dragonEnemySize': _enemyStartSize,
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not start stage $stage: ${error.message ?? error.code}')),
+        );
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dragon Battle is unavailable in this build.')),
+        );
+      }
+    } finally {
+      AdService.instance.setGameplayActive(false);
+      if (mounted) setState(() => _starting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final progress = _selectedStage / _stageCount;
     return Scaffold(
       backgroundColor: const Color(0xFF07111F),
       appBar: AppBar(
@@ -5206,116 +5264,101 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'DRAGON CAMPAIGN',
+                      'DRAGON CAMPAIGN • OPEN MODE',
                       style: TextStyle(
                         color: Colors.amberAccent,
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: 1.4,
+                        letterSpacing: 1.1,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
                     Text(
                       'STAGE $_selectedStage OF $_stageCount',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 8),
-                    const LinearProgressIndicator(
-                      value: 1 / _stageCount,
+                    const SizedBox(height: 7),
+                    LinearProgressIndicator(
+                      value: progress,
                       minHeight: 6,
                       backgroundColor: Colors.white24,
                       color: Colors.deepOrangeAccent,
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '1 / 5000 stages available in this interface preview',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                    const SizedBox(height: 7),
+                    Text(
+                      'CHALLENGE ${_challengeId.toString().padLeft(3, '0')} / 1000  •  DIFFICULTY $_difficulty / 5',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$_enemyCount rival dragons • starting size $_enemyStartSize',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                   ],
                 ),
               ),
               Expanded(
                 child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
                   itemCount: _stageCount,
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 88,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 9,
+                    crossAxisSpacing: 9,
                     childAspectRatio: 1,
                   ),
                   itemBuilder: (context, index) {
                     final stage = index + 1;
-                    final unlocked = stage == 1;
                     final selected = stage == _selectedStage;
                     return InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: unlocked
-                          ? () => setState(() => _selectedStage = stage)
-                          : null,
+                      onTap: _starting ? null : () => setState(() => _selectedStage = stage),
                       child: Container(
                         decoration: BoxDecoration(
                           color: selected
                               ? Colors.deepOrange
-                              : unlocked
-                                  ? Colors.green.shade700
-                                  : Colors.white.withValues(alpha: 0.07),
+                              : Colors.white.withValues(alpha: 0.09),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: selected
-                                ? Colors.amberAccent
-                                : Colors.white24,
+                            color: selected ? Colors.amberAccent : Colors.white24,
                             width: selected ? 2 : 1,
                           ),
                         ),
                         child: Center(
-                          child: unlocked
-                              ? Text(
-                                  '$stage',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.lock,
-                                  color: Colors.white38,
-                                  size: 20,
-                                ),
+                          child: Text(
+                            '$stage',
+                            style: TextStyle(
+                              color: selected ? Colors.white : Colors.white70,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ),
                     );
                   },
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: _startSelectedStage,
-                      icon: const Icon(Icons.play_arrow),
-                      label: Text('START STAGE $_selectedStage'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepOrange,
-                        foregroundColor: Colors.white,
-                        textStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton.icon(
+                    onPressed: _starting ? null : _startSelectedStage,
+                    icon: _starting
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.play_arrow),
+                    label: Text(_starting ? 'STARTING...' : 'PLAY STAGE $_selectedStage'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.deepOrange,
+                      foregroundColor: Colors.white,
+                      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                   ),
                 ),
