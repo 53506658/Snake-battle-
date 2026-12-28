@@ -151,6 +151,7 @@ tasks.register<Sync>("syncGodotBattleAssets") {
         include("project.godot")
         include("godot_battle/**")
         include("downloads/nature-countryside/**")
+        include("downloads/battle-nature/**")
         include("assets/images/battle_world_*.jpg")
         include("assets/images/battle_world_*.jpg.import")
         include("assets/background/**")
