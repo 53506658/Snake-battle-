@@ -901,7 +901,7 @@ class StageCampaign {
       targetKills: 1 + random.nextInt(enemyCount),
       targetFood: 3 + random.nextInt(16),
       surviveSeconds: 20 + random.nextInt(141),
-      targetLength: 7 + random.nextInt(20),
+      targetLength: 10 + random.nextInt(21),
       enemySpeed: 0.32 + random.nextDouble() * (0.22 + difficulty * 0.14),
       playerSpeed: 0.82 + random.nextDouble() * 0.42,
       aggression: 0.55 + random.nextDouble() * (0.55 + difficulty * 0.40),
