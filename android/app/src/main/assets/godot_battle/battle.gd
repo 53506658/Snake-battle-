@@ -58,6 +58,11 @@ var minimap_player_marker: Panel
 var minimap_enemy_markers: Array[Panel] = []
 var minimap_food_markers: Array[Panel] = []
 var camera: Camera3D
+# Dragging the open arena rotates the chase camera without changing dragon steering.
+var camera_drag_touch := -1
+var camera_orbit_yaw := 0.0
+var camera_pitch_offset := 0.0
+const CAMERA_DRAG_SENSITIVITY := 0.006
 var arena_material: StandardMaterial3D
 var dragon_body_material: StandardMaterial3D
 var dragon_detail_texture: Texture2D
@@ -236,17 +241,17 @@ func _create_terrain_texture() -> Texture2D:
         _:
             palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
 
-    var terrain_image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-    for y in range(256):
-        for x in range(256):
+    var terrain_image := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+    for y in range(512):
+        for x in range(512):
             var patch := broad.get_noise_2d(float(x), float(y))
             var mid := medium.get_noise_2d(float(x), float(y))
             var fine := detail.get_noise_2d(float(x), float(y))
-            var blend := clampf((patch * 0.72 + mid * 0.28 + 1.0) * 0.5, 0.0, 0.999)
+            var blend := clampf((patch * 0.56 + mid * 0.44 + 1.0) * 0.5, 0.0, 0.999)
             var scaled := blend * float(palette.size() - 1)
             var palette_index := mini(int(scaled), palette.size() - 2)
             var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
-            color *= clampf(0.97 + mid * 0.055 + fine * 0.075, 0.84, 1.08)
+            color *= clampf(0.91 + mid * 0.10 + fine * 0.16, 0.76, 1.14)
             terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
     return ImageTexture.create_from_image(terrain_image)
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
@@ -296,7 +301,7 @@ func _build_world() -> void:
     # Keep the material neutral so it cannot add a green cast.
     arena_material.albedo_color = Color.WHITE
     arena_material.albedo_texture = _create_terrain_texture()
-    arena_material.uv1_scale = Vector3(22.0, 22.0, 1.0)
+    arena_material.uv1_scale = Vector3(36.0, 36.0, 1.0)
     arena_material.roughness = 0.98
     floor.material_override = arena_material
     floor.position.y = 0.0
@@ -711,7 +716,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 78.0) if rng.randf() < 0.86 else rng.randf_range(78.0, WORLD_SIZE * 0.60)
+        var radius := rng.randf_range(min_radius, 104.0) if rng.randf() < 0.82 else rng.randf_range(104.0, WORLD_SIZE * 0.62)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -722,14 +727,14 @@ func _build_nature_world() -> void:
         "tropical_forest":
             # Layered canopy, understory, ground cover and rock clusters make
             # the full play area read as a forest instead of isolated props.
-            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
-            _scatter_nature_model("reeds", 12, 0.90, 1.15)
+            _scatter_nature_model("tropical_tree", 22, 1.45, 1.95)
+            _scatter_nature_model("palm_tree", 10, 1.45, 1.90)
+            _scatter_nature_model("banana_plant", 12, 1.25, 1.65)
+            _scatter_nature_model("cecropia_tree", 9, 1.40, 1.85)
+            _scatter_nature_model("bush_green", 20, 1.20, 1.65)
+            _scatter_nature_model("grass_tuft_green", 28, 1.10, 1.65)
+            _scatter_nature_model("rock_large", 8, 1.45, 2.15)
+            _scatter_nature_model("reeds", 12, 1.15, 1.55)
             _scatter_nature_model("kay_tree_1", 6, 1.20, 1.55)
             _scatter_nature_model("kay_tree_2", 6, 1.20, 1.55)
             _scatter_nature_model("kay_tree_3", 6, 1.20, 1.55)
@@ -2233,6 +2238,34 @@ func _input(event: InputEvent) -> void:
             _refresh_combined_joystick_direction()
         joystick_controls[control_index] = control
 
+    # A swipe on the free arena surface orbits the camera. Joystick pads and
+    # interactive HUD controls keep their existing touch behavior.
+    if not joystick_consumed_event:
+        if pressed:
+            var hovered_control := get_viewport().gui_get_hovered_control()
+            if camera_drag_touch == -1 and hovered_control == null:
+                camera_drag_touch = touch_index
+        elif moved and camera_drag_touch == touch_index:
+            var drag_delta := Vector2.ZERO
+            if event is InputEventScreenDrag:
+                drag_delta = event.relative
+            elif event is InputEventMouseMotion:
+                drag_delta = event.relative
+            camera_orbit_yaw = wrapf(
+                camera_orbit_yaw - drag_delta.x * CAMERA_DRAG_SENSITIVITY,
+                -PI,
+                PI
+            )
+            camera_pitch_offset = clampf(
+                camera_pitch_offset - drag_delta.y * CAMERA_DRAG_SENSITIVITY,
+                -0.42,
+                0.48
+            )
+            get_viewport().set_input_as_handled()
+        elif released and camera_drag_touch == touch_index:
+            camera_drag_touch = -1
+            get_viewport().set_input_as_handled()
+
     if joystick_consumed_event:
         get_viewport().set_input_as_handled()
 
@@ -3110,7 +3143,16 @@ func _update_camera(delta: float) -> void:
         camera_height = 13.0
     elif flight_state == DragonFlightState.DESCENDING or flight_state == DragonFlightState.TAKING_OFF:
         camera_height = lerpf(10.5, 13.0, altitude_progress)
-    var follow_offset := Vector3(0.0, camera_height, 15.0)
+    # Keep the existing chase distance and flight-height behavior, while
+    # allowing horizontal orbit and vertical tilt from direct screen swipes.
+    var base_pitch := atan2(camera_height, 15.0)
+    var camera_pitch := clampf(base_pitch + camera_pitch_offset, 0.18, 1.18)
+    var horizontal_distance := 15.0 * cos(camera_pitch)
+    var follow_offset := Vector3(
+        sin(camera_orbit_yaw) * horizontal_distance,
+        sin(camera_pitch) * 15.0,
+        cos(camera_orbit_yaw) * horizontal_distance
+    )
     var target := player.position + follow_offset
     camera.position = camera.position.lerp(target, 1.0 - exp(-4.6 * delta))
     var look_target := player.position + Vector3(0, 0.75, 0)
