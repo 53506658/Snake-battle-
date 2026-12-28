@@ -3611,6 +3611,9 @@ class GamePainter extends CustomPainter {
           ..style = PaintingStyle.fill;
 
         final points = <Offset>[];
+        // Shared silhouette for every body sprite in this snake. The exact
+        // same sampled radii are used for the ribbon and for sprite clipping.
+        final snakeBodyClip = Path();
         var isFirstChunk = true;
         void drawSmoothChunk({
           bool taperTail = false,
@@ -3678,7 +3681,10 @@ class GamePainter extends CustomPainter {
                   SnakeBodyGeometry.spriteCrossSection(cellSize, taper) * 0.5;
               final position = tangent.position;
 
-              bodyMask.addOval(Rect.fromCircle(center: position, radius: radius));
+              final bodySample =
+                  Rect.fromCircle(center: position, radius: radius);
+              bodyMask.addOval(bodySample);
+              snakeBodyClip.addOval(bodySample);
               canvas.drawCircle(
                 position + Offset(0, cellSize * 0.07),
                 radius * 1.08,
@@ -3711,7 +3717,16 @@ class GamePainter extends CustomPainter {
       }
 
       for (int i = 0; i < snake.body.length - 1; i++) {
-        _drawSegment(canvas, snake, i, false, cellSize, toCanvas, spritePaint);
+        _drawSegment(
+          canvas,
+          snake,
+          i,
+          false,
+          cellSize,
+          toCanvas,
+          spritePaint,
+          snakeBodyClip,
+        );
       }
       if (snake.body.isNotEmpty) {
         _drawSegment(
@@ -3722,6 +3737,7 @@ class GamePainter extends CustomPainter {
           cellSize,
           toCanvas,
           spritePaint,
+          null,
         );
       }
       canvas.restore();
@@ -3811,6 +3827,7 @@ class GamePainter extends CustomPainter {
     double cellSize,
     Offset Function(Offset) toCanvas,
     Paint spritePaint,
+    Path? bodyClip,
   ) {
     final isTail = !isHead && index == 0;
     final worldPos = isHead
@@ -3859,6 +3876,12 @@ class GamePainter extends CustomPainter {
         height: spriteHeight,
       );
       canvas.save();
+      // Apply the shared body silhouette in world/canvas coordinates before
+      // rotating the sprite. Its source alpha remains intact, and no sprite
+      // scaling or snake geometry is changed.
+      if (!isHead && !isTail && bodyClip != null) {
+        canvas.clipPath(bodyClip);
+      }
       canvas.translate(pos.dx, pos.dy);
       final spriteAngle = isHead
           ? angle + math.pi
@@ -3866,18 +3889,6 @@ class GamePainter extends CustomPainter {
               ? angle + math.pi
               : angle;
       canvas.rotate(spriteAngle);
-      if (!isHead && !isTail) {
-        canvas.clipRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset.zero,
-              width: spriteSize,
-              height: spriteSize,
-            ),
-            Radius.circular(spriteSize / 2),
-          ),
-        );
-      }
       canvas.translate(-pos.dx, -pos.dy);
       canvas.drawImageRect(
         image,
