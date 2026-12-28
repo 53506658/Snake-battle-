@@ -839,7 +839,7 @@ func _build_player() -> void:
     player.name = "PlayerDragon"
     add_child(player)
     player.position = Vector3(0.0, _flight_height_at(0.0, 0.0), 0.0)
-    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 1.50)
+    player_dragon_visual = _create_dragon_visual(player, _player_dragon_model_for_id(selected_dragon_id), 1.20)
     if player_dragon_visual != null:
         _play_dragon_animation(player_dragon_visual)
         player_animation_player = player_dragon_visual.find_child("AnimationPlayer", true, false) as AnimationPlayer
