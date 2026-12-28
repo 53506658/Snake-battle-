@@ -5182,7 +5182,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
   StageProfile get _profile => StageCampaign.profile(_selectedStage);
   int get _challengeId => _profile.challengeId;
   int get _difficulty => _profile.difficulty + 1;
-  int get _enemyCount => _profile.enemyCount.clamp(3, 8).toInt();
+  int get _enemyCount => _profile.enemyCount.clamp(2, 12).toInt();
   int get _enemyStartSize => 4 + (_difficulty * 2) + (_challengeId % 4);
 
   @override
@@ -5226,6 +5226,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'dragonDifficulty': difficulty,
         'dragonEnemyCount': _enemyCount,
         'dragonEnemySize': _enemyStartSize,
+        'dragonFoodCount': _profile.foodCount,
         'dragonObjective': _profile.objective,
         'dragonTargetPoints': _profile.targetPoints,
         'dragonTargetKills': _profile.targetKills,
