@@ -5201,13 +5201,167 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
     });
   }
 
-  Future<void> _startSelectedStage() async {
+  Future<String?> _showDragonStageGameOverDialog(int stage) {
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        var rewardInProgress = false;
+
+        Future<void> claimReward(String action) async {
+          if (rewardInProgress) return;
+          setDialogState(() => rewardInProgress = true);
+          var rewarded = false;
+          try {
+            rewarded = await AdService.instance.showRewardedAd();
+          } catch (error, stackTrace) {
+            debugPrint('Dragon stage $action reward failed: $error\\n$stackTrace');
+          }
+          if (!dialogContext.mounted) return;
+          if (rewarded) {
+            Navigator.of(dialogContext).pop(action);
+          } else {
+            setDialogState(() => rewardInProgress = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(action == 'life'
+                    ? 'Reward unavailable. No extra life was added.'
+                    : 'Reward unavailable. The stage was not skipped.'),
+              ),
+            );
+          }
+        }
+
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final landscape =
+                MediaQuery.orientationOf(dialogContext) == Orientation.landscape;
+            Widget actionButton({
+              required String label,
+              required IconData icon,
+              required Color color,
+              required VoidCallback? onPressed,
+            }) => SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton.icon(
+                    onPressed: rewardInProgress ? null : onPressed,
+                    icon: rewardInProgress
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(icon),
+                    label: Text(
+                      rewardInProgress ? 'LOADING REWARDED AD...' : label,
+                      textAlign: TextAlign.center,
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: color,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.blueGrey,
+                    ),
+                  ),
+                );
+
+            return AlertDialog(
+              insetPadding: EdgeInsets.symmetric(
+                horizontal: landscape ? 28 : 18,
+                vertical: 12,
+              ),
+              title: const Text(
+                'STAGE FAILED',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.deepOrangeAccent,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'DRAGON STAGE $stage',
+                        style: const TextStyle(
+                          color: Colors.amber,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Watch a rewarded video to continue with one extra life or skip this stage.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      actionButton(
+                        label: 'WATCH AD — EXTRA LIFE',
+                        icon: Icons.favorite,
+                        color: Colors.deepPurple,
+                        onPressed: () => claimReward('life'),
+                      ),
+                      const SizedBox(height: 8),
+                      actionButton(
+                        label: 'WATCH AD — SKIP STAGE',
+                        icon: Icons.skip_next,
+                        color: Colors.teal.shade800,
+                        onPressed: () => claimReward('skip'),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: rewardInProgress
+                                  ? null
+                                  : () => Navigator.of(dialogContext).pop('retry'),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('RETRY'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: rewardInProgress
+                                  ? null
+                                  : () => Navigator.of(dialogContext).pop('list'),
+                              icon: const Icon(Icons.list),
+                              label: const Text('STAGE LIST'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextButton(
+                        onPressed: rewardInProgress
+                            ? null
+                            : () => Navigator.of(dialogContext).pop('home'),
+                        child: const Text('HOME'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _startSelectedStage({int extraLives = 0}) async {
     if (_starting) return;
     setState(() => _starting = true);
     final stage = _selectedStage;
-    final challenge = _challengeId;
-    final difficulty = _difficulty;
+    final profile = StageCampaign.profile(stage);
+    final challenge = profile.challengeId;
+    final difficulty = profile.difficulty + 1;
+    final enemyCount = profile.enemyCount.clamp(2, 12).toInt();
+    final enemyStartSize = 4 + (difficulty * 2) + (challenge % 4);
     final preferences = await SharedPreferences.getInstance();
+    String? postGameAction;
     await preferences.setInt('sb_dragon_last_stage', stage);
     await preferences.setBool('sb_dragon_stage_completed', false);
     AdService.instance.setGameplayActive(true);
@@ -5219,29 +5373,30 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'worldId': GameSettings.selectedBattleWorldId,
         'soundEnabled': GameSettings.soundEnabled,
         'adAllowed': AdService.instance.canRequestAds,
-        'extraLives': 0,
+        'extraLives': extraLives,
         'dragonStageMode': true,
         'dragonStage': stage,
         'dragonChallenge': challenge,
         'dragonDifficulty': difficulty,
-        'dragonEnemyCount': _enemyCount,
-        'dragonEnemySize': _enemyStartSize,
-        'dragonFoodCount': _profile.foodCount,
-        'dragonObjective': _profile.objective,
-        'dragonTargetPoints': _profile.targetPoints,
-        'dragonTargetKills': _profile.targetKills,
-        'dragonTargetFood': _profile.targetFood,
-        'dragonSurviveSeconds': _profile.surviveSeconds,
-        'dragonTargetLength': _profile.targetLength,
-        'dragonPlayerLives': _profile.playerLives,
-        'dragonSeed': _profile.seed,
+        'dragonEnemyCount': enemyCount,
+        'dragonEnemySize': enemyStartSize,
+        'dragonFoodCount': profile.foodCount,
+        'dragonObjective': profile.objective,
+        'dragonTargetPoints': profile.targetPoints,
+        'dragonTargetKills': profile.targetKills,
+        'dragonTargetFood': profile.targetFood,
+        'dragonSurviveSeconds': profile.surviveSeconds,
+        'dragonTargetLength': profile.targetLength,
+        'dragonPlayerLives': profile.playerLives,
+        'dragonSeed': profile.seed,
       });
       await preferences.reload();
       final completed = preferences.getBool('sb_dragon_stage_completed') ?? false;
       final completedStage = preferences.getInt('sb_dragon_completed_stage') ?? 0;
       if (completed && completedStage == stage) {
         final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
-        final nextUnlocked = math.max(unlocked, math.min(_stageCount, stage + 1)).toInt();
+        final nextUnlocked =
+            math.max(unlocked, math.min(_stageCount, stage + 1)).toInt();
         await preferences.setInt('sb_dragon_max_unlocked_stage', nextUnlocked);
         await preferences.setBool('sb_dragon_stage_completed', false);
         if (mounted) {
@@ -5250,9 +5405,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
           );
         }
       } else if (gameOver == true && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('STAGE $stage FAILED • TRY AGAIN OR SELECT ANOTHER STAGE')),
-        );
+        postGameAction = await _showDragonStageGameOverDialog(stage);
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -5269,6 +5422,47 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
     } finally {
       AdService.instance.setGameplayActive(false);
       if (mounted) setState(() => _starting = false);
+    }
+
+    if (!mounted) return;
+    switch (postGameAction) {
+      case 'retry':
+        await _startSelectedStage();
+        break;
+      case 'life':
+        // The rewarded life resumes the saved match state, rather than
+        // granting an unrelated fresh-stage bonus.
+        await _startSelectedStage(extraLives: 1);
+        break;
+      case 'skip':
+        final nextStage = math.min(_stageCount, stage + 1).toInt();
+        final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
+        await preferences.setInt(
+          'sb_dragon_max_unlocked_stage',
+          math.max(unlocked, nextStage).toInt(),
+        );
+        await preferences.setBool('sb_dragon_stage_completed', false);
+        if (stage < _stageCount) {
+          await preferences.setInt('sb_dragon_last_stage', nextStage);
+          if (mounted) {
+            setState(() => _selectedStage = nextStage);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('STAGE $stage SKIPPED • STAGE $nextStage UNLOCKED')),
+            );
+          }
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('DRAGON CAMPAIGN COMPLETED')),
+          );
+        }
+        break;
+      case 'home':
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        break;
+      case 'list':
+      case null:
+        // Keep the stage selector open; the player can choose any stage.
+        break;
     }
   }
 
