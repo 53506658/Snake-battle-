@@ -93,6 +93,7 @@ var dragon_stage_number := 1
 var dragon_challenge_id := 1
 var dragon_difficulty := 1
 var dragon_enemy_count := BOT_COUNT
+var dragon_stage_food_limit := FOOD_LIMIT
 var dragon_enemy_start_size := 7
 var dragon_stage_objective := 1
 var dragon_stage_target_points := 500
@@ -1268,7 +1269,8 @@ func _build_enemies() -> void:
         })
 
 func _build_food() -> void:
-    for i in range(FOOD_LIMIT):
+    var food_count := dragon_stage_food_limit if dragon_stage_mode else FOOD_LIMIT
+    for i in range(food_count):
         _spawn_food()
 
 func _fruit_piece(parent: Node3D, mesh: Mesh, color: Color, piece_name: String) -> MeshInstance3D:
@@ -3126,9 +3128,11 @@ func _read_launch_options() -> void:
         elif argument.begins_with("dragon_difficulty="):
             dragon_difficulty = clampi(int(argument.trim_prefix("dragon_difficulty=")), 1, 5)
         elif argument.begins_with("dragon_enemy_count="):
-            dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 3, 8)
+            dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 2, 12)
         elif argument.begins_with("dragon_enemy_size="):
             dragon_enemy_start_size = clampi(int(argument.trim_prefix("dragon_enemy_size=")), 6, 20)
+        elif argument.begins_with("dragon_food_count="):
+            dragon_stage_food_limit = clampi(int(argument.trim_prefix("dragon_food_count=")), 6, 24)
         elif argument.begins_with("dragon_stage_mode="):
             dragon_stage_mode = argument.trim_prefix("dragon_stage_mode=") == "1"
         elif argument.begins_with("dragon_objective="):
