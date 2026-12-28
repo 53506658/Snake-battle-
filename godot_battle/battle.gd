@@ -216,8 +216,8 @@ func _show_loading_screen() -> CanvasLayer:
     return layer
 
 func _create_terrain_texture() -> Texture2D:
-    # Multi-scale biome texture: broad ground regions, medium soil/stone
-    # variation and fine grain. Each arena keeps a distinct natural palette.
+    # Multi-scale ground detail: broad biome patches, soil/stone mottling,
+    # leaf-litter variation and fine grain. This is generated once per arena.
     var broad := FastNoiseLite.new()
     broad.seed = rng.randi()
     broad.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -230,41 +230,57 @@ func _create_terrain_texture() -> Texture2D:
     detail.seed = rng.randi()
     detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
     detail.frequency = 0.19
+    var cellular := FastNoiseLite.new()
+    cellular.seed = rng.randi()
+    cellular.noise_type = FastNoiseLite.TYPE_CELLULAR
+    cellular.frequency = 0.085
+    var grain := FastNoiseLite.new()
+    grain.seed = rng.randi()
+    grain.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    grain.frequency = 0.72
 
     var palette: Array[Color] = []
     match selected_world_id:
         "tropical_forest":
-            # Earthy forest floor: brown soil, leaf litter and muted olive patches,
-            # not a continuous saturated green carpet.
-            palette = [Color(0.25, 0.19, 0.12), Color(0.36, 0.26, 0.16), Color(0.45, 0.34, 0.22), Color(0.27, 0.31, 0.18), Color(0.50, 0.42, 0.29), Color(0.33, 0.29, 0.20)]
+            palette = [Color(0.20, 0.14, 0.085), Color(0.34, 0.23, 0.13), Color(0.46, 0.33, 0.20), Color(0.23, 0.28, 0.15), Color(0.52, 0.42, 0.27), Color(0.30, 0.25, 0.16)]
         "farm_village":
-            palette = [Color(0.39, 0.27, 0.16), Color(0.54, 0.39, 0.23), Color(0.34, 0.31, 0.21), Color(0.62, 0.51, 0.34), Color(0.30, 0.39, 0.22), Color(0.47, 0.42, 0.29)]
+            palette = [Color(0.34, 0.22, 0.12), Color(0.52, 0.36, 0.20), Color(0.31, 0.29, 0.18), Color(0.64, 0.51, 0.32), Color(0.27, 0.36, 0.19), Color(0.45, 0.39, 0.25)]
         "snowy_mountains":
-            palette = [Color(0.72, 0.79, 0.86), Color(0.88, 0.91, 0.94), Color(0.56, 0.64, 0.72), Color(0.78, 0.84, 0.89), Color(0.43, 0.51, 0.60), Color(0.93, 0.94, 0.92)]
+            palette = [Color(0.68, 0.76, 0.84), Color(0.91, 0.93, 0.96), Color(0.49, 0.59, 0.69), Color(0.79, 0.85, 0.90), Color(0.39, 0.48, 0.58), Color(0.95, 0.95, 0.92)]
         "river_waterfall":
-            palette = [Color(0.19, 0.32, 0.29), Color(0.31, 0.42, 0.34), Color(0.24, 0.39, 0.47), Color(0.43, 0.46, 0.31), Color(0.35, 0.48, 0.43), Color(0.49, 0.42, 0.30)]
+            palette = [Color(0.15, 0.28, 0.25), Color(0.30, 0.41, 0.31), Color(0.20, 0.35, 0.44), Color(0.43, 0.45, 0.29), Color(0.31, 0.45, 0.39), Color(0.47, 0.39, 0.27)]
         "bridges_dam":
-            palette = [Color(0.28, 0.31, 0.31), Color(0.43, 0.42, 0.38), Color(0.34, 0.39, 0.40), Color(0.53, 0.49, 0.41), Color(0.25, 0.34, 0.32), Color(0.45, 0.46, 0.44)]
+            palette = [Color(0.24, 0.27, 0.27), Color(0.43, 0.41, 0.36), Color(0.31, 0.37, 0.38), Color(0.56, 0.50, 0.40), Color(0.22, 0.31, 0.29), Color(0.46, 0.45, 0.42)]
         "railway_tunnel":
-            palette = [Color(0.23, 0.22, 0.19), Color(0.38, 0.31, 0.23), Color(0.29, 0.33, 0.31), Color(0.48, 0.40, 0.30), Color(0.34, 0.29, 0.24), Color(0.43, 0.42, 0.36)]
+            palette = [Color(0.19, 0.18, 0.15), Color(0.37, 0.29, 0.20), Color(0.27, 0.31, 0.29), Color(0.49, 0.39, 0.27), Color(0.31, 0.25, 0.19), Color(0.44, 0.42, 0.34)]
         "brazilian_wetlands":
-            palette = [Color(0.19, 0.29, 0.20), Color(0.34, 0.38, 0.24), Color(0.22, 0.37, 0.35), Color(0.48, 0.43, 0.28), Color(0.31, 0.43, 0.31), Color(0.43, 0.38, 0.26)]
+            palette = [Color(0.16, 0.25, 0.17), Color(0.34, 0.37, 0.22), Color(0.19, 0.34, 0.32), Color(0.49, 0.42, 0.25), Color(0.29, 0.41, 0.28), Color(0.44, 0.36, 0.23)]
         _:
             palette = [Color(0.20, 0.25, 0.15), Color(0.34, 0.29, 0.18), Color(0.43, 0.36, 0.23), Color(0.24, 0.36, 0.20), Color(0.48, 0.43, 0.29), Color(0.30, 0.33, 0.22)]
 
     var terrain_image := Image.create(512, 512, false, Image.FORMAT_RGBA8)
     for y in range(512):
         for x in range(512):
-            var patch := broad.get_noise_2d(float(x), float(y))
-            var mid := medium.get_noise_2d(float(x), float(y))
-            var fine := detail.get_noise_2d(float(x), float(y))
-            var blend := clampf((patch * 0.56 + mid * 0.44 + 1.0) * 0.5, 0.0, 0.999)
+            var px := float(x)
+            var py := float(y)
+            var patch := broad.get_noise_2d(px, py)
+            var mid := medium.get_noise_2d(px, py)
+            var fine := detail.get_noise_2d(px, py)
+            var cells := cellular.get_noise_2d(px, py)
+            var micro := grain.get_noise_2d(px, py)
+            var blend := clampf((patch * 0.43 + mid * 0.30 + cells * 0.27 + 1.0) * 0.5, 0.0, 0.999)
             var scaled := blend * float(palette.size() - 1)
             var palette_index := mini(int(scaled), palette.size() - 2)
             var color := palette[palette_index].lerp(palette[palette_index + 1], scaled - float(palette_index))
-            color *= clampf(0.91 + mid * 0.10 + fine * 0.16, 0.76, 1.14)
+            # Small-scale variation breaks the old smooth, painted-color look.
+            color *= clampf(0.86 + mid * 0.10 + fine * 0.13 + micro * 0.10, 0.68, 1.18)
+            if micro > 0.58:
+                color = color.lerp(palette[mini(palette_index + 1, palette.size() - 1)], 0.12)
+            elif micro < -0.62:
+                color *= 0.84
             terrain_image.set_pixel(x, y, Color(color.r, color.g, color.b, 1.0))
     return ImageTexture.create_from_image(terrain_image)
+
 func _missing_surface_color(model_name: String, surface_name: String) -> Color:
     var key := (model_name + " " + surface_name).to_lower()
     if "trunk" in key or "bark" in key or "wood" in key or "stem" in key or "log" in key:
@@ -727,12 +743,23 @@ func _place_nature_model(model_name: String, x: float, z: float, scale_factor: f
 func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.85, max_scale: float = 1.12, min_radius: float = 14.0) -> void:
     for index in range(count):
         var angle := rng.randf_range(0.0, TAU)
-        # Keep a clear spawn/play corridor, put most scenery near the camera,
-        # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 48.0) if rng.randf() < 0.82 else rng.randf_range(48.0, 132.0)
+        # Distribute scenery across the actual 420-unit arena. The previous
+        # 82% inner-ring bias left the distant world almost completely empty.
+        var distribution := rng.randf()
+        var radius := 0.0
+        if distribution < 0.34:
+            radius = rng.randf_range(maxf(min_radius, 18.0), 82.0)
+        elif distribution < 0.76:
+            radius = rng.randf_range(82.0, 205.0)
+        else:
+            radius = rng.randf_range(205.0, 326.0)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
-        _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
+        var distance_scale := 1.0
+        if radius > 205.0:
+            # Distant silhouettes stay readable without dominating the arena.
+            distance_scale = rng.randf_range(0.82, 1.02)
+        _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale) * distance_scale, rng.randf_range(0.0, TAU))
 
 func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
