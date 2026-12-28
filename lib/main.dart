@@ -834,7 +834,20 @@ class StageProfile {
     required this.targetKills, required this.targetFood, required this.surviveSeconds,
     required this.targetLength, required this.enemySpeed, required this.playerSpeed,
     required this.aggression, required this.playerLives});
-  String get challengeLabel => 'CHALLENGE ${challengeId.toString().padLeft(3, '0')} / 1000';
+  String get challengeLabel {
+    final theme = switch (objective) {
+      0 => 'SCORE RUSH',
+      1 => 'DRAGON HUNTER',
+      2 => 'SURVIVAL TRIAL',
+      3 => 'FOOD EXPEDITION',
+      4 => 'GROWTH CHALLENGE',
+      5 => 'HUNT & HARVEST',
+      6 => 'FLAWLESS SURVIVAL',
+      _ => 'RIVAL ELIMINATION',
+    };
+    final variant = ((challengeId - 1) % 25) + 1;
+    return '$theme • TRIAL ${variant.toString().padLeft(2, '0')} • ${challengeId.toString().padLeft(3, '0')}/1000';
+  }
   String get difficultyLabel => 'DIFFICULTY ${difficulty + 1}/5';
   String get objectiveLabel => switch (objective) {
     0 => 'SCORE $targetPoints POINTS',
