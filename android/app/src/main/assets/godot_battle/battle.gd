@@ -88,6 +88,11 @@ const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extra
 const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
+var dragon_stage_number := 1
+var dragon_challenge_id := 1
+var dragon_difficulty := 1
+var dragon_enemy_count := BOT_COUNT
+var dragon_enemy_start_size := 7
 var lives := 3
 var revive_invulnerability := 0.0
 var game_over := false
@@ -390,7 +395,9 @@ func _build_world() -> void:
 func _terrain_height(x: float, z: float) -> float:
     # A gentle but visible rolling profile keeps the wrap seam continuous
     # without creating steep slopes for grounded dragons or scattered props.
-    return sin(x * PI / WORLD_SIZE) * cos(z * PI / WORLD_SIZE) * 1.10
+    var broad_hills := sin(x * PI / (WORLD_SIZE * 0.72)) * cos(z * PI / (WORLD_SIZE * 0.82)) * 4.8
+    var rolling_ridges := sin((x + z * 0.38) * 0.026) * cos((z - x * 0.22) * 0.021) * 2.1
+    return broad_hills + rolling_ridges
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -585,6 +592,21 @@ const NATURE_WORLD_SCENES := {
     "termite_mound": preload("res://downloads/nature-countryside/nature-countryside-low-poly-3d-models/models/termite_mound.glb"),
 }
 
+const NATURE_WORLD_GLTF_PATHS := {
+    "kay_tree_1": "res://downloads/battle-nature/kaykit/Tree_1_A_Color1.gltf",
+    "kay_tree_2": "res://downloads/battle-nature/kaykit/Tree_2_A_Color1.gltf",
+    "kay_tree_3": "res://downloads/battle-nature/kaykit/Tree_3_A_Color1.gltf",
+    "kay_tree_4": "res://downloads/battle-nature/kaykit/Tree_4_A_Color1.gltf",
+    "kay_bush_1": "res://downloads/battle-nature/kaykit/Bush_1_A_Color1.gltf",
+    "kay_bush_2": "res://downloads/battle-nature/kaykit/Bush_2_A_Color1.gltf",
+    "kay_bush_3": "res://downloads/battle-nature/kaykit/Bush_3_A_Color1.gltf",
+    "kay_grass_1": "res://downloads/battle-nature/kaykit/Grass_1_A_Color1.gltf",
+    "kay_grass_2": "res://downloads/battle-nature/kaykit/Grass_2_A_Color1.gltf",
+    "kay_rock_1": "res://downloads/battle-nature/kaykit/Rock_1_A_Color1.gltf",
+    "kay_rock_2": "res://downloads/battle-nature/kaykit/Rock_2_A_Color1.gltf",
+    "kay_rock_3": "res://downloads/battle-nature/kaykit/Rock_3_A_Color1.gltf",
+}
+
 func _disable_decorative_collisions(node: Node) -> void:
     if node is CollisionObject3D:
         var collision_object := node as CollisionObject3D
@@ -624,8 +646,32 @@ func _settle_nature_model_on_ground(model: Node3D, x: float, z: float) -> void:
 func _place_nature_model(model_name: String, x: float, z: float, scale_factor: float = 1.0, yaw: float = 0.0) -> void:
     var packed := NATURE_WORLD_SCENES.get(model_name) as PackedScene
     if packed == null:
-        push_warning("[BATTLE_WORLD] Model missing from preload catalog: " + model_name)
-        return
+        packed = nature_scenes.get(model_name) as PackedScene
+    if packed == null:
+        var gltf_path := String(NATURE_WORLD_GLTF_PATHS.get(model_name, ""))
+        if gltf_path.is_empty():
+            push_warning("[BATTLE_WORLD] Model missing from catalog: " + model_name)
+            return
+        # Load the supplied KayKit glTF source at runtime. This avoids relying
+        # on editor-only FBX conversion and keeps its shared texture + BIN data.
+        var document := GLTFDocument.new()
+        var state := GLTFState.new()
+        var import_error := document.append_from_file(gltf_path, state)
+        if import_error != OK:
+            push_warning("[BATTLE_WORLD] glTF import failed for %s: %s" % [model_name, error_string(import_error)])
+            return
+        var generated := document.generate_scene(state)
+        if generated == null:
+            push_warning("[BATTLE_WORLD] glTF scene generation failed: " + model_name)
+            return
+        var generated_pack := PackedScene.new()
+        var pack_error := generated_pack.pack(generated)
+        generated.free()
+        if pack_error != OK:
+            push_warning("[BATTLE_WORLD] Could not cache glTF model %s: %s" % [model_name, error_string(pack_error)])
+            return
+        nature_scenes[model_name] = generated_pack
+        packed = generated_pack
     var instance := packed.instantiate()
     if not instance is Node3D:
         instance.queue_free()
@@ -654,14 +700,28 @@ func _build_nature_world() -> void:
     print("[BATTLE_WORLD] Loading selected arena: ", selected_world_id)
     match selected_world_id:
         "tropical_forest":
-            _scatter_nature_model("tropical_tree", 22, 0.82, 1.08)
-            _scatter_nature_model("palm_tree", 10, 0.88, 1.12)
-            _scatter_nature_model("banana_plant", 12, 0.90, 1.15)
-            _scatter_nature_model("cecropia_tree", 9, 0.90, 1.12)
-            _scatter_nature_model("bush_green", 20, 0.85, 1.20)
-            _scatter_nature_model("grass_tuft_green", 28, 0.85, 1.25)
-            _scatter_nature_model("rock_large", 8, 0.72, 1.0)
-            _scatter_nature_model("reeds", 12, 0.90, 1.15)
+            # Layered canopy, understory, ground cover and rock clusters make
+            # the full play area read as a forest instead of isolated props.
+            _scatter_nature_model("tropical_tree", 34, 0.82, 1.18)
+            _scatter_nature_model("palm_tree", 14, 0.88, 1.16)
+            _scatter_nature_model("banana_plant", 16, 0.90, 1.20)
+            _scatter_nature_model("cecropia_tree", 14, 0.90, 1.18)
+            _scatter_nature_model("bush_green", 28, 0.85, 1.25)
+            _scatter_nature_model("grass_tuft_green", 44, 0.85, 1.30)
+            _scatter_nature_model("rock_large", 12, 0.72, 1.08)
+            _scatter_nature_model("reeds", 18, 0.90, 1.20)
+            _scatter_nature_model("kay_tree_1", 9, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_2", 9, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_3", 8, 0.78, 1.08)
+            _scatter_nature_model("kay_tree_4", 8, 0.78, 1.08)
+            _scatter_nature_model("kay_bush_1", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_bush_2", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_bush_3", 8, 0.82, 1.12)
+            _scatter_nature_model("kay_grass_1", 16, 0.78, 1.18)
+            _scatter_nature_model("kay_grass_2", 16, 0.78, 1.18)
+            _scatter_nature_model("kay_rock_1", 4, 0.72, 1.08)
+            _scatter_nature_model("kay_rock_2", 4, 0.72, 1.08)
+            _scatter_nature_model("kay_rock_3", 4, 0.72, 1.08)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
@@ -1140,7 +1200,7 @@ func _add_player_segment() -> void:
     player_segments.append(player_segments.size())
 
 func _build_enemies() -> void:
-    for i in range(BOT_COUNT):
+    for i in range(dragon_enemy_count):
         var root := Node3D.new()
         root.name = "EnemyDragon_%d" % i
         add_child(root)
@@ -1164,10 +1224,10 @@ func _build_enemies() -> void:
                     enemy_walk_clip = String(clip)
                     break
         if visual == null:
-            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(BOT_COUNT), 0.78, 0.95))
+            var fallback := _make_sphere(0.62, Color.from_hsv(float(i) / float(maxi(1, dragon_enemy_count)), 0.78, 0.95))
             fallback.position.y = 0.65
             root.add_child(fallback)
-        var count := 5 + i % 4
+        var count := dragon_enemy_start_size + i % 4
         enemies.append({
             "root": root,
             "visual": visual,
@@ -2965,6 +3025,16 @@ func _read_launch_options() -> void:
             battle_sound_enabled = argument.trim_prefix("sound_enabled=") == "1"
         elif argument.begins_with("extra_lives="):
             extra_lives = maxi(0, int(argument.trim_prefix("extra_lives=")))
+        elif argument.begins_with("dragon_stage="):
+            dragon_stage_number = clampi(int(argument.trim_prefix("dragon_stage=")), 1, 5000)
+        elif argument.begins_with("dragon_challenge="):
+            dragon_challenge_id = clampi(int(argument.trim_prefix("dragon_challenge=")), 1, 1000)
+        elif argument.begins_with("dragon_difficulty="):
+            dragon_difficulty = clampi(int(argument.trim_prefix("dragon_difficulty=")), 1, 5)
+        elif argument.begins_with("dragon_enemy_count="):
+            dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 3, 8)
+        elif argument.begins_with("dragon_enemy_size="):
+            dragon_enemy_start_size = clampi(int(argument.trim_prefix("dragon_enemy_size=")), 6, 20)
 
 func _background_file_for_id(world_id: String) -> String:
     # The Battle loading artwork must match the selected Battle biome, not
