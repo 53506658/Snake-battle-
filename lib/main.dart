@@ -1162,7 +1162,7 @@ class SnakeBodyGeometry {
   }
 
   static double spriteCrossSection(double baseSize, double taper) =>
-      baseSize * 0.82 * taper;
+      baseSize * 0.90 * taper;
 }
 
 class SnakeEntity {
@@ -3612,8 +3612,8 @@ class GamePainter extends CustomPainter {
 
       canvas.save();
       if (snake.body.length > 1) {
-        // Fill the body with a tapered ribbon sampled along its smooth path.
-        // The tail and neck stay narrow instead of inheriting the body's full width.
+        // Fill the body with a smooth, continuous tapered ribbon sampled along its path.
+        // Keep the main body broad; taper only the tail and neck.
         final bodyPaint = Paint()
           ..isAntiAlias = true
           ..style = PaintingStyle.fill;
@@ -3667,10 +3667,9 @@ class GamePainter extends CustomPainter {
             ..shader = bodyGradient
             ..color = Colors.white;
 
-          // Build one continuous body mask from the existing body radius.
-          // The selected skin color is painted only inside this mask, so it
-          // cannot bleed beyond the snake silhouette. Keep the original
-          // radius/taper values unchanged: clipping must never resize the snake.
+          // Build a continuous mask from the full-width body cross-section.
+          // The selected skin color is painted only inside this silhouette,
+          // while the transparent sprite edges and alpha remain untouched.
           final bodyMask = Path();
           for (final metric in bodyPath.computeMetrics()) {
             if (metric.length <= 0) continue;
@@ -3783,9 +3782,9 @@ class GamePainter extends CustomPainter {
   // markings and highlights. This is shared by every snake in every mode.
   ColorFilter _skinColorFilter(Color color) {
     return _skinColorFilters.putIfAbsent(color.toARGB32(), () {
-      // Keep enough source detail for markings, but let the selected skin hue
-      // dominate even on source textures whose original color is very strong.
-      const sourceDetail = 0.20;
+      // Preserve subtle texture shading while making the selected skin hue
+      // clearly dominant; the sprite alpha and silhouette remain unchanged.
+      const sourceDetail = 0.10;
       const tintStrength = 1.0 - sourceDetail;
       final red = color.r;
       final green = color.g;
@@ -3841,7 +3840,7 @@ class GamePainter extends CustomPainter {
                 ? (body2Image ?? body1Image)
                 : (body1Image ?? body2Image);
     if (image != null) {
-      final spriteSize = cellSize * 1.12;
+      final spriteSize = cellSize * 1.20;
       final sourceSize = math.min(image.width, image.height).toDouble();
       final sourceRect = isHead || isTail
           ? Rect.fromLTWH(
