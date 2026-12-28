@@ -619,6 +619,12 @@ const NATURE_WORLD_GLTF_PATHS := {
     "kay_rock_1": "res://downloads/battle-nature/kaykit/Rock_1_A_Color1.gltf",
     "kay_rock_2": "res://downloads/battle-nature/kaykit/Rock_2_A_Color1.gltf",
     "kay_rock_3": "res://downloads/battle-nature/kaykit/Rock_3_A_Color1.gltf",
+    "mega_tree_1": "res://downloads/battle-nature/megakit/CommonTree_1.gltf",
+    "mega_bush_flowers": "res://downloads/battle-nature/megakit/Bush_Common_Flowers.gltf",
+    "mega_grass_tall": "res://downloads/battle-nature/megakit/Grass_Common_Tall.gltf",
+    "mega_flower_group": "res://downloads/battle-nature/megakit/Flower_3_Group.gltf",
+    "mega_rock_1": "res://downloads/battle-nature/megakit/Rock_Medium_1.gltf",
+    "mega_mushroom": "res://downloads/battle-nature/megakit/Mushroom_Common.gltf",
 }
 
 func _disable_decorative_collisions(node: Node) -> void:
@@ -736,6 +742,12 @@ func _build_nature_world() -> void:
             _scatter_nature_model("kay_rock_1", 3, 0.72, 1.08)
             _scatter_nature_model("kay_rock_2", 3, 0.72, 1.08)
             _scatter_nature_model("kay_rock_3", 3, 0.72, 1.08)
+            _scatter_nature_model("mega_tree_1", 6, 1.05, 1.35)
+            _scatter_nature_model("mega_bush_flowers", 5, 0.85, 1.15)
+            _scatter_nature_model("mega_grass_tall", 6, 0.85, 1.20)
+            _scatter_nature_model("mega_flower_group", 6, 0.85, 1.15)
+            _scatter_nature_model("mega_rock_1", 4, 0.75, 1.10)
+            _scatter_nature_model("mega_mushroom", 5, 0.90, 1.25)
             _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
             _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
         "farm_village":
