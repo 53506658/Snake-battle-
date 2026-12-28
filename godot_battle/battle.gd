@@ -53,6 +53,7 @@ var flame_cooldown := 0.0
 var roasted_count := 0
 var score := 0
 var hud_label: Label
+var stage_objective_label: Label
 var minimap_panel: Panel
 var minimap_player_marker: Panel
 var minimap_enemy_markers: Array[Panel] = []
@@ -1414,6 +1415,17 @@ func _build_hud() -> void:
     hud_label.add_theme_font_size_override("font_size", 23)
     hud_label.add_theme_color_override("font_color", Color.WHITE)
     panel.add_child(hud_label)
+    stage_objective_label = Label.new()
+    stage_objective_label.name = "DragonStageObjective"
+    stage_objective_label.position = Vector2(22, 82)
+    stage_objective_label.custom_minimum_size = Vector2(310, 54)
+    stage_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    stage_objective_label.add_theme_font_size_override("font_size", 16)
+    stage_objective_label.add_theme_color_override("font_color", Color(1.0, 0.83, 0.38))
+    stage_objective_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+    stage_objective_label.add_theme_constant_override("shadow_offset_x", 2)
+    stage_objective_label.add_theme_constant_override("shadow_offset_y", 2)
+    panel.add_child(stage_objective_label)
     _build_minimap(panel)
     _make_joystick(panel, false)
     _make_joystick(panel, true)
@@ -3258,6 +3270,63 @@ func _start_battle_music() -> void:
     music_player.play()
     print("[BATTLE_AUDIO] Music started: ", music_path, " length=", music_stream.get_length())
 
+func _dragon_objective_progress() -> String:
+    var current := 0
+    var target := 1
+    match dragon_stage_objective:
+        0:
+            current = score
+            target = dragon_stage_target_points
+        1:
+            current = roasted_count
+            target = dragon_stage_target_kills
+        2:
+            current = int(floor(dragon_stage_elapsed))
+            target = dragon_stage_survive_seconds
+        3:
+            current = dragon_stage_food_collected
+            target = dragon_stage_target_food
+        4:
+            current = player_segments.size()
+            target = dragon_stage_target_length
+        5:
+            current = mini(roasted_count, dragon_stage_target_kills) + mini(dragon_stage_food_collected, dragon_stage_target_food)
+            target = dragon_stage_target_kills + dragon_stage_target_food
+        6:
+            current = int(floor(dragon_stage_elapsed)) if not dragon_stage_damaged else 0
+            target = dragon_stage_survive_seconds
+        7:
+            current = roasted_count
+            target = maxi(dragon_enemy_count, dragon_stage_target_kills)
+    return "%d / %d" % [mini(current, target), target]
+
+func _dragon_objective_text() -> String:
+    var description := ""
+    match dragon_stage_objective:
+        0:
+            description = "Reach %d points" % dragon_stage_target_points
+        1:
+            description = "Defeat %d rival dragons" % dragon_stage_target_kills
+        2:
+            description = "Survive for %d seconds" % dragon_stage_survive_seconds
+        3:
+            description = "Collect %d food items" % dragon_stage_target_food
+        4:
+            description = "Grow to length %d" % dragon_stage_target_length
+        5:
+            description = "Defeat %d rivals and collect %d food" % [dragon_stage_target_kills, dragon_stage_target_food]
+        6:
+            description = "Survive %d seconds without taking damage" % dragon_stage_survive_seconds
+        7:
+            description = "Defeat every rival dragon (%d)" % maxi(dragon_enemy_count, dragon_stage_target_kills)
+    return description
+
 func _update_hud() -> void:
     if hud_label:
         hud_label.text = "BATTLE   SIZE %d   SCORE %d   LIVES %d" % [player_segments.size(), score, lives]
+    if is_instance_valid(stage_objective_label):
+        if dragon_stage_mode:
+            stage_objective_label.visible = true
+            stage_objective_label.text = "STAGE %d  •  CHALLENGE %03d\nGOAL: %s\nPROGRESS: %s" % [dragon_stage_number, dragon_challenge_id, _dragon_objective_text(), _dragon_objective_progress()]
+        else:
+            stage_objective_label.visible = false
