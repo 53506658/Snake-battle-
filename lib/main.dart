@@ -5363,7 +5363,6 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
 
   Future<void> _startSelectedStage({int extraLives = 0}) async {
     if (_starting) return;
-    setState(() => _starting = true);
     final stage = _selectedStage;
     if (stage > _maxUnlockedStage) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -5371,6 +5370,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
       );
       return;
     }
+    setState(() => _starting = true);
     final profile = StageCampaign.profile(stage);
     final challenge = profile.challengeId;
     final difficulty = profile.difficulty + 1;
@@ -5414,6 +5414,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         final nextUnlocked =
             math.max(unlocked, math.min(_stageCount, stage + 1)).toInt();
         await preferences.setInt('sb_dragon_max_unlocked_stage', nextUnlocked);
+        await preferences.setInt('sb_dragon_last_stage', nextUnlocked);
         await preferences.setBool('sb_dragon_stage_completed', false);
         if (mounted) {
           setState(() {
