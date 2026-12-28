@@ -1893,6 +1893,7 @@ func _enemy_breathe_fire(attacker: Dictionary, target_root: Node3D, target_is_pl
     )
     _play_battle_sfx(DRAGON_ROAR_AUDIO, -5.0, rng.randf_range(0.9, 1.08))
     if target_is_player:
+        dragon_stage_damaged = true
         if lives > 1:
             lives -= 1
             extra_lives = maxi(0, lives - 3)
