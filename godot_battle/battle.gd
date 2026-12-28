@@ -305,7 +305,7 @@ func _build_world() -> void:
     # Keep the material neutral so it cannot add a green cast.
     arena_material.albedo_color = Color.WHITE
     arena_material.albedo_texture = _create_terrain_texture()
-    arena_material.uv1_scale = Vector3(36.0, 36.0, 1.0)
+    arena_material.uv1_scale = Vector3(7.5, 7.5, 1.0)
     arena_material.roughness = 0.98
     floor.material_override = arena_material
     floor.position.y = 0.0
@@ -418,9 +418,10 @@ func _build_world() -> void:
 func _terrain_height(x: float, z: float) -> float:
     # A gentle but visible rolling profile keeps the wrap seam continuous
     # without creating steep slopes for grounded dragons or scattered props.
-    var broad_hills := sin(x * PI / (WORLD_SIZE * 0.72)) * cos(z * PI / (WORLD_SIZE * 0.82)) * 4.8
-    var rolling_ridges := sin((x + z * 0.38) * 0.026) * cos((z - x * 0.22) * 0.021) * 2.1
-    return broad_hills + rolling_ridges
+    var broad_hills := sin(x * PI / (WORLD_SIZE * 0.48)) * cos(z * PI / (WORLD_SIZE * 0.52)) * 8.5
+    var rolling_ridges := sin((x + z * 0.38) * 0.052) * cos((z - x * 0.22) * 0.041) * 3.8
+    var local_undulation := sin(x * 0.075) * cos(z * 0.068) * 0.65
+    return broad_hills + rolling_ridges + local_undulation
 
 func _flight_height_at(x: float, z: float) -> float:
     # Flight altitude is measured above the local terrain, not world Y=0.
@@ -720,7 +721,7 @@ func _scatter_nature_model(model_name: String, count: int, min_scale: float = 0.
         var angle := rng.randf_range(0.0, TAU)
         # Keep a clear spawn/play corridor, put most scenery near the camera,
         # and retain a lighter distant layer so the world does not look empty.
-        var radius := rng.randf_range(min_radius, 104.0) if rng.randf() < 0.82 else rng.randf_range(104.0, WORLD_SIZE * 0.62)
+        var radius := rng.randf_range(min_radius, 48.0) if rng.randf() < 0.82 else rng.randf_range(48.0, 132.0)
         var x := cos(angle) * radius
         var z := sin(angle) * radius
         _place_nature_model(model_name, x, z, rng.randf_range(min_scale, max_scale), rng.randf_range(0.0, TAU))
@@ -739,10 +740,10 @@ func _build_nature_world() -> void:
             _scatter_nature_model("grass_tuft_green", 28, 1.10, 1.65)
             _scatter_nature_model("rock_large", 8, 1.45, 2.15)
             _scatter_nature_model("reeds", 12, 1.15, 1.55)
-            _scatter_nature_model("kay_tree_1", 6, 1.20, 1.55)
-            _scatter_nature_model("kay_tree_2", 6, 1.20, 1.55)
-            _scatter_nature_model("kay_tree_3", 6, 1.20, 1.55)
-            _scatter_nature_model("kay_tree_4", 6, 1.20, 1.55)
+            _scatter_nature_model("kay_tree_1", 6, 1.65, 2.05)
+            _scatter_nature_model("kay_tree_2", 6, 1.65, 2.05)
+            _scatter_nature_model("kay_tree_3", 6, 1.65, 2.05)
+            _scatter_nature_model("kay_tree_4", 6, 1.65, 2.05)
             _scatter_nature_model("kay_bush_1", 6, 0.82, 1.12)
             _scatter_nature_model("kay_bush_2", 6, 0.82, 1.12)
             _scatter_nature_model("kay_bush_3", 6, 0.82, 1.12)
@@ -751,14 +752,15 @@ func _build_nature_world() -> void:
             _scatter_nature_model("kay_rock_1", 3, 0.72, 1.08)
             _scatter_nature_model("kay_rock_2", 3, 0.72, 1.08)
             _scatter_nature_model("kay_rock_3", 3, 0.72, 1.08)
-            _scatter_nature_model("mega_tree_1", 6, 1.05, 1.35)
+            _scatter_nature_model("mega_tree_1", 8, 1.55, 1.95)
             _scatter_nature_model("mega_bush_flowers", 5, 0.85, 1.15)
             _scatter_nature_model("mega_grass_tall", 6, 0.85, 1.20)
             _scatter_nature_model("mega_flower_group", 6, 0.85, 1.15)
             _scatter_nature_model("mega_rock_1", 4, 0.75, 1.10)
             _scatter_nature_model("mega_mushroom", 5, 0.90, 1.25)
-            _place_nature_model("pond_with_pier", -48.0, -72.0, 1.0, 0.25)
-            _place_nature_model("waterfall", 54.0, -92.0, 1.0, PI)
+            _place_nature_model("pond_with_pier", -30.0, -42.0, 1.25, 0.25)
+            _place_nature_model("waterfall", 34.0, -50.0, 1.35, PI)
+            _place_nature_model("wooden_bridge", 0.0, -72.0, 1.15, 0.0)
         "farm_village":
             _place_nature_model("small_farmhouse", -48.0, -58.0, 1.25)
             _place_nature_model("small_farmhouse_blue", 48.0, -66.0, 1.20, PI)
