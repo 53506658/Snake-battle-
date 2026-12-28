@@ -88,11 +88,23 @@ const ENEMY_HIT_AUDIO := "res://godot_battle/assets/external/audio/chinese/extra
 const PLAYER_DAMAGE_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/thunder-01.wav"
 const GAME_OVER_AUDIO := "res://godot_battle/assets/external/audio/chinese/extracted/gong-02.wav"
 var extra_lives := 0
+var dragon_stage_mode := false
 var dragon_stage_number := 1
 var dragon_challenge_id := 1
 var dragon_difficulty := 1
 var dragon_enemy_count := BOT_COUNT
 var dragon_enemy_start_size := 7
+var dragon_stage_objective := 1
+var dragon_stage_target_points := 500
+var dragon_stage_target_kills := 3
+var dragon_stage_target_food := 5
+var dragon_stage_survive_seconds := 45
+var dragon_stage_target_length := 12
+var dragon_stage_player_lives := 3
+var dragon_stage_elapsed := 0.0
+var dragon_stage_food_collected := 0
+var dragon_stage_damaged := false
+var dragon_stage_completed := false
 var lives := 3
 var revive_invulnerability := 0.0
 var game_over := false
@@ -101,7 +113,7 @@ func _ready() -> void:
     rng.randomize()
     _read_launch_options()
     extra_lives = maxi(0, extra_lives)
-    lives = 3 + extra_lives
+    lives = (dragon_stage_player_lives if dragon_stage_mode else 3) + extra_lives
     if extra_lives == 0 and FileAccess.file_exists("user://battle_revive.json"):
         DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
     var loading_layer := _show_loading_screen()
@@ -114,7 +126,8 @@ func _ready() -> void:
     _build_food()
     _build_hud()
     _start_battle_music()
-    _restore_battle_snapshot()
+    if not dragon_stage_mode:
+        _restore_battle_snapshot()
     _update_hud()
     loading_layer.queue_free()
 
@@ -1826,6 +1839,7 @@ func _roast_enemy(enemy: Dictionary, award_player: bool = true) -> void:
     _create_fire_particles(root, Vector3.UP * 1.0, Vector3(1.35, 1.5, 1.35), 110)
     var enemy_size := int(enemy["size"])
     if award_player:
+        roasted_count += 1
         score += enemy_size * 7
         for j in range(enemy_size):
             _add_player_segment()
@@ -2383,6 +2397,8 @@ func _process(delta: float) -> void:
         return
     flame_cooldown = maxf(0.0, flame_cooldown - delta)
     revive_invulnerability = maxf(0.0, revive_invulnerability - delta)
+    if dragon_stage_mode:
+        dragon_stage_elapsed += delta
     _update_player(delta)
     _animate_procedural_wings(delta)
     _update_enemies(delta)
@@ -2391,6 +2407,9 @@ func _process(delta: float) -> void:
         return
     _check_food()
     _check_enemy_combat()
+    if game_over:
+        return
+    _check_dragon_stage_completion()
     if game_over:
         return
     _update_camera(delta)
@@ -2669,6 +2688,7 @@ func _check_food() -> void:
         if player.position.distance_to(food.position) < 1.85:
             food.queue_free()
             foods.remove_at(i)
+            dragon_stage_food_collected += 1
             _add_player_segment()
             score += 1
             _play_battle_sfx(FOOD_PICKUP_AUDIO, -7.0, rng.randf_range(0.94, 1.08))
@@ -2706,6 +2726,7 @@ func _check_enemy_combat() -> void:
             root.position -= separation * 1.2
         elif lives > 1:
             _play_battle_sfx(PLAYER_DAMAGE_AUDIO, -3.0, 1.0)
+            dragon_stage_damaged = true
             lives -= 1
             extra_lives = maxi(0, lives - 3)
             revive_invulnerability = 2.8
@@ -2911,6 +2932,70 @@ func _restore_battle_snapshot() -> void:
     revive_invulnerability = 3.0
     DirAccess.remove_absolute(ProjectSettings.globalize_path("user://battle_revive.json"))
 
+func _check_dragon_stage_completion() -> void:
+    if not dragon_stage_mode or dragon_stage_completed or game_over:
+        return
+    var completed := false
+    match dragon_stage_objective:
+        0:
+            completed = score >= dragon_stage_target_points
+        1:
+            completed = roasted_count >= dragon_stage_target_kills
+        2:
+            completed = dragon_stage_elapsed >= float(dragon_stage_survive_seconds)
+        3:
+            completed = dragon_stage_food_collected >= dragon_stage_target_food
+        4:
+            completed = player_segments.size() >= dragon_stage_target_length
+        5:
+            completed = roasted_count >= dragon_stage_target_kills and dragon_stage_food_collected >= dragon_stage_target_food
+        6:
+            completed = dragon_stage_elapsed >= float(dragon_stage_survive_seconds) and not dragon_stage_damaged
+        7:
+            completed = roasted_count >= maxi(dragon_enemy_count, dragon_stage_target_kills)
+    if completed:
+        _show_dragon_stage_victory()
+
+func _show_dragon_stage_victory() -> void:
+    if dragon_stage_completed or game_over:
+        return
+    dragon_stage_completed = true
+    game_over = true
+    turbo_active = false
+    movement_joystick_active = false
+    turbo_joystick_active = false
+    flight_state = DragonFlightState.GROUNDED
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var shade := ColorRect.new()
+    shade.color = Color(0.01, 0.015, 0.035, 0.86)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(shade)
+    var title := Label.new()
+    title.text = "STAGE %d COMPLETE" % dragon_stage_number
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.offset_left = -230
+    title.offset_right = 230
+    title.offset_top = -48
+    title.offset_bottom = 12
+    title.add_theme_font_size_override("font_size", 30)
+    title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.24))
+    layer.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "CHALLENGE %03d CLEARED  •  SCORE %d" % [dragon_challenge_id, score]
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    subtitle.offset_left = -230
+    subtitle.offset_right = 230
+    subtitle.offset_top = 18
+    subtitle.offset_bottom = 58
+    subtitle.add_theme_font_size_override("font_size", 17)
+    subtitle.add_theme_color_override("font_color", Color.WHITE)
+    layer.add_child(subtitle)
+    get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter.bind(true))
+
 func _show_game_over() -> void:
     # A single terminal transition prevents duplicate overlays and timers when
     # several enemies reach the player in the same frame.
@@ -2960,7 +3045,7 @@ func _show_game_over() -> void:
     # displays HOME / RETRY / WATCH AD +1 LIFE.
     get_tree().create_timer(1.25).timeout.connect(_finish_godot_activity_for_flutter)
 
-func _finish_godot_activity_for_flutter() -> void:
+func _finish_godot_activity_for_flutter(stage_completed: bool = false) -> void:
     # Only a confirmed defeat may return RESULT_OK to Flutter.
     # Android Activity lifecycle operations must run on Android's UI thread.
     if OS.get_name() != "Android":
@@ -2982,9 +3067,16 @@ func _finish_godot_activity_for_flutter() -> void:
     # queued callback finishes and before MainActivity receives the result.
     var finish_on_ui_thread = func() -> void:
         var preferences = activity.getSharedPreferences("FlutterSharedPreferences", 0)
-        var saved = preferences.edit().putBoolean("flutter.sb_battle_game_over_confirmed", true).commit()
-        activity.setResult(-1) # Activity.RESULT_OK
-        print("[BATTLE_RESULT] defeat marker persisted=%s; finishing Godot Activity" % str(saved))
+        var editor = preferences.edit()
+        var saved: bool
+        if stage_completed:
+            saved = editor.putBoolean("flutter.sb_dragon_stage_completed", true).putInt("flutter.sb_dragon_completed_stage", dragon_stage_number).putBoolean("flutter.sb_battle_game_over_confirmed", false).commit()
+            activity.setResult(0) # Activity.RESULT_CANCELED; Flutter reads the stage-complete marker.
+            print("[BATTLE_RESULT] Dragon stage %d completed; marker persisted=%s" % [dragon_stage_number, str(saved)])
+        else:
+            saved = editor.putBoolean("flutter.sb_battle_game_over_confirmed", true).commit()
+            activity.setResult(-1) # Activity.RESULT_OK
+            print("[BATTLE_RESULT] defeat marker persisted=%s; finishing Godot Activity" % str(saved))
         activity.finish()
 
     var runnable = android_runtime.createRunnableFromGodotCallable(finish_on_ui_thread)
@@ -3035,6 +3127,24 @@ func _read_launch_options() -> void:
             dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 3, 8)
         elif argument.begins_with("dragon_enemy_size="):
             dragon_enemy_start_size = clampi(int(argument.trim_prefix("dragon_enemy_size=")), 6, 20)
+        elif argument.begins_with("dragon_stage_mode="):
+            dragon_stage_mode = argument.trim_prefix("dragon_stage_mode=") == "1"
+        elif argument.begins_with("dragon_objective="):
+            dragon_stage_objective = clampi(int(argument.trim_prefix("dragon_objective=")), 0, 7)
+        elif argument.begins_with("dragon_target_points="):
+            dragon_stage_target_points = maxi(1, int(argument.trim_prefix("dragon_target_points=")))
+        elif argument.begins_with("dragon_target_kills="):
+            dragon_stage_target_kills = maxi(1, int(argument.trim_prefix("dragon_target_kills=")))
+        elif argument.begins_with("dragon_target_food="):
+            dragon_stage_target_food = maxi(1, int(argument.trim_prefix("dragon_target_food=")))
+        elif argument.begins_with("dragon_survive_seconds="):
+            dragon_stage_survive_seconds = maxi(1, int(argument.trim_prefix("dragon_survive_seconds=")))
+        elif argument.begins_with("dragon_target_length="):
+            dragon_stage_target_length = maxi(7, int(argument.trim_prefix("dragon_target_length=")))
+        elif argument.begins_with("dragon_player_lives="):
+            dragon_stage_player_lives = clampi(int(argument.trim_prefix("dragon_player_lives=")), 1, 5)
+        elif argument.begins_with("dragon_seed="):
+            rng.seed = int(argument.trim_prefix("dragon_seed="))
 
 func _background_file_for_id(world_id: String) -> String:
     # The Battle loading artwork must match the selected Battle biome, not
