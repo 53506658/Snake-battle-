@@ -132,7 +132,7 @@ func _ready() -> void:
     _build_food()
     _build_hud()
     _start_battle_music()
-    if not dragon_stage_mode:
+    if not dragon_stage_mode or extra_lives > 0:
         _restore_battle_snapshot()
     _update_hud()
     loading_layer.queue_free()
@@ -2883,7 +2883,11 @@ func _save_battle_snapshot() -> void:
         "player_direction": [direction.x, direction.y, direction.z],
         "player_path": saved_player_path,
         "enemies": enemy_states,
-        "foods": food_positions
+        "foods": food_positions,
+        "dragon_stage_elapsed": dragon_stage_elapsed,
+        "dragon_stage_food_collected": dragon_stage_food_collected,
+        "dragon_stage_damaged": dragon_stage_damaged,
+        "roasted_count": roasted_count
     }
     var file := FileAccess.open("user://battle_revive.json", FileAccess.WRITE)
     if file != null:
@@ -2976,6 +2980,11 @@ func _restore_battle_snapshot() -> void:
             restored_food.position = Vector3(float(saved_food_position[0]), float(saved_food_position[1]), float(saved_food_position[2]))
             add_child(restored_food)
             foods.append(restored_food)
+    if dragon_stage_mode:
+        dragon_stage_elapsed = float(snapshot.get("dragon_stage_elapsed", 0.0))
+        dragon_stage_food_collected = int(snapshot.get("dragon_stage_food_collected", 0))
+        dragon_stage_damaged = bool(snapshot.get("dragon_stage_damaged", false))
+        roasted_count = int(snapshot.get("roasted_count", 0))
     lives = 1
     extra_lives = 0
     revive_invulnerability = 3.0
