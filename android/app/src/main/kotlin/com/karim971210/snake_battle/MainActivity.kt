@@ -68,6 +68,7 @@ class MainActivity : FlutterActivity() {
                             putExtra("battle_dragon_player_speed", call.argument<Double>("dragonPlayerSpeed") ?: 1.0)
                             putExtra("battle_dragon_aggression", call.argument<Double>("dragonAggression") ?: 1.0)
                             putExtra("battle_dragon_enemy_count", call.argument<Int>("dragonEnemyCount") ?: 7)
+                            putExtra("battle_dragon_obstacle_count", call.argument<Int>("dragonObstacleCount") ?: 0)
                             putExtra("battle_dragon_food_count", call.argument<Int>("dragonFoodCount") ?: 90)
                             putExtra("battle_dragon_enemy_size", call.argument<Int>("dragonEnemySize") ?: 7)
                             putExtra("battle_dragon_objective", call.argument<Int>("dragonObjective") ?: 1)
