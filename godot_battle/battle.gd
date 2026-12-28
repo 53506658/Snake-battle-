@@ -2378,9 +2378,9 @@ func _collect_player_leg_bones() -> void:
         if bone_name.contains("tail"):
             weight = 1.0
         elif bone_name.contains("spine") or bone_name.contains("body"):
-            weight = 0.62
+            weight = 0.78
         elif bone_name.contains("neck"):
-            weight = 0.24
+            weight = 0.32
         if weight > 0.0:
             player_turn_bones.append({
                 "skeleton": skeleton,
@@ -2395,7 +2395,7 @@ func _update_player_body_turn(delta: float, turn_amount: float) -> void:
         return
     # Counter the rigid-root feeling by twisting the neck, spine and tail
     # progressively. The tail follows the turn more strongly than the neck.
-    var target_angle := clampf(turn_amount * 0.52, -0.42, 0.42)
+    var target_angle := clampf(turn_amount * 0.68, -0.58, 0.58)
     player_body_turn_angle = lerpf(player_body_turn_angle, target_angle, 1.0 - exp(-7.0 * delta))
     for bone in player_turn_bones:
         var skeleton := bone["skeleton"] as Skeleton3D
@@ -2521,7 +2521,7 @@ func _update_player(delta: float) -> void:
             _play_player_motion_clip(player_flight_clip)
             player_animation_player.speed_scale = 1.0
     if has_horizontal_input and desired_direction.length_squared() > 0.001:
-        var steering_blend := 1.0 - exp(-12.0 * delta)
+        var steering_blend := 1.0 - exp(-4.8 * delta)
         direction = direction.slerp(desired_direction, steering_blend).normalized()
         speed_multiplier = 2.2 if turbo_active else 1.0
         var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
@@ -2570,7 +2570,7 @@ func _update_player(delta: float) -> void:
             player_path[i] += wrap
 
     var yaw := atan2(-direction.x, -direction.z)
-    player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-10.0 * delta))
+    player.rotation.y = lerp_angle(player.rotation.y, yaw, 1.0 - exp(-4.6 * delta))
     if flight_state != DragonFlightState.GROUNDED or has_horizontal_input:
         player_motion_time += delta * (1.0 + speed_multiplier * 0.65)
     var turn := clampf(previous_direction.cross(direction).y * 3.2, -1.0, 1.0)
@@ -2580,7 +2580,7 @@ func _update_player(delta: float) -> void:
     _update_player_body_turn(delta, turn_rate)
     previous_direction = direction
     if player_dragon_visual:
-        var bank := -turn * (0.18 if flight_state != DragonFlightState.GROUNDED else 0.10)
+        var bank := -turn * (0.28 if flight_state != DragonFlightState.GROUNDED else 0.16)
         var pitch := sin(player_motion_time * 2.0) * 0.035
         var bob := sin(player_motion_time * 2.4) * 0.20
         if flight_state == DragonFlightState.FLYING or flight_state == DragonFlightState.LANDING_ARMED:
