@@ -2713,6 +2713,7 @@ func _check_enemy_combat() -> void:
             score += enemy_size * (7 if enemy["roasted"] else 5)
             for j in range(enemy_size):
                 _add_player_segment()
+            roasted_count += 1
             enemies.remove_at(i)
             _spawn_enemy()
         elif player_segments.size() == enemy_size:
