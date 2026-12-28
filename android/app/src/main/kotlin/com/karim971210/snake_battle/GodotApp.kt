@@ -68,7 +68,7 @@ class GodotApp : GodotActivity() {
         args.add("dragon_target_length=" + intent.getIntExtra("battle_dragon_target_length", 12))
         args.add("dragon_player_lives=" + intent.getIntExtra("battle_dragon_player_lives", 3))
         args.add("dragon_seed=" + intent.getIntExtra("battle_dragon_seed", 104729))
-        args.add("dragon_stage_mode=" + if (intent.getBooleanExtra("battle_dragon_stage_mode", false)) "1" else "0")
+        args.add("dragon_stage_mode=" + (if (intent.getBooleanExtra("battle_dragon_stage_mode", false)) "1" else "0"))
 
         return args
     }
