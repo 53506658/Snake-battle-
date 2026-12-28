@@ -98,6 +98,11 @@ var dragon_stage_mode := false
 var dragon_stage_number := 1
 var dragon_challenge_id := 1
 var dragon_difficulty := 1
+var dragon_stage_biome := 0
+var dragon_stage_map_style := 0
+var dragon_stage_enemy_speed := 0.55
+var dragon_stage_player_speed := 1.0
+var dragon_stage_aggression := 1.0
 var dragon_enemy_count := BOT_COUNT
 var dragon_stage_food_limit := FOOD_LIMIT
 var dragon_enemy_start_size := 7
@@ -2531,7 +2536,8 @@ func _update_player(delta: float) -> void:
         var next_yaw := lerp_angle(current_yaw, target_yaw, steering_blend)
         direction = Vector3(-sin(next_yaw), 0.0, -cos(next_yaw)).normalized()
         speed_multiplier = 2.2 if turbo_active else 1.0
-        var speed := GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED
+        var stage_speed := dragon_stage_player_speed if dragon_stage_mode else 1.0
+        var speed := (GROUND_DRAGON_SPEED if flight_state == DragonFlightState.GROUNDED else PLAYER_SPEED) * stage_speed
         player.position += direction * speed * speed_multiplier * delta
 
     match flight_state:
@@ -2655,7 +2661,8 @@ func _update_enemies(delta: float) -> void:
         var to_target := target_root.global_position - root.global_position
         var bot_direction: Vector3 = enemy["direction"]
         var flight_mode := String(enemy.get("flight_mode", "flying" if bool(enemy.get("airborne", false)) else "grounded"))
-        if nearest_distance < 32.0 and to_target.length_squared() > 0.001:
+        var pursuit_range := 32.0 * (dragon_stage_aggression if dragon_stage_mode else 1.0)
+        if nearest_distance < pursuit_range and to_target.length_squared() > 0.001:
             bot_direction = Vector3(to_target.x, 0.0, to_target.z).normalized()
         elif rng.randf() < 0.018:
             bot_direction = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
@@ -2679,6 +2686,8 @@ func _update_enemies(delta: float) -> void:
             enemy["flight_change_timer"] = rng.randf_range(4.0, 8.0)
         var airborne := flight_mode != "grounded"
         var move_speed := 5.6 if airborne else 4.4
+        if dragon_stage_mode:
+            move_speed *= clampf(dragon_stage_enemy_speed / 0.55, 0.65, 1.5)
         root.position += bot_direction * move_speed * delta
         enemy_ground = _terrain_height(root.position.x, root.position.z)
         var flight_target := float(enemy.get("flight_target_altitude", enemy_ground))
@@ -3212,6 +3221,16 @@ func _read_launch_options() -> void:
             dragon_challenge_id = clampi(int(argument.trim_prefix("dragon_challenge=")), 1, 1000)
         elif argument.begins_with("dragon_difficulty="):
             dragon_difficulty = clampi(int(argument.trim_prefix("dragon_difficulty=")), 1, 5)
+        elif argument.begins_with("dragon_biome="):
+            dragon_stage_biome = clampi(int(argument.trim_prefix("dragon_biome=")), 0, 5)
+        elif argument.begins_with("dragon_map_style="):
+            dragon_stage_map_style = clampi(int(argument.trim_prefix("dragon_map_style=")), 0, 11)
+        elif argument.begins_with("dragon_enemy_speed="):
+            dragon_stage_enemy_speed = clampf(float(argument.trim_prefix("dragon_enemy_speed=")), 0.32, 0.82)
+        elif argument.begins_with("dragon_player_speed="):
+            dragon_stage_player_speed = clampf(float(argument.trim_prefix("dragon_player_speed=")), 0.82, 1.24)
+        elif argument.begins_with("dragon_aggression="):
+            dragon_stage_aggression = clampf(float(argument.trim_prefix("dragon_aggression=")), 0.55, 1.6)
         elif argument.begins_with("dragon_enemy_count="):
             dragon_enemy_count = clampi(int(argument.trim_prefix("dragon_enemy_count=")), 2, 12)
         elif argument.begins_with("dragon_enemy_size="):
@@ -3236,6 +3255,11 @@ func _read_launch_options() -> void:
             dragon_stage_player_lives = clampi(int(argument.trim_prefix("dragon_player_lives=")), 1, 5)
         elif argument.begins_with("dragon_seed="):
             rng.seed = int(argument.trim_prefix("dragon_seed="))
+
+    if dragon_stage_mode:
+        var stage_worlds := ["tropical_forest", "farm_village", "snowy_mountains", "river_waterfall", "bridges_dam", "railway_tunnel"]
+        selected_world_id = stage_worlds[dragon_stage_biome]
+        rng.seed += dragon_stage_map_style * 104729
 
 func _background_file_for_id(world_id: String) -> String:
     # The Battle loading artwork must match the selected Battle biome, not
