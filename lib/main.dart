@@ -5179,9 +5179,10 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
   int _selectedStage = 1;
   bool _starting = false;
 
-  int get _challengeId => ((_selectedStage - 1) % 1000) + 1;
-  int get _difficulty => ((_selectedStage - 1) % 5) + 1;
-  int get _enemyCount => 3 + ((_challengeId * 7) % 6);
+  StageProfile get _profile => StageCampaign.profile(_selectedStage);
+  int get _challengeId => _profile.challengeId;
+  int get _difficulty => _profile.difficulty + 1;
+  int get _enemyCount => _profile.enemyCount.clamp(3, 8).toInt();
   int get _enemyStartSize => 4 + (_difficulty * 2) + (_challengeId % 4);
 
   @override
@@ -5208,6 +5209,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
     final difficulty = _difficulty;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setInt('sb_dragon_last_stage', stage);
+    await preferences.setBool('sb_dragon_stage_completed', false);
     AdService.instance.setGameplayActive(true);
     try {
       await _godotChannel.invokeMethod<bool>('launchBattle', {
@@ -5223,7 +5225,27 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'dragonDifficulty': difficulty,
         'dragonEnemyCount': _enemyCount,
         'dragonEnemySize': _enemyStartSize,
+        'dragonObjective': _profile.objective,
+        'dragonTargetPoints': _profile.targetPoints,
+        'dragonTargetKills': _profile.targetKills,
+        'dragonTargetFood': _profile.targetFood,
+        'dragonSurviveSeconds': _profile.surviveSeconds,
+        'dragonTargetLength': _profile.targetLength,
+        'dragonPlayerLives': _profile.playerLives,
+        'dragonSeed': _profile.seed,
       });
+      final completed = preferences.getBool('sb_dragon_stage_completed') ?? false;
+      final completedStage = preferences.getInt('sb_dragon_completed_stage') ?? 0;
+      if (completed && completedStage == stage) {
+        final unlocked = preferences.getInt('sb_dragon_max_unlocked_stage') ?? 1;
+        await preferences.setInt('sb_dragon_max_unlocked_stage', math.max(unlocked, math.min(_stageCount, stage + 1)));
+        await preferences.setBool('sb_dragon_stage_completed', false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('STAGE $stage COMPLETE • NEXT STAGE UNLOCKED')),
+          );
+        }
+      }
     } on PlatformException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -5293,6 +5315,11 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
                     Text(
                       'CHALLENGE ${_challengeId.toString().padLeft(3, '0')} / 1000  •  DIFFICULTY $_difficulty / 5',
                       style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _profile.shortObjectiveLabel,
+                      style: const TextStyle(color: Colors.amberAccent, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 3),
                     Text(
