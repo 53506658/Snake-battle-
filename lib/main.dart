@@ -5220,6 +5220,7 @@ class _DragonStageSelectScreenState extends State<DragonStageSelectScreen> {
         'soundEnabled': GameSettings.soundEnabled,
         'adAllowed': AdService.instance.canRequestAds,
         'extraLives': 0,
+        'dragonStageMode': true,
         'dragonStage': stage,
         'dragonChallenge': challenge,
         'dragonDifficulty': difficulty,
