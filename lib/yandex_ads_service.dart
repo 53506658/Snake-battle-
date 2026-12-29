@@ -172,7 +172,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
       eventListener: AppOpenAdEventListener(
         onAdShown: () {
           opened = true;
-          _lastAppOpenShownAt = DateTime.now();
           AdService.instance.notifyAdOpened();
         },
         onAdFailedToShow: (error) {
