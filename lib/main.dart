@@ -2956,6 +2956,79 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                   ),
                                                 ),
                                               ),
+                                              if (_activeStageNumber == null)
+                                                Positioned(
+                                                  top: 48 * controlScale,
+                                                  right: 16 * controlScale +
+                                                      rightSafeInset,
+                                                  child: Container(
+                                                    key: const ValueKey(
+                                                      'game-stats-panel',
+                                                    ),
+                                                    padding: EdgeInsets.symmetric(
+                                                      horizontal:
+                                                          16 * controlScale,
+                                                      vertical: 8 * controlScale,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black54,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        20,
+                                                      ),
+                                                    ),
+                                                    child: FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      alignment:
+                                                          Alignment.centerRight,
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment.end,
+                                                        children: [
+                                                          Text(
+                                                            'Score: ${GameSettings.totalPoints}',
+                                                            style:
+                                                                const TextStyle(
+                                                              color: Colors.white,
+                                                              fontSize: 18,
+                                                              fontWeight:
+                                                                  FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            'Level ${GameSettings.level}',
+                                                            style:
+                                                                const TextStyle(
+                                                              color: Colors.yellow,
+                                                              fontSize: 14,
+                                                              fontWeight:
+                                                                  FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            'Enemies: ${snakes.where((s) => !s.isPlayer && s.alive).length}',
+                                                            style:
+                                                                const TextStyle(
+                                                              color: Colors.orange,
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                          Text(
+                                                            'Length: ${playerSnake.body.length}',
+                                                            style:
+                                                                const TextStyle(
+                                                              color:
+                                                                  Colors.white70,
+                                                              fontSize: 12,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               if (_activeStageNumber != null)
                                                 Positioned(
                                                   top: 42 * controlScale,
