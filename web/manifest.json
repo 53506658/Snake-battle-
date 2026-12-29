@@ -1,0 +1,9 @@
+{
+  "name": "Snake Battle",
+  "short_name": "Snake Battle",
+  "start_url": ".",
+  "display": "fullscreen",
+  "background_color": "#064e3b",
+  "theme_color": "#064e3b",
+  "description": "Snake Battle - classic snake action with modern battle challenges."
+}
