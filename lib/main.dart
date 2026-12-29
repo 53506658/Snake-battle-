@@ -2876,11 +2876,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                           final controlScale = viewportScale
                                               .clamp(0.55, 1.0)
                                               .toDouble();
-                                          // Keep the objective HUD readable but confined to the
-                                          // right side so it never stretches across the arena.
-                                          final hudContentWidth = (viewportSize.width * 0.55)
-                                              .clamp(210.0, 300.0)
-                                              .toDouble();
                                           return Stack(
                                             children: [
                                               Positioned.fill(
@@ -2992,7 +2987,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                       children: [
                                                         if (_activeStageNumber != null) ...[
                                                           SizedBox(
-                                                            width: hudContentWidth - (32 * controlScale),
+                                                            width: 150 * controlScale,
                                                             child: ClipRRect(
                                                               borderRadius: BorderRadius.circular(4),
                                                               child: LinearProgressIndicator(
@@ -3067,7 +3062,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                   right: 16 * controlScale + rightSafeInset,
                                                   child: IgnorePointer(
                                                     child: SizedBox(
-                                                      width: hudContentWidth,
+                                                      width: 150 * controlScale,
                                                       child: Text(
                                                         _stageProfile?.objectiveLabel ?? '',
                                                         maxLines: 1,
