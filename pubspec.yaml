@@ -2,7 +2,7 @@ name: snake_battle
 description: "A modern Snake game with battle royale features."
 publish_to: 'none'
 
-version: 2.0.0+5
+version: 6.0.0+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -17,17 +17,11 @@ dependencies:
   audioplayers: ^6.0.0
   vibration: ^3.1.8
 
-  # Yandex is the primary ad SDK; its Android mediation build includes
-  # supported third-party adapters such as Google AdMob.
-  google_mobile_ads: ^7.0.0
-  yandex_mobileads: ^8.7.0
-
   shared_preferences: ^2.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
@@ -44,10 +38,3 @@ flutter:
         - asset: assets/fonts/NotoSansArabic[wdth,wght].ttf
           weight: 400
           style: normal
-
-flutter_icons:
-  android: true
-  ios: false
-  image_path: "assets/icon.png"
-  adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: "assets/icon.png"
