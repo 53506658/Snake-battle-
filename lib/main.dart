@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,6 @@ import 'package:vibration/vibration.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_service.dart';
-import 'gamedistribution_ads.dart' as game_distribution_ads;
 
 class GameAssets {
   static const loading = 'assets/images/loading.png';

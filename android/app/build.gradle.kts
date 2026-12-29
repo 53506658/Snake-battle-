@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
-            minSdk = maxOf(flutter.minSdkVersion, 23)
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
