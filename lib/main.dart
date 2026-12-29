@@ -2876,6 +2876,11 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                           final controlScale = viewportScale
                                               .clamp(0.55, 1.0)
                                               .toDouble();
+                                          // Keep the objective HUD readable but confined to the
+                                          // right side so it never stretches across the arena.
+                                          final hudContentWidth = (viewportSize.width * 0.55)
+                                              .clamp(210.0, 300.0)
+                                              .toDouble();
                                           return Stack(
                                             children: [
                                               Positioned.fill(
@@ -2987,7 +2992,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                       children: [
                                                         if (_activeStageNumber != null) ...[
                                                           SizedBox(
-                                                            width: 150 * controlScale,
+                                                            width: hudContentWidth - (32 * controlScale),
                                                             child: ClipRRect(
                                                               borderRadius: BorderRadius.circular(4),
                                                               child: LinearProgressIndicator(
@@ -3058,19 +3063,20 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                               ),
                                               if (_activeStageNumber != null)
                                                 Positioned(
-                                                  top: 8 * controlScale,
+                                                  top: 10 * controlScale,
                                                   right: 16 * controlScale + rightSafeInset,
                                                   child: IgnorePointer(
                                                     child: SizedBox(
-                                                      width: 190 * controlScale,
+                                                      width: hudContentWidth,
                                                       child: Text(
                                                         _stageProfile?.objectiveLabel ?? '',
-                                                        maxLines: 2,
+                                                        maxLines: 1,
+                                                        softWrap: false,
                                                         overflow: TextOverflow.ellipsis,
                                                         textAlign: TextAlign.end,
                                                         style: TextStyle(
                                                           color: Colors.white,
-                                                          fontSize: 11 * controlScale,
+                                                          fontSize: 10 * controlScale,
                                                           fontWeight: FontWeight.bold,
                                                           shadows: const [
                                                             Shadow(color: Colors.black, blurRadius: 4),
