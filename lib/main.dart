@@ -642,6 +642,7 @@ class SnakeEntity {
   double movementProgress = 0;
   bool isPlayer;
   bool alive;
+  DateTime? respawnAt;
 
   SnakeEntity({
     required this.body,
@@ -1243,6 +1244,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
   void _updateGame() {
     if (!mounted) return;
+    _respawnBattleEnemies();
 
     _currentSpeed = _baseSpeed + (GameSettings.totalPoints / 150) * 0.4;
     if (_currentSpeed > 8.5) _currentSpeed = 8.5;
@@ -1504,6 +1506,32 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+
+  void _respawnBattleEnemies() {
+    final now = DateTime.now();
+    final player = snakes.firstWhere((snake) => snake.isPlayer);
+    for (final enemy in snakes) {
+      if (enemy.isPlayer || enemy.alive || enemy.respawnAt == null ||
+          now.isBefore(enemy.respawnAt!)) continue;
+      var spawn = Offset.zero;
+      var angle = 0.0;
+      var safe = false;
+      for (var attempt = 0; attempt < 40 && !safe; attempt++) {
+        spawn = Offset(100 + _rnd.nextDouble() * (_worldSize.width - 200),
+          100 + _rnd.nextDouble() * (_worldSize.height - 200));
+        angle = _rnd.nextDouble() * math.pi * 2;
+        safe = _wrappedDistance(spawn, _currentHeadPosition(player)) > 280 &&
+          snakes.where((other) => other.alive && other != enemy).every(
+            (other) => _wrappedDistance(spawn, _currentHeadPosition(other)) > 180);
+      }
+      if (!safe) { enemy.respawnAt = now.add(const Duration(seconds: 1)); continue; }
+      enemy.body..clear()..addAll(List<Offset>.generate(5, (index) => Offset(
+        _wrapCoordinate(spawn.dx - index * _worldCellSize * math.cos(angle), _worldSize.width),
+        _wrapCoordinate(spawn.dy - index * _worldCellSize * math.sin(angle), _worldSize.height))));
+      enemy..angle = angle..movementProgress = 0..alive = true..respawnAt = null;
+    }
+  }
+
   void _eatSnake(SnakeEntity winner, SnakeEntity loser) {
     if (!loser.alive) return;
 
@@ -1513,6 +1541,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
 
     loser.alive = false;
+    loser.respawnAt = DateTime.now().add(const Duration(seconds: 4));
     final growAmount = math.min(8, loser.body.length ~/ 2);
     for (int i = 0; i < growAmount; i++) {
       winner.body.insert(0, winner.body.first);
