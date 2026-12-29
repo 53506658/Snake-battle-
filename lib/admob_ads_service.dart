@@ -27,8 +27,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   static const Duration _rewardedLoadTimeout = Duration(seconds: 15);
   static const Duration _appOpenCacheDuration = Duration(hours: 4);
   static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
-  static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
-  static const Duration _minimumAppOpenInterval = Duration(minutes: 4);
 
   Future<void>? _initialization;
   final ValueNotifier<BannerAd?> _bannerAd = ValueNotifier(null);
@@ -45,8 +43,7 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   bool _isLoadingAppOpen = false;
   bool _appIsForeground = false;
   bool _gameplayActive = false;
-  DateTime? _backgroundedAt;
-  DateTime? _lastAppOpenShownAt;
+  // App Open is a cold-start placement only; never replay it on resume.
   bool _shouldShowAppOpenWhenLoaded = false;
   AppOpenAd? _appOpenAd;
   DateTime? _appOpenLoadedAt;
@@ -109,33 +106,14 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // Returning from background must never trigger another App Open ad.
       _appIsForeground = true;
-      final backgroundedAt = _backgroundedAt;
-      _backgroundedAt = null;
-      final now = DateTime.now();
-      final awayLongEnough = backgroundedAt != null &&
-          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
-      final cooldownPassed = _lastAppOpenShownAt == null ||
-          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
-      if (!awayLongEnough || !cooldownPassed) {
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
-      if (_gameplayActive || AdService.instance.isAdFreeActive ||
-          _isShowingAppOpen || _isShowingFullscreenAd) return;
-      if (_appOpenAd != null) {
-        _shouldShowAppOpenWhenLoaded = false;
-        _showAppOpenAd();
-      } else {
-        // Never wait for a late App Open request or show it unexpectedly.
-        // Preload only for a later eligible foreground transition.
-        _shouldShowAppOpenWhenLoaded = false;
-        _loadAppOpenAd();
-      }
+      _shouldShowAppOpenWhenLoaded = false;
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _appIsForeground = false;
-      _backgroundedAt ??= DateTime.now();
+      // Cancel a delayed cold-start impression if the user already left the app.
+      _shouldShowAppOpenWhenLoaded = false;
     } else if (state == AppLifecycleState.inactive) {
       _appIsForeground = false;
     }
