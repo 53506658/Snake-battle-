@@ -1560,6 +1560,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
 
 
   void _startGameLoop() {
+    AdService.instance.setGameplayActive(true);
     gameTimer?.cancel();
     _movementTicker?.stop();
 
@@ -2460,6 +2461,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final stage = _activeStageNumber;
     if (stage == null || _stageCompletionInProgress || !mounted) return;
     _stageCompletionInProgress = true;
+    AdService.instance.setGameplayActive(false);
     gameTimer?.cancel();
     _movementTicker?.stop();
     _invincibilityTimer?.cancel();
@@ -2467,6 +2469,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       GameSettings.maxUnlockedStage = math.max(GameSettings.maxUnlockedStage, stage + 1).toInt();
     }
     await GameSettings.save();
+    if (!mounted) return;
+    await AdService.instance.showMidgameAd();
     if (!mounted) return;
     final nextStage = stage + 1;
     showDialog(
@@ -2508,6 +2512,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   Future<void> _gameOver() async {
     if (_gameOverInProgress || _stageCompletionInProgress) return;
     _gameOverInProgress = true;
+    AdService.instance.setGameplayActive(false);
     gameTimer?.cancel();
     _movementTicker?.stop();
     _invincibilityTimer?.cancel();
