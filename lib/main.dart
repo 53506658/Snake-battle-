@@ -1662,91 +1662,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
-  Widget _buildStageObjectiveHud(double scale) {
-    final profile = _stageProfile;
-    if (profile == null) return const SizedBox.shrink();
-    final progress = _stageObjectiveProgress;
-    return Positioned(
-      top: 90 * scale,
-      left: 18 * scale,
-      child: IgnorePointer(
-        child: SizedBox(
-          width: 112 * scale,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                profile.objectiveLabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9 * scale,
-                  height: 1.05,
-                  fontWeight: FontWeight.bold,
-                  shadows: const [
-                    Shadow(color: Colors.black, blurRadius: 4),
-                    Shadow(color: Colors.black, blurRadius: 4),
-                  ],
-                ),
-              ),
-              SizedBox(height: 3 * scale),
-              Container(
-                key: const ValueKey('game-minimap'),
-                width: 74 * scale,
-                height: 74 * scale,
-                padding: EdgeInsets.all(6 * scale),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(9 * scale),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${(progress * 100).round()}%',
-                      style: TextStyle(
-                        color: progress >= 1 ? Colors.greenAccent : Colors.amberAccent,
-                        fontSize: 18 * scale,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 4 * scale),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4 * scale),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 6 * scale,
-                        backgroundColor: Colors.white24,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          progress >= 1 ? Colors.greenAccent : Colors.lightBlueAccent,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 4 * scale),
-                    Text(
-                      _stageObjectiveProgressLabel,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 7 * scale,
-                        height: 1.0,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   void _startGameLoop() {
     gameTimer?.cancel();
@@ -3067,6 +2982,35 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                           CrossAxisAlignment
                                                               .end,
                                                       children: [
+                                                        if (_activeStageNumber != null) ...[
+                                                          SizedBox(
+                                                            width: 150 * controlScale,
+                                                            child: ClipRRect(
+                                                              borderRadius: BorderRadius.circular(4),
+                                                              child: LinearProgressIndicator(
+                                                                value: _stageObjectiveProgress,
+                                                                minHeight: 7 * controlScale,
+                                                                backgroundColor: Colors.white24,
+                                                                valueColor: AlwaysStoppedAnimation<Color>(
+                                                                  _stageObjectiveProgress >= 1
+                                                                      ? Colors.greenAccent
+                                                                      : Colors.lightBlueAccent,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          SizedBox(height: 4 * controlScale),
+                                                          Text(
+                                                            _stageObjectiveProgressLabel,
+                                                            textAlign: TextAlign.end,
+                                                            style: TextStyle(
+                                                              color: Colors.amberAccent,
+                                                              fontSize: 10 * controlScale,
+                                                              fontWeight: FontWeight.bold,
+                                                            ),
+                                                          ),
+                                                          SizedBox(height: 5 * controlScale),
+                                                        ],
                                                         Text(
                                                           'Score: ${GameSettings.totalPoints}',
                                                           style:
@@ -3110,26 +3054,48 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                 ),
                                               ),
                                               if (_activeStageNumber != null)
-                                                _buildStageObjectiveHud(controlScale)
-                                              else
                                                 Positioned(
-                                                  top: 118 * controlScale,
-                                                  left: 18 * controlScale,
+                                                  top: 8 * controlScale,
+                                                  right: 16 * controlScale + rightSafeInset,
                                                   child: IgnorePointer(
                                                     child: SizedBox(
-                                                      key: const ValueKey('game-minimap'),
-                                                      width: 74 * controlScale,
-                                                      height: 74 * controlScale,
-                                                      child: CustomPaint(
-                                                        painter: MinimapPainter(
-                                                          snakes: snakes,
-                                                          foods: foods,
-                                                          worldSize: _worldSize,
+                                                      width: 190 * controlScale,
+                                                      child: Text(
+                                                        _stageProfile?.objectiveLabel ?? '',
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        textAlign: TextAlign.end,
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11 * controlScale,
+                                                          fontWeight: FontWeight.bold,
+                                                          shadows: const [
+                                                            Shadow(color: Colors.black, blurRadius: 4),
+                                                            Shadow(color: Colors.black, blurRadius: 4),
+                                                          ],
                                                         ),
                                                       ),
                                                     ),
                                                   ),
                                                 ),
+                                              Positioned(
+                                                top: 118 * controlScale,
+                                                left: 18 * controlScale,
+                                                child: IgnorePointer(
+                                                  child: SizedBox(
+                                                    key: const ValueKey('game-minimap'),
+                                                    width: 74 * controlScale,
+                                                    height: 74 * controlScale,
+                                                    child: CustomPaint(
+                                                      painter: MinimapPainter(
+                                                        snakes: snakes,
+                                                        foods: foods,
+                                                        worldSize: _worldSize,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
                                               Positioned(
                                                 top: 198 * controlScale,
                                                 left: 18 * controlScale,
