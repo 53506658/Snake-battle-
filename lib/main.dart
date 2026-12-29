@@ -1610,26 +1610,26 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final player = snakes.firstWhere((snake) => snake.isPlayer);
     switch (profile.objective) {
       case 0:
-        return (GameSettings.totalPoints / profile.targetPoints).clamp(0.0, 1.0);
+        return (GameSettings.totalPoints / profile.targetPoints).clamp(0.0, 1.0).toDouble();
       case 1:
-        return (_defeatedEnemies / profile.targetKills).clamp(0.0, 1.0);
+        return (_defeatedEnemies / profile.targetKills).clamp(0.0, 1.0).toDouble();
       case 2:
-        return (elapsed / profile.surviveSeconds).clamp(0.0, 1.0);
+        return (elapsed / profile.surviveSeconds).clamp(0.0, 1.0).toDouble();
       case 3:
-        return (_foodsCollected / profile.targetFood).clamp(0.0, 1.0);
+        return (_foodsCollected / profile.targetFood).clamp(0.0, 1.0).toDouble();
       case 4:
-        return (player.length / profile.targetLength).clamp(0.0, 1.0);
+        return (player.length / profile.targetLength).clamp(0.0, 1.0).toDouble();
       case 5:
         return math.min(
           _defeatedEnemies / profile.targetKills,
           _foodsCollected / profile.targetFood,
-        ).clamp(0.0, 1.0);
+        ).clamp(0.0, 1.0).toDouble();
       case 6:
         return _playerHealth == _maxPlayerHealth
-            ? (elapsed / profile.surviveSeconds).clamp(0.0, 1.0)
+            ? (elapsed / profile.surviveSeconds).clamp(0.0, 1.0).toDouble()
             : 0.0;
       default:
-        return (_defeatedEnemies / profile.enemyCount).clamp(0.0, 1.0);
+        return (_defeatedEnemies / profile.enemyCount).clamp(0.0, 1.0).toDouble();
     }
   }
 
