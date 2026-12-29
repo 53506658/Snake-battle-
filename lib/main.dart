@@ -12,8 +12,6 @@ import 'package:vibration/vibration.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_service.dart';
-import 'ad_consent_manager.dart';
-import 'gamedistribution_ads.dart' as game_distribution_ads;
 
 class GameAssets {
   static const loading = 'assets/images/loading.png';
@@ -28,34 +26,8 @@ class GameAssets {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GameSettings.load();
-  unawaited(_initializeAdService());
-  if (kIsWeb) {
-    unawaited(_initializeGameDistributionAds());
-  }
+  await AdService.instance.initialize();
   runApp(const SnakeProGame());
-}
-
-Future<void> _initializeGameDistributionAds() async {
-  try {
-    await game_distribution_ads.initialize();
-  } catch (error, stackTrace) {
-    debugPrint(
-      'GameDistribution SDK initialization failed: $error\n$stackTrace',
-    );
-  }
-}
-
-Future<void> _initializeAdService() async {
-  try {
-    // The selected provider owns its privacy gate: Google UMP applies to
-    // AdMob only. Direct Yandex requests remain independent of Google UMP.
-    await AdService.instance.initialize();
-  } catch (error, stackTrace) {
-    debugPrint(
-      'Ad service initialization failed; continuing without ads: '
-      '$error\\n$stackTrace',
-    );
-  }
 }
 
 class SnakeProGame extends StatelessWidget {
@@ -497,44 +469,6 @@ class StartScreen extends StatefulWidget {
 
 class _StartScreenState extends State<StartScreen> {
   bool _startingGame = false;
-  bool _oneHourAdFreeInProgress = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AdService.instance.showBannerAd(context);
-    });
-  }
-
-  Future<void> _watchAdForOneHourNoAds() async {
-    if (_oneHourAdFreeInProgress || AdService.instance.isAdFreeActive) return;
-    setState(() => _oneHourAdFreeInProgress = true);
-    var rewardEarned = false;
-    var activated = false;
-    try {
-      rewardEarned = await AdService.instance.showNoAdsRewardedAd();
-      if (rewardEarned) {
-        activated = await AdService.instance.activateAdFreeForOneHour();
-      }
-    } catch (error, stackTrace) {
-      debugPrint('One-hour ad-free reward failed: $error\\n$stackTrace');
-    }
-    if (!mounted) return;
-    setState(() => _oneHourAdFreeInProgress = false);
-    final message = activated
-        ? 'Ads disabled for 1 hour!'
-        : rewardEarned
-            ? 'Reward received, but the one-hour benefit could not be saved. Please try again.'
-            : 'Ad unavailable. Please try again later.';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: activated ? Colors.green : Colors.blueGrey,
-      ),
-    );
-  }
 
   Future<void> _startGame() async {
     if (_startingGame) return;
@@ -561,14 +495,6 @@ class _StartScreenState extends State<StartScreen> {
         ),
         child: Column(
           children: [
-            Container(
-              color: _bannerBackgroundColor(GameSettings.currentBackground),
-              height: 40,
-              width: double.infinity,
-              child: _startingGame
-                  ? const SizedBox.shrink()
-                  : AdService.instance.buildBannerAd(context),
-            ),
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
@@ -616,18 +542,6 @@ class _StartScreenState extends State<StartScreen> {
                   ),
                 ),
                 const SizedBox(height: 40),
-                _btn(
-                  context,
-                  AdService.instance.isAdFreeActive
-                      ? 'AD-FREE ACTIVE'
-                      : 'WATCH AD • 1 HOUR NO ADS',
-                  Colors.purple,
-                  Icons.play_circle_fill,
-                  _oneHourAdFreeInProgress
-                      ? () {}
-                      : () => unawaited(_watchAdForOneHourNoAds()),
-                ),
-                const SizedBox(height: 15),
                 _btn(
                   context,
                   'START GAME',
@@ -817,15 +731,6 @@ class GameModeScreen extends StatefulWidget {
 }
 
 class _GameModeScreenState extends State<GameModeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AdService.instance.showBannerAd(context);
-    });
-  }
-
   Future<void> _launchOpenBattle(BuildContext context) async {
     AdService.instance.setGameplayActive(true);
     try {
@@ -855,12 +760,6 @@ class _GameModeScreenState extends State<GameModeScreen> {
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.green.shade900, Colors.teal.shade900])),
       child: Column(
         children: [
-          Container(
-            color: _bannerBackgroundColor(GameSettings.currentBackground),
-            height: 40,
-            width: double.infinity,
-            child: AdService.instance.buildBannerAd(context),
-          ),
           Expanded(
             child: SafeArea(
               top: false,
@@ -1181,10 +1080,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     _loadSnakeImages();
     _startMusic();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      AdService.instance.showBannerAd(context);
-    });
   }
 
   @override
@@ -3283,24 +3178,6 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                 ),
               ),
               Positioned(
-                top: topSafeInset,
-                left: 0,
-                right: 0,
-                height: adHeight,
-                child: Stack(
-                  key: const ValueKey('game-ad-banner-slot'),
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(color: _getBackgroundColor()),
-                    ),
-                    Positioned.fill(
-                      child: AdService.instance.buildBannerAd(context),
-                    ),
-                  ],
-                ),
-              ),
-              Positioned(
                 bottom: (boardWidth > boardHeight ? 10.0 : 24.0) + bottomSafeInset,
                 left: boardWidth > boardHeight ? 14.0 : 20.0,
                 child: _joystickPad(
@@ -4165,32 +4042,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _privacyOptionsRequired = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _refreshPrivacyOptionsRequirement();
-  }
-
-  Future<void> _refreshPrivacyOptionsRequirement() async {
-    await AdConsentManager.requestConsent();
-    final required =
-        await AdConsentManager.refreshPrivacyOptionsRequirement();
-    if (mounted) setState(() => _privacyOptionsRequired = required);
-  }
-
-  Future<void> _openPrivacyOptions() async {
-    final canRequestAds = await AdConsentManager.showPrivacyOptionsForm();
-    if (!mounted) return;
-    if (canRequestAds) {
-      await AdService.instance.initialize();
-    } else {
-      AdService.instance.disableAds();
-    }
-    await _refreshPrivacyOptionsRequirement();
-  }
-
   void _resetProgress() {
     setState(() {
       GameSettings.highScore = 0;
@@ -4290,18 +4141,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: GameSettings.vibrationEnabled,
               onChanged: (v) { setState(() => GameSettings.vibrationEnabled = v); unawaited(GameSettings.save()); },
             ),
-            if (_privacyOptionsRequired)
-              ListTile(
-                leading: const Icon(Icons.privacy_tip, color: Colors.white),
-                title: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Privacy options',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-                onTap: _openPrivacyOptions,
-              ),
             const Divider(color: Colors.white24),
             ListTile(
               leading: const Icon(Icons.monetization_on, color: Colors.white),
