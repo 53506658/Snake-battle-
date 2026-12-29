@@ -205,7 +205,7 @@ void main() {
 
     size = tester.getSize(gameCanvas());
     expect(size.width, 844);
-    expect(size.height, closeTo(350, 0.1));
+    expect(size.height, closeTo(390, 0.1));
     final leftJoystick =
         tester.getRect(find.byKey(const ValueKey('turbo-joystick')));
     final rightJoystick =
