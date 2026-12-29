@@ -216,7 +216,6 @@ class AdMobAdService extends BaseAdService with WidgetsBindingObserver {
     ad.fullScreenContentCallback = FullScreenContentCallback<AppOpenAd>(
       onAdShowedFullScreenContent: (_) {
         wasShown = true;
-        _lastAppOpenShownAt = DateTime.now();
         AdService.instance.notifyAdOpened();
       },
       onAdDismissedFullScreenContent: (_) => finish(),
