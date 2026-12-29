@@ -3058,6 +3058,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                               ),
                                               if (_activeStageNumber != null)
                                                 Positioned(
+                                                  // Keep the objective directly above the existing right stats
+                                                  // panel; its width is capped to the panel's existing content width.
                                                   top: 10 * controlScale,
                                                   right: 16 * controlScale + rightSafeInset,
                                                   child: IgnorePointer(
@@ -3065,13 +3067,14 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                       width: 150 * controlScale,
                                                       child: Text(
                                                         _stageProfile?.objectiveLabel ?? '',
-                                                        maxLines: 1,
-                                                        softWrap: false,
+                                                        maxLines: 2,
+                                                        softWrap: true,
                                                         overflow: TextOverflow.ellipsis,
                                                         textAlign: TextAlign.end,
                                                         style: TextStyle(
                                                           color: Colors.white,
-                                                          fontSize: 10 * controlScale,
+                                                          fontSize: 9 * controlScale,
+                                                          height: 1.05,
                                                           fontWeight: FontWeight.bold,
                                                           shadows: const [
                                                             Shadow(color: Colors.black, blurRadius: 4),
