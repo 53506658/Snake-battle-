@@ -319,15 +319,6 @@ class BackgroundPack {
   });
 }
 
-class BattleDragonPack { final String id, name, model, preview; final int price; const BattleDragonPack({required this.id, required this.name, required this.model, required this.preview, required this.price}); }
-class BattleMusicPack { final String id, name, asset; final int price; const BattleMusicPack({required this.id, required this.name, required this.asset, required this.price}); }
-class BattleWorldPack {
-  final String id, name, description, preview;
-  final int price;
-  final IconData icon;
-  final Color color;
-  const BattleWorldPack({required this.id, required this.name, required this.description, required this.preview, required this.price, required this.icon, required this.color});
-}
 Color _bannerBackgroundColor(String backgroundId) {
   switch (backgroundId) {
     case 'forest': return Colors.green.shade900;
@@ -343,11 +334,6 @@ Color _bannerBackgroundColor(String backgroundId) {
 }
 
 class GameSettings {
-  // Legacy session markers are cleared on every fresh launch. They must
-  // never decide the initial route; the original main menu is always first.
-  static bool resumeBattleArena = false;
-  static bool battleGameOverConfirmed = false;
-  static bool showRecoveredBattleGameOver = false;
   static int totalPoints = 0;
   static int coins = 0;
   static int highScore = 0;
@@ -359,24 +345,10 @@ class GameSettings {
   static String currentSkinId = 'default';
   static final Map<String, bool> unlockedSkins = {'default': true};
   static final Map<String, bool> unlockedBackgrounds = {'forest': true};
-  static String selectedBattleDragonId = 'wyvern';
-  static String selectedBattleMusicId = 'dragon_dance';
-  static String selectedBattleWorldId = 'tropical_forest';
-  static final Map<String, bool> unlockedBattleDragons = {'wyvern': true};
-  static final Map<String, bool> unlockedBattleMusic = {'dragon_dance': true};
-  static final Map<String, bool> unlockedBattleWorlds = {'tropical_forest': true};
 
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      // Every fresh Flutter process starts at the original main menu.
-      // Clear legacy Battle markers so an interrupted session cannot
-      // bypass the menu or leave a stale recovery destination.
-      resumeBattleArena = false;
-      battleGameOverConfirmed = false;
-      showRecoveredBattleGameOver = false;
-      await p.setBool('sb_resume_battle_arena', false);
-      await p.setBool('sb_battle_game_over_confirmed', false);
       coins = p.getInt('sb_coins') ?? coins;
       highScore = p.getInt('sb_high_score') ?? highScore;
       maxUnlockedStage = (p.getInt('sb_max_unlocked_stage') ?? maxUnlockedStage).clamp(1, 5000).toInt();
@@ -384,9 +356,6 @@ class GameSettings {
       vibrationEnabled = p.getBool('sb_vibration') ?? vibrationEnabled;
       currentBackground = p.getString('sb_background') ?? currentBackground;
       currentSkinId = p.getString('sb_skin') ?? currentSkinId;
-      selectedBattleDragonId = p.getString('sb_battle_dragon') ?? selectedBattleDragonId;
-      selectedBattleMusicId = p.getString('sb_battle_music') ?? selectedBattleMusicId;
-      selectedBattleWorldId = p.getString('sb_battle_world') ?? selectedBattleWorldId;
       // Rebuild ownership from known catalog IDs only. This prevents stale or
       // invalid preference values from unlocking nonexistent store entries.
       unlockedSkins
@@ -395,15 +364,6 @@ class GameSettings {
       unlockedBackgrounds
         ..clear()
         ..addAll({'forest': true});
-      unlockedBattleDragons
-        ..clear()
-        ..addAll({'wyvern': true});
-      unlockedBattleMusic
-        ..clear()
-        ..addAll({'dragon_dance': true});
-      unlockedBattleWorlds
-        ..clear()
-        ..addAll({'tropical_forest': true});
 
       for (final id in p.getStringList('sb_unlocked_skins') ?? const <String>[]) {
         if (skins.any((item) => item.id == id)) unlockedSkins[id] = true;
@@ -411,16 +371,6 @@ class GameSettings {
       for (final id in p.getStringList('sb_unlocked_backgrounds') ?? const <String>[]) {
         if (backgrounds.any((item) => item.id == id)) unlockedBackgrounds[id] = true;
       }
-      for (final id in p.getStringList('sb_unlocked_battle_dragons') ?? const <String>[]) {
-        if (battleDragons.any((item) => item.id == id)) unlockedBattleDragons[id] = true;
-      }
-      for (final id in p.getStringList('sb_unlocked_battle_music') ?? const <String>[]) {
-        if (battleMusic.any((item) => item.id == id)) unlockedBattleMusic[id] = true;
-      }
-      for (final id in p.getStringList('sb_unlocked_battle_worlds') ?? const <String>[]) {
-        if (battleWorlds.any((item) => item.id == id)) unlockedBattleWorlds[id] = true;
-      }
-
       if (!skins.any((item) => item.id == currentSkinId) ||
           !(unlockedSkins[currentSkinId] ?? false)) {
         currentSkinId = 'default';
@@ -428,18 +378,6 @@ class GameSettings {
       if (!backgrounds.any((item) => item.id == currentBackground) ||
           !(unlockedBackgrounds[currentBackground] ?? false)) {
         currentBackground = 'forest';
-      }
-      if (!battleDragons.any((item) => item.id == selectedBattleDragonId) ||
-          !(unlockedBattleDragons[selectedBattleDragonId] ?? false)) {
-        selectedBattleDragonId = 'wyvern';
-      }
-      if (!battleMusic.any((item) => item.id == selectedBattleMusicId) ||
-          !(unlockedBattleMusic[selectedBattleMusicId] ?? false)) {
-        selectedBattleMusicId = 'dragon_dance';
-      }
-      if (!battleWorlds.any((item) => item.id == selectedBattleWorldId) ||
-          !(unlockedBattleWorlds[selectedBattleWorldId] ?? false)) {
-        selectedBattleWorldId = 'tropical_forest';
       }
     } catch (error) { debugPrint('Game progress load failed: $error'); }
   }
@@ -453,47 +391,14 @@ class GameSettings {
       await p.setBool('sb_vibration', vibrationEnabled);
       await p.setString('sb_background', currentBackground);
       await p.setString('sb_skin', currentSkinId);
-      await p.setString('sb_battle_dragon', selectedBattleDragonId);
-      await p.setString('sb_battle_music', selectedBattleMusicId);
-      await p.setString('sb_battle_world', selectedBattleWorldId);
-      await p.setStringList('sb_unlocked_battle_worlds', unlockedBattleWorlds.keys.toList());
       await p.setStringList('sb_unlocked_skins', unlockedSkins.keys.toList());
       await p.setStringList('sb_unlocked_backgrounds', unlockedBackgrounds.keys.toList());
-      await p.setStringList('sb_unlocked_battle_dragons', unlockedBattleDragons.keys.toList());
-      await p.setStringList('sb_unlocked_battle_music', unlockedBattleMusic.keys.toList());
     } catch (error) { debugPrint('Game progress save failed: $error'); }
   }
 
   static void spendCoins(int amount) { coins = math.max(0, coins - amount); unawaited(save()); }
   static void addCoins(int amount) { coins += amount; unawaited(save()); }
 
-  static final List<BattleDragonPack> battleDragons = [
-    const BattleDragonPack(id: 'wyvern', name: 'Wyvern', model: 'pack1/dragons/wyvern.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/wyvern.webp', price: 0),
-    const BattleDragonPack(id: 'fire', name: 'Fire Dragon', model: 'pack1/dragons/fire-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/fire-dragon.webp', price: 180),
-    const BattleDragonPack(id: 'ice', name: 'Ice Dragon', model: 'pack1/dragons/ice-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/ice-dragon.webp', price: 180),
-    const BattleDragonPack(id: 'eastern', name: 'Eastern Dragon', model: 'pack1/dragons/eastern-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/eastern-dragon.webp', price: 220),
-    const BattleDragonPack(id: 'saddled', name: 'Saddled Drake', model: 'pack1/dragons/saddled-drake.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/saddled-drake.webp', price: 220),
-    const BattleDragonPack(id: 'sleeping', name: 'Sleeping Dragon', model: 'pack1/dragons/sleeping-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack1/dragons/previews/sleeping-dragon.webp', price: 120),
-    const BattleDragonPack(id: 'forest', name: 'Forest Dragon', model: 'pack2/dragons/forest-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/forest-dragon.webp', price: 240),
-    const BattleDragonPack(id: 'sea', name: 'Sea Dragon', model: 'pack2/dragons/sea-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/sea-dragon.webp', price: 240),
-    const BattleDragonPack(id: 'shadow', name: 'Shadow Dragon', model: 'pack2/dragons/shadow-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/shadow-dragon.webp', price: 280),
-    const BattleDragonPack(id: 'bone', name: 'Bone Dragon', model: 'pack2/dragons/bone-dragon.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/bone-dragon.webp', price: 280),
-    const BattleDragonPack(id: 'hydra', name: 'Three-headed Hydra', model: 'pack2/dragons/three-headed-hydra.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/three-headed-hydra.webp', price: 450),
-    const BattleDragonPack(id: 'hatchling', name: 'Dragon Hatchling', model: 'pack2/dragons/dragon-hatchling.glb', preview: 'godot_battle/assets/external/dragons/pack2/dragons/previews/dragon-hatchling.webp', price: 150),
-  ];
-  static final List<BattleMusicPack> battleMusic = [
-    const BattleMusicPack(id: 'dragon_dance', name: 'Dragon Dance', asset: 'godot_battle/assets/external/audio/music/extracted/Dragon Dance - Loop.wav', price: 0),
-    const BattleMusicPack(id: 'lotus_pond', name: 'Lotus Pond', asset: 'godot_battle/assets/external/audio/music/extracted/Lotus Pond - Loop.wav', price: 180),
-  ];
-  static const List<BattleWorldPack> battleWorlds = [
-    BattleWorldPack(id: 'tropical_forest', name: 'Tropical Forest', description: 'Dense palms, banana plants, jungle trees, rocks and a waterfall.', preview: 'assets/images/battle_world_tropical.jpg', price: 0, icon: Icons.forest, color: Color(0xFF176B3A)),
-    BattleWorldPack(id: 'farm_village', name: 'Countryside Village', description: 'Farmhouses, barns, windmill, fences and rural trees.', preview: 'assets/images/battle_world_village.jpg', price: 250, icon: Icons.cottage, color: Color(0xFF8B633C)),
-    BattleWorldPack(id: 'snowy_mountains', name: 'Snowy Highlands', description: 'Snow-covered pines, mountain cabin and icy rocks.', preview: 'assets/images/battle_world_snow.jpg', price: 300, icon: Icons.ac_unit, color: Color(0xFF527F9E)),
-    BattleWorldPack(id: 'river_waterfall', name: 'River & Waterfall', description: 'Waterfall, pond, reeds, rocks and a wooden pier.', preview: 'assets/images/battle_world_river.jpg', price: 280, icon: Icons.water, color: Color(0xFF247E9B)),
-    BattleWorldPack(id: 'bridges_dam', name: 'Bridges & Dam', description: 'Stone and concrete bridges, dam and rocky banks.', preview: 'assets/images/battle_world_bridges.jpg', price: 320, icon: Icons.architecture, color: Color(0xFF68747A)),
-    BattleWorldPack(id: 'railway_tunnel', name: 'Railway Pass', description: 'Railway tracks, tunnel portal and countryside signals.', preview: 'assets/images/battle_world_railway.jpg', price: 300, icon: Icons.train, color: Color(0xFF75614B)),
-    BattleWorldPack(id: 'brazilian_wetlands', name: 'Brazilian Wetlands', description: 'Buriti palms, tropical plants, huts and native rocks.', preview: 'assets/images/battle_world_wetlands.jpg', price: 350, icon: Icons.park, color: Color(0xFF477B36)),
-  ];
   static final List<SnakeSkin> skins = [
     const SnakeSkin(
       id: 'default',
@@ -722,17 +627,6 @@ class _StartScreenState extends State<StartScreen> {
                   _oneHourAdFreeInProgress
                       ? () {}
                       : () => unawaited(_watchAdForOneHourNoAds()),
-                ),
-                const SizedBox(height: 15),
-                _btn(
-                  context,
-                  'BATTLE',
-                  Colors.deepOrange,
-                  Icons.local_fire_department,
-                  () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const BattleScreen()),
-                  ),
                 ),
                 const SizedBox(height: 15),
                 _btn(
@@ -4291,8 +4185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 class StoreScreen extends StatefulWidget {
-  final bool battleOnly;
-  const StoreScreen({super.key, this.battleOnly = false});
+  const StoreScreen({super.key});
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -4446,67 +4339,6 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  void _buyBattleDragon(BattleDragonPack pack) {
-    final unlocked = GameSettings.unlockedBattleDragons[pack.id] ?? false;
-    if (!unlocked && GameSettings.coins < pack.price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins.'))); return; }
-    setState(() { if (!unlocked) { GameSettings.spendCoins(pack.price); GameSettings.unlockedBattleDragons[pack.id] = true; } GameSettings.selectedBattleDragonId = pack.id; });
-    unawaited(GameSettings.save());
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((unlocked ? 'Selected ' : 'Purchased ') + pack.name)));
-  }
-  void _buyBattleMusic(BattleMusicPack pack) {
-    final unlocked = GameSettings.unlockedBattleMusic[pack.id] ?? false;
-    if (!unlocked && GameSettings.coins < pack.price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins.'))); return; }
-    setState(() { if (!unlocked) { GameSettings.spendCoins(pack.price); GameSettings.unlockedBattleMusic[pack.id] = true; } GameSettings.selectedBattleMusicId = pack.id; });
-    unawaited(GameSettings.save());
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((unlocked ? 'Selected ' : 'Purchased ') + pack.name)));
-  }
-  void _buyBattleWorld(BattleWorldPack world) {
-    final unlocked = GameSettings.unlockedBattleWorlds[world.id] ?? false;
-    if (!unlocked && GameSettings.coins < world.price) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not enough coins.'))); return; }
-    setState(() {
-      if (!unlocked) { GameSettings.spendCoins(world.price); GameSettings.unlockedBattleWorlds[world.id] = true; }
-      GameSettings.selectedBattleWorldId = world.id;
-    });
-    unawaited(GameSettings.save());
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text((unlocked ? 'Selected ' : 'Unlocked ') + world.name)));
-  }
-  Widget _buildBattleWorldCard(BattleWorldPack world) {
-    final unlocked = GameSettings.unlockedBattleWorlds[world.id] ?? false;
-    final selected = GameSettings.selectedBattleWorldId == world.id;
-    return Card(color: Colors.black54, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(fit: StackFit.expand, children: [
-        ColoredBox(color: world.color),
-        Image.asset(world.preview, fit: BoxFit.contain, errorBuilder: (_, __, ___) => ColoredBox(color: world.color)),
-        // Keep the arena artwork unobscured; the label and selection state
-        // below the image already identify the world.
-        const SizedBox.shrink(),
-      ]))),
-      const SizedBox(height: 9),
-      Text(world.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-      Text(world.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-      const SizedBox(height: 7),
-      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: unlocked || GameSettings.coins >= world.price ? () => _buyBattleWorld(world) : null, style: ElevatedButton.styleFrom(backgroundColor: selected ? Colors.green : Colors.blue), child: Text(selected ? 'SELECTED FOR BATTLE' : unlocked ? 'SELECT' : 'UNLOCK ${world.price} COINS'))),
-    ])));
-  }
-  Widget _buildDragonCard(BattleDragonPack pack) {
-    final unlocked = GameSettings.unlockedBattleDragons[pack.id] ?? false;
-    final selected = GameSettings.selectedBattleDragonId == pack.id;
-    return Card(color: Colors.black54, child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
-      Expanded(child: Image.asset(pack.preview, fit: BoxFit.contain, errorBuilder: (_, error, __) => const Icon(Icons.pets, size: 48))),
-      Text(pack.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: unlocked || GameSettings.coins >= pack.price ? () => _buyBattleDragon(pack) : null, child: Text(selected ? 'EQUIPPED' : unlocked ? 'EQUIP' : 'BUY ' + pack.price.toString()))),
-    ])));
-  }
-  Widget _buildMusicCard(BattleMusicPack pack) {
-    final unlocked = GameSettings.unlockedBattleMusic[pack.id] ?? false;
-    final selected = GameSettings.selectedBattleMusicId == pack.id;
-    return Card(color: Colors.black54, child: Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      Icon(Icons.music_note, size: 54, color: selected ? Colors.amber : Colors.white70),
-      Text(pack.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-      const Text('Battle soundtrack', style: TextStyle(color: Colors.white70)),
-      SizedBox(width: double.infinity, child: ElevatedButton(onPressed: unlocked || GameSettings.coins >= pack.price ? () => _buyBattleMusic(pack) : null, child: Text(selected ? 'PLAYING' : unlocked ? 'SELECT' : 'BUY ' + pack.price.toString()))),
-    ])));
-  }
   Widget _buildBackgroundCard(BackgroundPack pack) {
     final unlocked = GameSettings.unlockedBackgrounds[pack.id] ?? false;
     final selected = GameSettings.currentBackground == pack.id;
@@ -4632,25 +4464,17 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = widget.battleOnly
-        ? const ['BATTLE DRAGONS', 'BATTLE MUSIC', 'BATTLE ARENAS']
-        : const ['SNAKE COLORS', 'SNAKE BACKGROUNDS'];
-    final List<dynamic> items = widget.battleOnly
-        ? switch (_storeTab) {
-            0 => GameSettings.battleDragons,
-            1 => GameSettings.battleMusic,
-            _ => GameSettings.battleWorlds,
-          }
-        : switch (_storeTab) {
-            0 => GameSettings.skins,
-            _ => GameSettings.backgrounds,
-          };
+    const tabs = ['SNAKE COLORS', 'SNAKE BACKGROUNDS'];
+    final List<dynamic> items = switch (_storeTab) {
+      0 => GameSettings.skins,
+      _ => GameSettings.backgrounds,
+    };
 
     return Scaffold(
       appBar: AppBar(
         title: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(widget.battleOnly ? 'BATTLE STORE' : 'SNAKE BATTLE STORE'),
+          child: const Text('SNAKE BATTLE STORE'),
         ),
         backgroundColor: Colors.transparent,
       ),
@@ -4734,13 +4558,6 @@ class _StoreScreenState extends State<StoreScreen> {
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
                 children: items.map((item) {
-                  if (widget.battleOnly) {
-                    switch (_storeTab) {
-                      case 0: return _buildDragonCard(item as BattleDragonPack);
-                      case 1: return _buildMusicCard(item as BattleMusicPack);
-                      default: return _buildBattleWorldCard(item as BattleWorldPack);
-                    }
-                  }
                   return _storeTab == 0
                       ? _buildSkinCard(item as SnakeSkin)
                       : _buildBackgroundCard(item as BackgroundPack);
@@ -4755,7 +4572,7 @@ class _StoreScreenState extends State<StoreScreen> {
 }
 
 
-class BattleScreen extends StatefulWidget {
+lass BattleScreen extends StatefulWidget {
   const BattleScreen({super.key});
 
   @override
