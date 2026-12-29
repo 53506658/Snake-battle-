@@ -19,8 +19,6 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
 
   static const Duration _retryDelay = Duration(seconds: 30);
   static const Duration _showTimeout = Duration(minutes: 2);
-  static const Duration _minimumBackgroundDuration = Duration(minutes: 2);
-  static const Duration _minimumAppOpenInterval = Duration(minutes: 4);
   static const Duration _appOpenStartupDeadline = Duration(seconds: 5);
 
   Future<void>? _initialization;
@@ -51,8 +49,7 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   bool _appIsForeground = false;
   bool _gameplayActive = false;
   bool _shouldShowAppOpenWhenLoaded = false;
-  DateTime? _backgroundedAt;
-  DateTime? _lastAppOpenShownAt;
+  // App Open is a cold-start placement only; never replay it on resume.
   Timer? _appOpenDeadlineTimer;
 
   @override
@@ -100,39 +97,14 @@ class YandexAdService extends BaseAdService with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // Returning from background must never trigger another App Open ad.
       _appIsForeground = true;
-      if (_gameplayActive || AdService.instance.isAdFreeActive) {
-        _backgroundedAt = null;
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
-      if (_showingFullscreenAd || _showingAppOpen) {
-        _backgroundedAt = null;
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
-      final backgroundedAt = _backgroundedAt;
-      _backgroundedAt = null;
-      final now = DateTime.now();
-      final wasAwayLongEnough = backgroundedAt != null &&
-          now.difference(backgroundedAt) >= _minimumBackgroundDuration;
-      final impressionCooldownPassed = _lastAppOpenShownAt == null ||
-          now.difference(_lastAppOpenShownAt!) >= _minimumAppOpenInterval;
-      if (!wasAwayLongEnough || !impressionCooldownPassed) {
-        _shouldShowAppOpenWhenLoaded = false;
-        return;
-      }
       _shouldShowAppOpenWhenLoaded = false;
-      if (_appOpenAd != null) {
-        unawaited(_showAppOpen());
-      } else {
-        // Do not wait for a late load on resume; only preload for the next one.
-        unawaited(_loadAppOpen());
-      }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _appIsForeground = false;
-      _backgroundedAt ??= DateTime.now();
+      // Cancel a delayed cold-start impression if the user already left the app.
+      _shouldShowAppOpenWhenLoaded = false;
     } else if (state == AppLifecycleState.inactive) {
       _appIsForeground = false;
     }
