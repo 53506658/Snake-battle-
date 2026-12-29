@@ -1667,7 +1667,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     if (profile == null) return const SizedBox.shrink();
     final progress = _stageObjectiveProgress;
     return Positioned(
-      top: 112 * scale,
+      top: 210 * scale,
       left: 0,
       right: 0,
       child: IgnorePointer(
