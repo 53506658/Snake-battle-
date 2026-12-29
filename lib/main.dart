@@ -2734,9 +2734,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, constraints) {
-          const adHeight = 40.0;
           final boardWidth = constraints.maxWidth;
-          final boardTop = topSafeInset + adHeight;
+          final boardTop = topSafeInset;
           final boardHeight =
               math.max(0.0, constraints.maxHeight - boardTop - bottomSafeInset);
           return Stack(
