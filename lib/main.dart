@@ -1667,53 +1667,40 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     if (profile == null) return const SizedBox.shrink();
     final progress = _stageObjectiveProgress;
     return Positioned(
-      top: 210 * scale,
-      left: 0,
-      right: 0,
+      top: 90 * scale,
+      left: 18 * scale,
       child: IgnorePointer(
-        child: Center(
+        child: SizedBox(
+          width: 112 * scale,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                constraints: BoxConstraints(maxWidth: 190 * scale),
-                padding: EdgeInsets.symmetric(
-                  horizontal: 8 * scale,
-                  vertical: 4 * scale,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(8 * scale),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.8)),
-                ),
-                child: Text(
-                  profile.objectiveLabel,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10 * scale,
-                    height: 1.1,
-                    fontWeight: FontWeight.bold,
-                  ),
+              Text(
+                profile.objectiveLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 9 * scale,
+                  height: 1.05,
+                  fontWeight: FontWeight.bold,
+                  shadows: const [
+                    Shadow(color: Colors.black, blurRadius: 4),
+                    Shadow(color: Colors.black, blurRadius: 4),
+                  ],
                 ),
               ),
-              SizedBox(height: 4 * scale),
+              SizedBox(height: 3 * scale),
               Container(
-                width: 86 * scale,
-                height: 86 * scale,
-                padding: EdgeInsets.all(7 * scale),
+                key: const ValueKey('game-minimap'),
+                width: 74 * scale,
+                height: 74 * scale,
+                padding: EdgeInsets.all(6 * scale),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(10 * scale),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 5 * scale,
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(9 * scale),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1722,7 +1709,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                       '${(progress * 100).round()}%',
                       style: TextStyle(
                         color: progress >= 1 ? Colors.greenAccent : Colors.amberAccent,
-                        fontSize: 19 * scale,
+                        fontSize: 18 * scale,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -1746,8 +1733,8 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 8 * scale,
-                        height: 1.05,
+                        fontSize: 7 * scale,
+                        height: 1.0,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
