@@ -28,11 +28,6 @@ android {
         resValues = true
     }
 
-    androidResources {
-        // Godot's imported resources live in the hidden .godot directory.
-        ignoreAssetsPattern = "!.svn:!.git:!.gitignore:!.ds_store:!*.scc:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"
-    }
-
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
         // Android API 23+ is required by the Yandex Mobile Ads SDK adapter.
@@ -118,89 +113,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.9.0")
     implementation("androidx.multidex:multidex:2.0.1")
-    // Godot Android library and its runtime dependencies.
-    implementation("org.godotengine:godot:4.7.2.stable")
-    implementation("androidx.fragment:fragment:1.9.1")
-    implementation("androidx.core:core-splashscreen:1.2.0")
-
     // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
     // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
     add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
     add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
 }
-
-// Import Godot resources and copy only the Godot project + shared game assets
-// into the Android APK assets. No second APK and no manual editor export.
-val godotProjectDir = rootProject.projectDir.parentFile
-val godotEditor = file("/home/karim/Tools/Godot-4.7.2-32/Godot_v4.7.2-stable_linux.x86_32")
-
-tasks.register<Exec>("importGodotBattleResources") {
-    workingDir(godotProjectDir)
-    executable(godotEditor.absolutePath)
-    args("--headless", "--editor", "--path", godotProjectDir.absolutePath, "--quit")
-    doFirst {
-        if (!godotEditor.exists()) {
-            throw GradleException("Godot 4.7.2 executable not found: $godotEditor")
-        }
-    }
-}
-
-tasks.register<Sync>("syncGodotBattleAssets") {
-    dependsOn("importGodotBattleResources")
-    from(godotProjectDir) {
-        include("project.godot")
-        include("godot_battle/**")
-        include("downloads/nature-countryside/**")
-        include("downloads/battle-nature/**")
-        include("assets/images/battle_world_*.jpg")
-        include("assets/images/battle_world_*.jpg.import")
-        include("assets/background/**")
-        include("assets/dragons/snake_dragon.glb")
-        include(".godot/**")
-        exclude(".godot/editor/**")
-        // Keep source archives in Git, but never package them in the Android app.
-        // They are not loaded by the game at runtime and can add tens or hundreds of MB.
-        exclude("**/*.zip", "**/*.7z", "**/*.rar", "**/*.tar", "**/*.tar.gz")
-    }
-    into(layout.projectDirectory.dir("src/main/assets"))
-    doLast {
-        val requiredBattleBackgrounds = listOf(
-            "battle_world_tropical.jpg",
-            "battle_world_village.jpg",
-            "battle_world_snow.jpg",
-            "battle_world_river.jpg",
-            "battle_world_bridges.jpg",
-            "battle_world_railway.jpg",
-            "battle_world_wetlands.jpg"
-        )
-        val missingBattleBackgrounds = requiredBattleBackgrounds.filter { name ->
-            !layout.projectDirectory.file("src/main/assets/assets/images/$name").asFile.isFile
-        }
-        if (missingBattleBackgrounds.isNotEmpty()) {
-            throw GradleException(
-                "Battle world images were not copied into Android assets: " +
-                    missingBattleBackgrounds.joinToString()
-            )
-        }
-
-        val requiredNatureModels = listOf(
-            "downloads/battle-nature/kaykit/Tree_1_A_Color1.gltf",
-            "downloads/battle-nature/megakit/CommonTree_1.gltf"
-        )
-        val missingNatureModels = requiredNatureModels.filter { path ->
-            !layout.projectDirectory.file("src/main/assets/$path").asFile.isFile
-        }
-        if (missingNatureModels.isNotEmpty()) {
-            throw GradleException(
-                "Battle nature models were not copied into Android assets: " +
-                    missingNatureModels.joinToString()
-            )
-        }
-    }
-}
-
-tasks.named("preBuild").configure {
-    dependsOn("syncGodotBattleAssets")
-}
-
-
