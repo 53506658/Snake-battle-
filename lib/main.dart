@@ -147,8 +147,7 @@ class _SplashScreenState extends State<SplashScreen>
       setState(() => _assetsLoaded = true);
       await Future.delayed(const Duration(seconds: 1));
       if (mounted) {
-        // Always enter through the original main menu on a fresh app
-        // launch. Battle recovery markers are session hints, not launch routes.
+        // Always enter through the original Snake Battle menu on launch.
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
