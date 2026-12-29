@@ -222,14 +222,9 @@ void main() {
     expect(rightJoystick.right, closeTo(844 - 14, 0.1));
     expect(leftJoystick.bottom, closeTo(390 - 10, 0.1));
     expect(dangerBanner.bottom, lessThan(statsPanel.top));
-    expect(find.text('Advertisement'), findsNothing);
-    final bannerRect =
-        tester.getRect(find.byKey(const ValueKey('game-ad-banner-slot')));
-    expect(bannerRect.height, 40);
-    expect(bannerRect.top, closeTo(0, 0.1));
     final canvasRect = tester.getRect(gameCanvas());
-    expect(canvasRect.top, closeTo(40, 0.1));
-    expect(bannerRect.bottom, closeTo(canvasRect.top, 0.1));
+    expect(canvasRect.top, closeTo(0, 0.1));
+    expect(canvasRect.height, closeTo(390, 0.1));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
