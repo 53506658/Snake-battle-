@@ -28,6 +28,20 @@ class AdService {
   void showBannerAd(BuildContext context) {}
   Widget buildBannerAd(BuildContext context) => const SizedBox.shrink();
 
+  Future<void> showMidgameAd() async {
+    await initialize();
+    try {
+      await crazygames.requestMidgame(
+        onStarted: notifyAdOpened,
+        onFinished: notifyAdClosed,
+        onError: notifyAdClosed,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('CrazyGames midgame ad failed: $error\\n$stackTrace');
+      notifyAdClosed();
+    }
+  }
+
   Future<bool> showRewardedAd() async {
     await initialize();
     try {
