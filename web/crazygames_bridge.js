@@ -11,6 +11,33 @@
     }
     return initialization;
   }
+  async function requestMidgame(onStarted, onFinished, onError) {
+    await init();
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      try {
+        window.CrazyGames.SDK.ad.requestAd('midgame', {
+          adStarted: () => { try { onStarted(); } catch (_) {} },
+          adFinished: () => { try { onFinished(); } catch (_) {} finish(); },
+          adError: (error) => {
+            console.warn('[CrazyGames] Midgame ad error:', error);
+            try { onError(); } catch (_) {}
+            finish();
+          },
+        });
+      } catch (error) {
+        console.warn('[CrazyGames] Midgame ad request failed:', error);
+        try { onError(); } catch (_) {}
+        finish();
+      }
+    });
+  }
+
   async function requestRewarded(onStarted, onFinished, onError) {
     await init();
     return new Promise((resolve) => {
@@ -39,6 +66,7 @@
   }
   window.CrazyGamesBridge = {
     init,
+    requestMidgame,
     requestRewarded,
     gameplayStart() {
       if (window.CrazyGames && window.CrazyGames.SDK) window.CrazyGames.SDK.game.gameplayStart();
