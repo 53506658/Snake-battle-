@@ -1601,6 +1601,166 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
   }
 
+  double get _stageObjectiveProgress {
+    final profile = _stageProfile;
+    if (profile == null) return 0;
+    final elapsed = gameStartTime == null
+        ? 0
+        : DateTime.now().difference(gameStartTime!).inSeconds;
+    final player = snakes.firstWhere((snake) => snake.isPlayer);
+    switch (profile.objective) {
+      case 0:
+        return (GameSettings.totalPoints / profile.targetPoints).clamp(0.0, 1.0);
+      case 1:
+        return (_defeatedEnemies / profile.targetKills).clamp(0.0, 1.0);
+      case 2:
+        return (elapsed / profile.surviveSeconds).clamp(0.0, 1.0);
+      case 3:
+        return (_foodsCollected / profile.targetFood).clamp(0.0, 1.0);
+      case 4:
+        return (player.length / profile.targetLength).clamp(0.0, 1.0);
+      case 5:
+        return math.min(
+          _defeatedEnemies / profile.targetKills,
+          _foodsCollected / profile.targetFood,
+        ).clamp(0.0, 1.0);
+      case 6:
+        return _playerHealth == _maxPlayerHealth
+            ? (elapsed / profile.surviveSeconds).clamp(0.0, 1.0)
+            : 0.0;
+      default:
+        return (_defeatedEnemies / profile.enemyCount).clamp(0.0, 1.0);
+    }
+  }
+
+  String get _stageObjectiveProgressLabel {
+    final profile = _stageProfile;
+    if (profile == null) return '';
+    final elapsed = gameStartTime == null
+        ? 0
+        : DateTime.now().difference(gameStartTime!).inSeconds;
+    final player = snakes.firstWhere((snake) => snake.isPlayer);
+    switch (profile.objective) {
+      case 0:
+        return '${math.min(GameSettings.totalPoints, profile.targetPoints)} / ${profile.targetPoints}';
+      case 1:
+        return '${math.min(_defeatedEnemies, profile.targetKills)} / ${profile.targetKills}';
+      case 2:
+        return '${math.min(elapsed, profile.surviveSeconds)}s / ${profile.surviveSeconds}s';
+      case 3:
+        return '${math.min(_foodsCollected, profile.targetFood)} / ${profile.targetFood}';
+      case 4:
+        return '${math.min(player.length, profile.targetLength)} / ${profile.targetLength}';
+      case 5:
+        return '${math.min(_defeatedEnemies, profile.targetKills)}/${profile.targetKills} K  •  ${math.min(_foodsCollected, profile.targetFood)}/${profile.targetFood} F';
+      case 6:
+        return _playerHealth == _maxPlayerHealth
+            ? '${math.min(elapsed, profile.surviveSeconds)}s / ${profile.surviveSeconds}s'
+            : 'DAMAGE TAKEN';
+      default:
+        return '${math.min(_defeatedEnemies, profile.enemyCount)} / ${profile.enemyCount}';
+    }
+  }
+
+  Widget _buildStageObjectiveHud(double scale) {
+    final profile = _stageProfile;
+    if (profile == null) return const SizedBox.shrink();
+    final progress = _stageObjectiveProgress;
+    return Positioned(
+      top: 112 * scale,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                constraints: BoxConstraints(maxWidth: 190 * scale),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8 * scale,
+                  vertical: 4 * scale,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.78),
+                  borderRadius: BorderRadius.circular(8 * scale),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.8)),
+                ),
+                child: Text(
+                  profile.objectiveLabel,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10 * scale,
+                    height: 1.1,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              SizedBox(height: 4 * scale),
+              Container(
+                width: 86 * scale,
+                height: 86 * scale,
+                padding: EdgeInsets.all(7 * scale),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.78),
+                  borderRadius: BorderRadius.circular(10 * scale),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 5 * scale,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '${(progress * 100).round()}%',
+                      style: TextStyle(
+                        color: progress >= 1 ? Colors.greenAccent : Colors.amberAccent,
+                        fontSize: 19 * scale,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 4 * scale),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4 * scale),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 6 * scale,
+                        backgroundColor: Colors.white24,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          progress >= 1 ? Colors.greenAccent : Colors.lightBlueAccent,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 4 * scale),
+                    Text(
+                      _stageObjectiveProgressLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 8 * scale,
+                        height: 1.05,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _startGameLoop() {
     gameTimer?.cancel();
     _movementTicker?.stop();
@@ -2962,26 +3122,27 @@ class _GamePlayScreenState extends State<GamePlayScreen>
                                                   ),
                                                 ),
                                               ),
-                                              Positioned(
-                                                top: 118 * controlScale,
-                                                left: 18 * controlScale,
-                                                child: IgnorePointer(
-                                                  child: SizedBox(
-                                                    key: const ValueKey(
-                                                      'game-minimap',
-                                                    ),
-                                                    width: 74 * controlScale,
-                                                    height: 74 * controlScale,
-                                                    child: CustomPaint(
-                                                      painter: MinimapPainter(
-                                                        snakes: snakes,
-                                                        foods: foods,
-                                                        worldSize: _worldSize,
+                                              if (_activeStageNumber != null)
+                                                _buildStageObjectiveHud(controlScale)
+                                              else
+                                                Positioned(
+                                                  top: 118 * controlScale,
+                                                  left: 18 * controlScale,
+                                                  child: IgnorePointer(
+                                                    child: SizedBox(
+                                                      key: const ValueKey('game-minimap'),
+                                                      width: 74 * controlScale,
+                                                      height: 74 * controlScale,
+                                                      child: CustomPaint(
+                                                        painter: MinimapPainter(
+                                                          snakes: snakes,
+                                                          foods: foods,
+                                                          worldSize: _worldSize,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
                                                 ),
-                                              ),
                                               Positioned(
                                                 top: 198 * controlScale,
                                                 left: 18 * controlScale,
