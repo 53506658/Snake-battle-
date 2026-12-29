@@ -17,11 +17,6 @@ dependencies:
   audioplayers: ^6.0.0
   vibration: ^3.1.8
 
-  # Yandex is the primary ad SDK; its Android mediation build includes
-  # supported third-party adapters such as Google AdMob.
-  google_mobile_ads: ^7.0.0
-  yandex_mobileads: ^8.7.0
-
   shared_preferences: ^2.0.0
 
 dev_dependencies:
