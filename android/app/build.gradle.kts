@@ -30,45 +30,11 @@ android {
 
     defaultConfig {
         applicationId = "com.karim971210.snake_battle"
-        // Android API 23+ is required by the Yandex Mobile Ads SDK adapter.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+            minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
-    }
-
-    flavorDimensions += listOf("version")
-
-    productFlavors {
-        create("noads") {
-            dimension = "version"
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
-            buildConfigField("String", "AD_TYPE", "\"NONE\"")
-            buildConfigField("boolean", "ENABLE_ADMOB", "false")
-            buildConfigField("boolean", "ENABLE_YANDEX", "false")
-        }
-        create("yandex") {
-            dimension = "version"
-            // Dual-provider release: AdMob is primary; the Yandex SDK and its
-            // AdMob mediation adapter are packaged for Yandex demand and direct
-            // fallback when AdMob banner or rewarded requests fail.
-            // Keep the published AdMob package ID and select the AdMob service,
-            // which invokes Yandex fallback without creating a second app flavor.
-            applicationId = "com.karim971210.snake_battle.admob"
-            buildConfigField("String", "AD_TYPE", "\"ADMOB\"")
-            buildConfigField("boolean", "ENABLE_ADMOB", "true")
-            buildConfigField("boolean", "ENABLE_YANDEX", "true")
-        }
-        create("admob") {
-            dimension = "version"
-            applicationId = "com.karim971210.snake_battle.admob"
-            versionNameSuffix = "-admob"
-            buildConfigField("String", "AD_TYPE", "\"ADMOB\"")
-            buildConfigField("boolean", "ENABLE_ADMOB", "true")
-            buildConfigField("boolean", "ENABLE_YANDEX", "false")
-        }
     }
 
     signingConfigs {
@@ -109,12 +75,3 @@ flutter {
     source = "../.."
 }
 
-dependencies {
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("com.google.android.material:material:1.9.0")
-    implementation("androidx.multidex:multidex:2.0.1")
-    // AdMob mediation Custom Event adapter for Yandex Ads (Android SDK 8).
-    // AdMob SDK is supplied by the google_mobile_ads Flutter plugin.
-    add("yandexImplementation", "com.yandex.android:mobileads:8.7.1")
-    add("yandexImplementation", "com.yandex.ads.adapter:admob-mobileads:8.0.0.0")
-}
