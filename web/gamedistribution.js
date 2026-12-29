@@ -78,32 +78,42 @@
     });
   };
 
-  window.showGameDistributionAd = async function (rewarded) {
-    await loadSdk();
-    if (!window.gdsdk || typeof window.gdsdk.showAd !== 'function') return false;
-    if (!rewarded) return false;
-
+  window.showGameDistributionAd = function (rewarded) {
+    // Never await SDK loading here: showAd must be called synchronously from
+    // the user's button/tap gesture to satisfy browser activation policies.
+    if (!rewarded || !window.gdsdk || typeof window.gdsdk.showAd !== 'function') {
+      return Promise.resolve(false);
+    }
     rewardedCompleted = false;
     try {
-      await window.gdsdk.showAd('rewarded');
-      // The SDK completion event, not promise resolution or ad dismissal,
-      // is the only authority for granting an in-game reward.
-      return rewardedCompleted;
+      return window.gdsdk.showAd('rewarded').then(function () {
+        // Promise completion alone is not a reward. Only the SDK completion
+        // event authorizes the in-game reward.
+        return rewardedCompleted;
+      }).catch(function (error) {
+        console.warn('[GameDistribution] Rewarded ad unavailable or failed:', error);
+        return false;
+      });
     } catch (error) {
       console.warn('[GameDistribution] Rewarded ad unavailable or failed:', error);
-      return false;
+      return Promise.resolve(false);
     }
   };
 
-  window.showGameDistributionInterstitial = async function () {
-    await loadSdk();
-    if (!window.gdsdk || typeof window.gdsdk.showAd !== 'function') return false;
+  window.showGameDistributionInterstitial = function () {
+    if (!window.gdsdk || typeof window.gdsdk.showAd !== 'function') {
+      return Promise.resolve(false);
+    }
     try {
-      await window.gdsdk.showAd();
-      return true;
+      return window.gdsdk.showAd().then(function () {
+        return true;
+      }).catch(function (error) {
+        console.warn('[GameDistribution] Interstitial unavailable or failed:', error);
+        return false;
+      });
     } catch (error) {
       console.warn('[GameDistribution] Interstitial unavailable or failed:', error);
-      return false;
+      return Promise.resolve(false);
     }
   };
 })();

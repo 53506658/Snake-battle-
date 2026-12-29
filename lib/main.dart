@@ -483,9 +483,12 @@ class _StartScreenState extends State<StartScreen> {
     if (_startingGame) return;
     setState(() => _startingGame = true);
     try {
-      await WidgetsBinding.instance.endOfFrame;
+      // Invoke the SDK directly from the Start button gesture so browser
+      // user-activation requirements are preserved.
+      final interstitial = AdService.instance.showInterstitialAd();
+      await interstitial;
       if (!mounted) return;
-      await AdService.instance.showInterstitialAd();
+      await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       await Navigator.push(context, MaterialPageRoute(builder: (_) => const GameModeScreen()));
     } finally {

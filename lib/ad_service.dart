@@ -127,16 +127,6 @@ class AdService {
     _providerVersion.value++;
   }
 
-  Future<bool> _ensureProviderReady() async {
-    try {
-      await initialize();
-      return _adService is GameDistributionAdService;
-    } catch (error, stackTrace) {
-      debugPrint('[Ads] GameDistribution provider unavailable: $error\n$stackTrace');
-      return false;
-    }
-  }
-
   void showBannerAd(BuildContext context) {}
 
   Widget buildBannerAd(BuildContext context) {
@@ -146,13 +136,15 @@ class AdService {
     );
   }
 
-  Future<bool> showRewardedAd() async {
-    if (!await _ensureProviderReady()) return false;
+  Future<bool> showRewardedAd() {
+    // The SDK is initialized during app startup. Do not await initialization
+    // here: showAd must remain inside the user's click/tap activation.
+    if (_adService is! GameDistributionAdService) return Future<bool>.value(false);
     return _adService.showRewardedAd();
   }
 
-  Future<bool> showInterstitialAd() async {
-    if (!await _ensureProviderReady()) return false;
+  Future<bool> showInterstitialAd() {
+    if (_adService is! GameDistributionAdService) return Future<bool>.value(false);
     return _adService.showInterstitialAd();
   }
 
