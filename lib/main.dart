@@ -1139,6 +1139,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
   static const Size _worldSize = Size(3000, 3000);
   static const double _worldCellSize = 20;
   int _playerHealth = 3;
+  bool _stageDamageTaken = false;
   bool _isInvincible = true;
   DateTime? _lastDamageTime;
 
@@ -1595,7 +1596,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       case 3: return _foodsCollected >= profile.targetFood;
       case 4: return snakes.firstWhere((snake) => snake.isPlayer).length >= profile.targetLength;
       case 5: return _defeatedEnemies >= profile.targetKills && _foodsCollected >= profile.targetFood;
-      case 6: return gameStartTime != null && _playerHealth == _maxPlayerHealth &&
+      case 6: return gameStartTime != null && !_stageDamageTaken &&
         DateTime.now().difference(gameStartTime!).inSeconds >= profile.surviveSeconds;
       default: return _defeatedEnemies >= profile.enemyCount;
     }
@@ -1625,7 +1626,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
           _foodsCollected / profile.targetFood,
         ).clamp(0.0, 1.0).toDouble();
       case 6:
-        return _playerHealth == _maxPlayerHealth
+        return !_stageDamageTaken
             ? (elapsed / profile.surviveSeconds).clamp(0.0, 1.0).toDouble()
             : 0.0;
       default:
@@ -1654,7 +1655,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
       case 5:
         return '${math.min(_defeatedEnemies, profile.targetKills)}/${profile.targetKills} K  •  ${math.min(_foodsCollected, profile.targetFood)}/${profile.targetFood} F';
       case 6:
-        return _playerHealth == _maxPlayerHealth
+        return !_stageDamageTaken
             ? '${math.min(elapsed, profile.surviveSeconds)}s / ${profile.surviveSeconds}s'
             : 'DAMAGE TAKEN';
       default:
@@ -1706,6 +1707,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     final profile = _stageProfile;
     _maxPlayerHealth = profile?.playerLives ?? 3;
     _playerHealth = _maxPlayerHealth;
+    _stageDamageTaken = false;
     _defeatedEnemies = 0;
     _foodsCollected = 0;
     _stageRandom = profile == null ? null : math.Random(profile.seed);
@@ -2320,6 +2322,7 @@ class _GamePlayScreenState extends State<GamePlayScreen>
     }
 
     _lastDamageTime = DateTime.now();
+    _stageDamageTaken = true;
     _playerHealth--;
 
     if (GameSettings.vibrationEnabled) {
